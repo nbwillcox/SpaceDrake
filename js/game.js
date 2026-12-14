@@ -452,8 +452,9 @@ export class Game {
     const liqY = liq ? liq.y : -1e9;
     if (player.onGround && this.safeT <= 0 && this.dying <= 0 && !player.groundBox) {
       const sh = (dx, dz) => this.world.sample(player.x + dx, player.z + dz).h;
-      const mg = (this.spec.liquid && this.spec.liquid.tide ? this.spec.liquid.tide.amp * 2 : 0) + 0.6;
-      if (sh(0, 0) > liqY + mg && sh(1.5, 0) > liqY + mg - 0.2 && sh(-1.5, 0) > liqY + mg - 0.2 && sh(0, 1.5) > liqY + mg - 0.2 && sh(0, -1.5) > liqY + mg - 0.2) {
+      // a safe spot must stay dry at the top of the tide, not just right now
+      const tdl = this.spec.liquid && this.spec.liquid.tide, top = liq ? Math.max(liqY, this.liqBase + (tdl ? tdl.amp : 0)) : -1e9;
+      if (sh(0, 0) > top + 0.15 && sh(1.5, 0) > top - 0.1 && sh(-1.5, 0) > top - 0.1 && sh(0, 1.5) > top - 0.1 && sh(0, -1.5) > top - 0.1) {
         this.safe = { x: player.x, y: player.y, z: player.z, yaw: player.yaw }; this.safeT = 0.5;
       }
     }

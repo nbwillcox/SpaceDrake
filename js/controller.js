@@ -217,7 +217,7 @@ export class Player {
       // terrain at the leading edge
       const s = w.sample(nx + ux * r, nz + uz * r);
       const up = s.h - feet;
-      const steepBlock = s.ny < P.walkN && up > 0.25 * len;
+      const steepBlock = s.ny < P.walkN && up > Math.max(0.25 * len, 0.15);     // (a lip of a few centimetres is not a wall)
       if (up > P.stepUp || steepBlock) {
         const gl = Math.hypot(s.gx, s.gz) || 1;
         const gxn = s.gx / gl, gzn = s.gz / gl;
@@ -234,7 +234,7 @@ export class Player {
       const l2 = Math.hypot(dx, dz);
       if (l2 > 1e-9) {
         const s = w.sample(nx + dx / l2 * r, nz + dz / l2 * r);
-        if (s.h - feet > P.stepUp || (s.ny < P.walkN && s.h - feet > 0.25 * l2)) { dx = 0; dz = 0; }
+        if (s.h - feet > P.stepUp || (s.ny < P.walkN && s.h - feet > Math.max(0.25 * l2, 0.15))) { dx = 0; dz = 0; }
       }
     }
     this.x += dx; this.z += dz;
