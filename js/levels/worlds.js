@@ -7,6 +7,7 @@ import { THEMES, SCATTER } from './themes.js';
 import * as WB from './world_b.js';
 import * as WC from './world_c.js';
 import * as WD from './world_d.js';
+import * as WE from './world_e.js';
 
 const T = THEMES, S = SCATTER;
 const poolsTheme = { ...T.forge, grass: 0x6a7a8a, grass2: 0x7a8a9a, rock: 0x5a6a7a, water: 0x4ab8ff, sky: [0x3a3a5e, 0xffa86a], fog: 0xe8a07a, palette: { ...T.forge.palette, crystal: 0x7fe8ff, crystal2: 0xffffff } };
@@ -95,7 +96,7 @@ export function buildWorlds() {
   const defs = {};
   for (const [id, o] of Object.entries(GROUND)) defs[id] = makeLevel(o);
   // hand-built levels replace the generated ones as each world is rebuilt
-  for (const mod of [WB, WC, WD]) for (const [id, def] of Object.entries(mod)) defs[id] = def;
+  for (const mod of [WB, WC, WD, WE]) for (const [id, def] of Object.entries(mod)) defs[id] = def;
   for (const [id, o] of Object.entries(HUB_OPTS)) defs[id] = makeHub(o);
   for (const [id, o] of Object.entries(FLIGHT_OPTS)) defs[id] = makeFlight(o);
   for (const [id, o] of Object.entries(BOSS_OPTS)) defs[id] = makeBossArena(o);

@@ -62,7 +62,7 @@ export function solve(spec, world, opts = {}) {
     const nd = (k) => { const q = spec.nodes[k]; return [q.x, q.z, q.h]; };
     // jumps and bridges are proven by the bot below, so the solve may trust them. Rides (ferries, wheels) are NOT
     // trusted: the solve has to find its own way across on the moving platforms.
-    const links = spec.links.filter((l) => (l.type === 'gap' || l.type === 'bridge' || l.type === 'walk') && !l.ride && (!l.needs || firedG.has(l.needs))).map((l) => ({ a: nd(l.a), b: nd(l.b), oneWay: l.oneWay }));
+    const links = spec.links.filter((l) => (l.type === 'gap' || l.type === 'bridge' || l.type === 'walk') && !l.ride && !l.solve && (!l.needs || firedG.has(l.needs))).map((l) => ({ a: nd(l.a), b: nd(l.b), oneWay: l.oneWay }));
     R = new Reach(spec, world, { boxes, liquidY, links, springs: [...present].filter((e) => e.t === 'spring').map((e) => ({ x: e.x, z: e.z, y: yOf.get(e), power: e.power || 19 })), vents: [...present].filter((e) => e.t === 'vent' && !e.pulse || e.t === 'vent').map((e) => ({ x: e.x, z: e.z, y: yOf.get(e), h: e.h || 12 })) });
     F = R.flood([[spec.spawn[0], spec.spawn[2]]]);
     return boxes;
@@ -306,6 +306,7 @@ export function validateDef(id, def, quiet, fast) {
     const dirs = l.oneWay ? [[l.a, l.b]] : [[l.a, l.b], [l.b, l.a]];
     for (const [a, b] of dirs) {
       if (l.type === 'ferry' || l.ride) { out(`  ${l.type} ${a}->${b}: moving platform, covered by the static ride check`); continue; }
+      if (l.solve) { out(`  ${l.type} ${a}->${b}: a route over set pieces (roofs, pads): proven by the static solve, not assumed`); continue; }
       if (l.spring && a === l.a) { const r = springHop(dynWorld, spec, a, b, l); out(`  spring ${a}->${b}: ${r.ok ? 'ok (' + r.t.toFixed(1) + 's)' : 'FAILED ' + r.why + ' at ' + (r.x || 0).toFixed(1) + ',' + (r.z || 0).toFixed(1)}`); if (!r.ok) bad++; continue; }
       if (l.vent && a === l.a) { const r = ventHop(dynWorld, spec, a, b, l); out(`  vent ${a}->${b}: ${r.ok ? 'ok (' + r.t.toFixed(1) + 's)' : 'FAILED ' + r.why + ' at ' + (r.x || 0).toFixed(1) + ',' + (r.z || 0).toFixed(1)}`); if (!r.ok) bad++; continue; }
       if (l.noBot) { out(`  ${l.type} ${a}->${b}: checked by the static solve only`); continue; }
@@ -336,7 +337,7 @@ export function validateDef(id, def, quiet, fast) {
     for (const hopE of path) {
       const A = spec.nodes[hopE.from], B = spec.nodes[hopE.l.a === hopE.from ? hopE.l.b : hopE.l.a];
       const mode = hopE.l.type === 'gap' ? 'gap' : 'walk';
-      if (hopE.l.type === 'ferry' || hopE.l.ride || hopE.l.noBot || ((hopE.l.vent || hopE.l.spring) && hopE.from === hopE.l.a)) { p.x = B.x; p.z = B.z; p.y = dynWorld.groundAt(B.x, B.z, B.h + 1, 0.6, {}).y + 0.1; p.vx = p.vz = 0; continue; }
+      if (hopE.l.type === 'ferry' || hopE.l.ride || hopE.l.solve || hopE.l.noBot || ((hopE.l.vent || hopE.l.spring) && hopE.from === hopE.l.a)) { p.x = B.x; p.z = B.z; p.y = dynWorld.groundAt(B.x, B.z, B.h + 1, 0.6, {}).y + 0.1; p.vx = p.vz = 0; continue; }
       const r = runBot(dynWorld, p, [[B.x, B.z, B.h]], mode, 60, hopE.from, A, B);
       total += r.t || 0;
       if (!r.ok) { fail(id, `route hop ${A.id}->${B.id} ${r.why} at ${(r.x || 0).toFixed(1)},${(r.z || 0).toFixed(1)}`); ok = false; break; }
