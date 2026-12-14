@@ -77,7 +77,7 @@ export function solve(spec, world, opts = {}) {
     if (e.t === 'barrier' || e.t === 'gate') { const b = entBox(e, yOf.get(e)); return R.near(F, e.x, e.z, yOf.get(e), Math.max(b.max[0] - b.min[0], b.max[2] - b.min[2]) / 2 + 2.4, 3, 3); }
     if (e.t === 'moth') return near(e, 3.2, 3.5, 2);
     if (e.t === 'sunstone' || e.t === 'part' || e.t === 'zone') return near(e, 2.2, 2.8, 1.6);
-    if (e.t === 'plat' || e.t === 'tide' || e.t === 'turn' || e.t === 'smash' || e.t === 'weight' || e.t === 'gust' || e.t === 'rival' || e.t === 'roost') return true;
+    if (e.t === 'plat' || e.t === 'tide' || e.t === 'turn' || e.t === 'smash' || e.t === 'weight' || e.t === 'gust' || e.t === 'rival' || e.t === 'roost' || e.t === 'wheel' || e.t === 'party') return true;
     if (e.t === 'enemy' && e.kind === 'diver') return near(e, 6, 6, 6);
     return near(e);
   };

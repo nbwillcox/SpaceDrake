@@ -94,6 +94,7 @@ export default {
     ...camp(142, 106, [['stroller', 2], ['totem', 1]], { r: 4 }),
     barrel(152, 92), crate(155, 108, [2, 5]), hay(140, 92, [5]),
     // ---- the mill: its wheel, the loft, and a dragon who has lost his ball
+    { t: 'wheel', x: WX, y: WY, z: WZ, r: WR + 0.3, w: 5.6, period: 16 },
     giver('toy', 172, 104),
     enemy('spitter', 186, 104, 0), enemy('brute', 180, 108, 4),
     ...arc(WX, 1, WZ, WX, WY + WR, WZ, 3, 2, 0),

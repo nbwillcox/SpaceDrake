@@ -172,6 +172,7 @@ export class Session {
       case 'tink': fx.sparks(e.x, e.y, e.z, 5); break;
       case 'thud': fx.dust(e.x, e.y - 0.2, e.z, 4, 0.9); break;
       case 'boom': fx.dust(e.x, e.y, e.z, 30, 3.4); fx.embers(e.x, e.y, e.z, 40); fx.sparkle(e.x, e.y + 0.5, e.z, 30, 1, 0.7, 0.2); Input.rumble(1, 1, 320); break;
+      case 'firework': { const c = [[1, 0.4, 0.6], [0.4, 0.8, 1], [1, 0.85, 0.3], [0.5, 1, 0.6]][Math.floor(Math.random() * 4)]; fx.sparkle(e.x, e.y, e.z, 40, ...c); fx.sparkle(e.x, e.y, e.z, 14, 1, 1, 1); break; }
       case 'appear': fx.dust(e.x, e.y, e.z, 12, 1.6); fx.sparkle(e.x, e.y + 0.4, e.z, 10, 0.6, 0.95, 1); break;
       case 'bridge': fx.dust(e.x, e.y, e.z, 16, 2.2); break;
       case 'brazier': fx.embers(e.x, e.y, e.z, 12); break;

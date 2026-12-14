@@ -234,7 +234,7 @@ const SFX = {
 };
 const THROTTLE = { gem: 40, glide: 400, land: 80, hit: 100, clink: 120, tink: 220, thud: 160, clang: 90, break: 40, vent: 800, menu: 30, burn: 120, collapse: 90, bleat: 300, windup: 120 };
 // gameplay event type -> effect name (same name unless listed)
-const EVENT = { bump: 'thud', respawn: null, flame: null, chargeEnd: null, glideEnd: null, reveal: null };
+const EVENT = { bump: 'thud', respawn: null, flame: null, chargeEnd: null, glideEnd: null, reveal: null, burning: null, appear: 'spring', firework: 'zap' };
 
 let E = null, timer = null, wantFlame = false, wantCharge = false, flameOffSince = 0;
 const lastPlay = {};

@@ -19,6 +19,7 @@ export const WICK_COLORS = [0x000000, 0xcfe9ff, 0xff9a3c, 0xffd860];
 const BREAKABLE = { crate: Props.makeCrate, barrel: Props.makeBarrel, hay: Props.makeHay, steelcrate: Props.makeSteelCrate, vase: Props.makeVase };
 const TRIGGERS = new Set(['brazier', 'lever', 'bell', 'rope']);
 const TRIG_WORD = { brazier: 'beacons lit', lever: 'levers thrown', bell: 'bells rung', rope: 'ropes burnt' };
+const e_party = (n) => (n >= 30 ? 'All thirty lost dragons are home. Thank you, Cinder!' : `Dragonroost! ${n} little dragons are home.`);
 const MISS_TEXT = { time: 'Out of time! Have another go whenever you like.', rival: 'Zip got there first. Touch the start ring to race again!' };
 
 export class Game {
@@ -162,6 +163,8 @@ export class Game {
         break;
       }
       case 'tide': case 'turn': case 'smash': th.mesh = new THREE.Group(); break;   // pure targets: they only act when their group fires
+      case 'wheel': th.mesh = Props.makeWheel(e.r || 5, e.w || 5); th.period = e.period || 16; th.phase = e.phase || 0; break;   // scenery that turns with the paddles
+      case 'party': th.mesh = new THREE.Group(); th.cool = 1.5; th.r = e.r || 30; break;
       case 'gust': th.r = e.r || 6; th.h = e.h || 14; th.dx = e.dx === undefined ? 1 : e.dx; th.dz = e.dz || 0; th.force = e.force || 26; th.mesh = Props.makeGust(th.r, th.h, th.dx, th.dz); break;
       case 'spikes': th.w = e.w || 3; th.d = e.d || 3; th.r = Math.max(th.w, th.d) / 2; th.mesh = Props.makeSpikes(th.w, th.d); th.spk = 0; break;
       case 'moth': th.mesh = Props.makeMoth(); th.r = 0.6; th.y = y + (e.h || 1.6); th.hx = e.x; th.hz = e.z; th.hy = th.y; break;
@@ -611,6 +614,8 @@ export class Game {
           break;
         }
         case 'weight': if (th.falling && th.k < 1) { th.k = Math.min(1, th.k + dt / 0.45); th.mesh.userData.drop(th.k); if (th.k >= 1) { this.events.push({ type: 'slam', x: th.x, y: th.y, z: th.z }); const o = this.byId[th.breaks]; if (o) this._blast(o); } } break;
+        case 'wheel': th.mesh.userData.turn((this.world.time / th.period + th.phase) * TAU); break;
+        case 'party': th.cool -= dt; if (th.cool <= 0 && dist < th.r) { th.cool = rnd(0.5, 1.3); const a = Math.random() * TAU, rr = rnd(4, 16); this.events.push({ type: 'firework', x: th.x + Math.cos(a) * rr, y: th.y + rnd(6, 13), z: th.z + Math.sin(a) * rr }); if (!th.said) { th.said = true; this.toast(e_party(this.owned.size), 8); this.events.push({ type: 'milestone' }); } } break;
         case 'plat': if (th.arrows) th.arrows.userData.tick(this.time); if (th.mesh.userData.tick) th.mesh.userData.tick(this.time); break;
         case 'gust': {
           th.mesh.userData.spin(this.time);

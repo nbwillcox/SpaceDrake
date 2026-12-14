@@ -8,6 +8,7 @@ import { UI } from './ui.js';
 import { Save } from './save.js';
 import { Audio as Snd } from './audio.js';
 import { installMenus, applySettings } from './menus.js';
+import { dragonForLevel } from './dragons.js';
 
 const q = new URLSearchParams(location.search);
 const canvas = document.getElementById('c');
@@ -123,12 +124,17 @@ const App = window.SD = {
     session.commit(true);
     const st = session.stats, ok = st.rings >= st.ringsTotal * 0.6 && st.targets >= st.targetsTotal * 0.5;
     const perfect = st.rings === st.ringsTotal && st.targets === st.targetsTotal;
+    // a lost dragon rides along the flight levels that have one: every ring (or every lantern on the Smoke Run) wins it
+    const fd = dragonForLevel(session.id), won = fd && (session.id === 'b5_smoke' ? st.targets === st.targetsTotal : st.rings === st.ringsTotal);
+    const fresh = won && !Save.hasDragon(fd.id), ms = fresh ? Save.addDragon(fd.id) : null;
+    if (fresh) Snd.sfx('dragon');
     const node = UI.el('div');
     const row = (k, v, n, full) => `<span class="k">${k}</span><span class="v ${full ? 'full' : ''}">${v}</span><span class="n">${n}</span>`;
     const t = Math.round(session.time), mm = String(Math.floor(t / 60)), ss = String(t % 60).padStart(2, '0');
     node.innerHTML = `<h1>${session.spec.name} complete!</h1><p class="sub">${App.worldName(session.spec)}</p>
       <div class="stats">${row('Rings', st.rings, '/ ' + st.ringsTotal, st.rings === st.ringsTotal)}${row('Lanterns lit', st.targets, '/ ' + st.targetsTotal, st.targets === st.targetsTotal)}${row('Gems', st.gems, '/ ' + session.gemTotalValue, false)}${row('Time', mm + ':' + ss, '')}</div>
       <p class="sub">${perfect ? 'Perfect flight!' : ok ? 'An Elder is grateful: rescued!' : 'Get 60% of the rings and half the lanterns to rescue the Elder.'}</p>
+      ${fd ? `<p class="sub">${fresh ? `${fd.name} flew home with you!  &ldquo;${fd.line}&rdquo;${ms ? '<br>Unlocked: ' + ms.label : ''}` : Save.hasDragon(fd.id) ? `${fd.name} is safe in the nest.` : 'A lost little dragon is watching: ' + fd.hint.split(': ')[1]}</p>` : ''}
       <p class="hint">Press A / Enter to continue</p>`;
     const go = () => { UI.close(); App.leave(session); };
     UI.custom(node, go, go);

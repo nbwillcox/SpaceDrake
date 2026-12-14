@@ -28,6 +28,17 @@ function glowTex() {
 }
 export const glow = (color, scale, opacity = 1) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity })); s.scale.setScalar(scale); return s; };
 
+// a big wooden waterwheel: two rims, spokes and a hub, turning about the z axis (scenery; the paddles are separate platforms)
+export function makeWheel(r = 5, w = 5) {
+  const g = new THREE.Group(), rot = new THREE.Group(); g.add(rot);
+  const dark = M(WOOD.dark), wood = M(WOOD.plank2);
+  for (const z of [-w / 2, w / 2]) { rot.add(mesh(tor(r, 0.2, 6, 28), dark, 0, 0, z), mesh(tor(r * 0.55, 0.12, 5, 20), wood, 0, 0, z)); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283, s = mesh(box(r * 2, 0.18, 0.18), wood, 0, 0, z); s.rotation.z = a; if (i < 4) rot.add(s); } }
+  rot.add(mesh(cyl(0.45, 0.45, w + 1.6, 10).rotateX(Math.PI / 2), dark));
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.39, b = mesh(box(0.14, 0.5, w), wood, Math.cos(a) * r, Math.sin(a) * r, 0); b.rotation.z = a; rot.add(b); }
+  g.userData.turn = (a) => { rot.rotation.z = a; };
+  return g;
+}
+
 // ---- the two marks
 // painted flame: an orange teardrop with a yellow heart
 export function flameMark(s = 1) {
@@ -110,7 +121,9 @@ export function makeSteelCrate() {
   const g = new THREE.Group(), pl = M(METAL.plate), pl2 = M(METAL.plate2), dk = M(METAL.dark);
   g.add(mesh(box(0.92, 0.84, 0.92), pl, 0, 0.44, 0), mesh(box(1.0, 0.1, 1.0), dk, 0, 0.05, 0), mesh(box(1.0, 0.12, 1.0), dk, 0, 0.88, 0));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(mesh(box(0.14, 0.86, 0.14), pl2, 0.44 * sx, 0.45, 0.44 * sz));
-  g.add(mesh(box(0.96, 0.1, 0.2), dk, 0, 0.95, 0), mesh(box(0.2, 0.1, 0.96), dk, 0, 0.95, 0), mesh(ico(0.09, 0), M(METAL.rivet), 0, 1.02, 0));
+  g.add(mesh(box(0.9, 0.06, 0.9), M(0xa9b8d0), 0, 0.95, 0));   // a pale lid plate, so it reads as steel from above
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(mesh(ico(0.06, 0), M(METAL.rivet), 0.36 * sx, 1.0, 0.36 * sz));
+  { const c = chargeMark(2.0); c.rotation.x = -Math.PI / 2; c.position.set(0, 0.99, 0); g.add(c); }
   const pts = []; for (const sx of [-1, 1]) for (const y of [0.2, 0.7]) for (const sz of [-1, 1]) { pts.push([0.3 * sx, y, 0.47 * sz], [0.47 * sz, y, 0.3 * sx]); }
   rivets(g, pts, 0.032);
   for (const sz of [-1, 1]) { const c = chargeMark(1.5); c.position.set(0, 0.45, 0.475 * sz); if (sz < 0) c.rotation.y = Math.PI; g.add(c); }
