@@ -119,7 +119,7 @@ export function buildSpec(def) {
     spec.boxes.push({ min: [x - hw, top - 0.4, z - hw], max: [x + hw, top, z + hw], color: def.ferryColor || 0xe39a4b, edge: 0x8a4f1f, raft: true, move: { amp: [sg.dx * amp, 0, sg.dz * amp], period: sg.L.period || 9, phase: 0 } });
   }
   // vent columns attached to links
-  for (const L of links) if (L.vent) spec.entities.push({ t: 'vent', x: L.vent.x, z: L.vent.z, r: L.vent.r || 2.4, h: L.vent.h, power: L.vent.power || 8.5 });
+  for (const L of links) if (L.vent) spec.entities.push({ t: 'vent', x: L.vent.x, z: L.vent.z, r: L.vent.r || 2.4, h: L.vent.h, power: L.vent.power || 8.5, pulse: L.vent.pulse });
   for (const L of links) if (L.spring) spec.entities.push({ t: 'spring', x: L.spring.x, z: L.spring.z, power: L.spring.power || 21 });
   if (def.decor) for (const d of def.decor(ctx)) { d.y = d.y === undefined ? height(d.x, d.z) : d.y; spec.decor.push(Object.assign({ s: 1, ry: 0, v: 0.5 }, d)); if (d.solid) { const hw = d.solid * d.s * 0.5; spec.boxes.push({ min: [d.x - hw, d.y - 0.5, d.z - hw], max: [d.x + hw, d.y + (d.solidH || 3) * d.s, d.z + hw], hidden: true }); } }
   spec.missions = typeof def.missions === 'function' ? def.missions(ctx) : (def.missions || []);

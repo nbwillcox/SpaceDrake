@@ -26,7 +26,7 @@ class Kit {
   // the first lesson, by the start: one wooden crate, one steel crate, and a Bramblekin to say the rule
   teach(x, z, dx = 1, dz = 0) {
     return this.add(H.sign(x - dz * 4, z + dx * 4, 'Wood burns: breathe fire on it. Metal is tough: hold charge and ram it!'),
-      H.crate(x, z), H.steel(x + dx * 2.6 - dz * 1.2, z + dz * 2.6 + dx * 1.2), H.barrel(x + dx * 5 + dz * 1, z + dz * 5 - dx * 1), ...H.trail(x - dx * 8, z - dz * 8, x, z, 3));
+      H.crate(x, z), H.steel(x + dx * 2.6 - dz * 1.2, z + dz * 2.6 + dx * 1.2), H.barrel(x + dx * 5 + dz * 1, z + dz * 5 - dx * 1), ...H.trail(x - dx * 5, z - dz * 5, x, z, 3));
   }
   // a stone room with one doorway ('n','s','e','w') closed by a door of the given material; returns a function
   // that drops things inside at floor level

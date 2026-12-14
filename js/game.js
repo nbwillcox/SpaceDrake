@@ -240,7 +240,7 @@ export class Game {
     if (trig && trig.trail) trig.trail.userData.setLit(this.time);
     if (!r.done) { if (!quiet && trig && r.total > 1) this.toast(`${r.lit} of ${r.total} ${TRIG_WORD[trig.kind] || 'done'}`, 2.2); return r; }
     let focus = null;
-    for (const t of r.targets) { this._open(t, quiet); if (!focus && t.x !== undefined && t.kind !== 'tide' && t.kind !== 'turn') focus = t; }
+    for (const t of r.targets) { this._open(t, quiet); if (!focus && t.x !== undefined && t.kind !== 'tide') focus = t; }
     for (const t of r.group.triggers) if (t.trail) t.trail.userData.setLit(this.time);
     if (!quiet && r.targets.length) { this.events.push({ type: 'gate' }); if (focus) this.reveal(focus); }
     return r;

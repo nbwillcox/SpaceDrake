@@ -62,7 +62,7 @@ export function solve(spec, world, opts = {}) {
     const nd = (k) => { const q = spec.nodes[k]; return [q.x, q.z, q.h]; };
     // jumps and bridges are proven by the bot below, so the solve may trust them. Rides (ferries, wheels) are NOT
     // trusted: the solve has to find its own way across on the moving platforms.
-    const links = spec.links.filter((l) => (l.type === 'gap' || l.type === 'bridge' || l.type === 'walk') && !l.ride).map((l) => ({ a: nd(l.a), b: nd(l.b), oneWay: l.oneWay }));
+    const links = spec.links.filter((l) => (l.type === 'gap' || l.type === 'bridge' || l.type === 'walk') && !l.ride && (!l.needs || firedG.has(l.needs))).map((l) => ({ a: nd(l.a), b: nd(l.b), oneWay: l.oneWay }));
     R = new Reach(spec, world, { boxes, liquidY, links, springs: [...present].filter((e) => e.t === 'spring').map((e) => ({ x: e.x, z: e.z, y: yOf.get(e), power: e.power || 19 })), vents: [...present].filter((e) => e.t === 'vent' && !e.pulse || e.t === 'vent').map((e) => ({ x: e.x, z: e.z, y: yOf.get(e), h: e.h || 12 })) });
     F = R.flood([[spec.spawn[0], spec.spawn[2]]]);
     return boxes;
@@ -129,6 +129,15 @@ export function solve(spec, world, opts = {}) {
 }
 
 // ---- dynamic helpers (the real controller)
+function applyGusts(world, spec, p, dt) {
+  if (p.onGround) return;
+  for (const e of spec.entities) {
+    if (e.t !== 'gust') continue;
+    const turn = spec.entities.find((t) => t.t === 'turn' && t.gust === e.id), dx = turn ? turn.dx : (e.dx === undefined ? 1 : e.dx), dz = turn ? turn.dz : (e.dz || 0);
+    const by = e.y !== undefined ? e.y : world.groundAt(e.x, e.z, 999, 0, {}).y;
+    if (Math.hypot(p.x - e.x, p.z - e.z) < (e.r || 6) && p.y > by - 1 && p.y < by + (e.h || 14)) { p.vx += dx * (e.force || 26) * dt; p.vz += dz * (e.force || 26) * dt; p.carryT = Math.max(p.carryT, 0.25); }
+  }
+}
 function applyVents(world, spec, p) {
   for (const e of spec.entities) {
     if (e.t !== 'vent') continue;
@@ -179,6 +188,7 @@ function hop(world, spec, from, to, link, mode) {
   const p = new Player(world, A.x, world.groundAt(A.x, A.z, 999, 0.4, {}).y + 0.1, A.z, 0);
   return runBot(world, p, [[B.x, B.z, B.h]], mode, link ? 35 : 40, from, A, B);
 }
+let SPEC = null;
 function runBot(world, p, targets, mode, maxT, from, A, B) {
   const bot = new Bot(world, p);
   let t = 0, ti = 0, lastD = 1e9, stall = 0;
@@ -195,6 +205,7 @@ function runBot(world, p, targets, mode, maxT, from, A, B) {
     world.updateBoxes(DT);
     const [tx, tz, th] = targets[ti];
     const inp = bot.think(DT, tx, tz, mode, th);
+    if (SPEC) applyGusts(world, SPEC, p, DT);
     p.step(DT, inp); t += DT;
     const d = Math.hypot(p.x - tx, p.z - tz);
     if (d < 1.6 && p.onGround && Math.abs(p.y - th) < 1.2) { if (++ti >= targets.length) return { ok: true, t }; }
@@ -210,6 +221,7 @@ export function validateDef(id, def, quiet, fast) {
   if (def.kind === 'flight' || def.kind === 'boss') { out(`  ${def.kind} level: no node graph, checked in the browser`); return 0; }
   const spec = buildSpec(def);
   const world = makeWorld(spec);
+  SPEC = spec;
   for (const s of spec.segs) if (s.type !== 'gap' && s.type !== 'bridge' && s.type !== 'walk' && s.type !== 'ferry' && s.slope > LIMITS.rampSlope) fail(id, `ramp ${s.L.a}->${s.L.b} slope ${s.slope.toFixed(2)} > ${LIMITS.rampSlope}`);
 
   // ---- 1. puzzle solve and reachability
