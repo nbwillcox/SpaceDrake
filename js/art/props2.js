@@ -528,3 +528,21 @@ export function makeWarnRing() {
   g.userData.set = (k, t) => { r.scale.setScalar(1.6 - k * 0.6); m.opacity = 0.35 + k * 0.5 + Math.sin(t * 30) * 0.1; };
   return g;
 }
+
+// Gloam's catapult: a wooden frame on iron wheels with a long throwing arm. userData.swing(k): 0 = wound down, 1 = thrown.
+// It points along +x. userData.load is the keg sitting in the cup.
+export function makeCatapult() {
+  const g = new THREE.Group(), dark = M(WOOD.dark), wood = M(WOOD.plank), pl = M(METAL.plate), dk = M(METAL.dark);
+  for (const s of [-1, 1]) {
+    g.add(mesh(box(4.6, 0.36, 0.4), dark, 0, 0.5, 0.9 * s), mesh(box(0.34, 2.6, 0.34), wood, 0.6, 1.8, 0.9 * s));
+    const br = mesh(box(2.6, 0.22, 0.22), dark, -0.5, 1.6, 0.9 * s); br.rotation.z = 0.75; g.add(br);
+    for (const x of [-1.7, 1.7]) g.add(mesh(cyl(0.5, 0.5, 0.26, 10).rotateX(Math.PI / 2), dk, x, 0.5, 1.2 * s));
+  }
+  g.add(mesh(cyl(0.12, 0.12, 2.2, 6).rotateX(Math.PI / 2), pl, 0.6, 2.9, 0), mesh(box(0.4, 0.4, 2.0), dark, -2.1, 0.5, 0), mesh(box(0.4, 0.4, 2.0), dark, 2.1, 0.5, 0));
+  const arm = new THREE.Group(); arm.position.set(0.6, 2.9, 0); g.add(arm);
+  arm.add(mesh(box(4.4, 0.26, 0.3), wood, -1.6, 0, 0), mesh(box(0.9, 0.7, 0.9), dk, 0.75, -0.1, 0), mesh(cyl(0.55, 0.4, 0.4, 8), pl, -3.6, 0.1, 0));
+  const load = makeKeg(); load.position.set(-3.6, 0.3, 0); load.scale.setScalar(0.8); arm.add(load);
+  g.userData.swing = (k) => { arm.rotation.z = 0.55 - k * 1.5; };
+  g.userData.load = load; g.userData.swing(0);
+  return g;
+}

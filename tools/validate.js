@@ -78,7 +78,7 @@ export function solve(spec, world, opts = {}) {
     if (e.t === 'barrier' || e.t === 'gate') { const b = entBox(e, yOf.get(e)); return R.near(F, e.x, e.z, yOf.get(e), Math.max(b.max[0] - b.min[0], b.max[2] - b.min[2]) / 2 + 2.4, 3, 3); }
     if (e.t === 'moth') return near(e, 3.2, 3.5, 2);
     if (e.t === 'sunstone' || e.t === 'part' || e.t === 'zone') return near(e, 2.2, 2.8, 1.6);
-    if (e.t === 'plat' || e.t === 'tide' || e.t === 'turn' || e.t === 'smash' || e.t === 'weight' || e.t === 'gust' || e.t === 'rival' || e.t === 'roost' || e.t === 'wheel' || e.t === 'party' || e.t === 'beam' || e.t === 'glow') return true;
+    if (e.t === 'plat' || e.t === 'tide' || e.t === 'turn' || e.t === 'smash' || e.t === 'weight' || e.t === 'catapult' || e.t === 'gust' || e.t === 'rival' || e.t === 'roost' || e.t === 'wheel' || e.t === 'party' || e.t === 'beam' || e.t === 'glow') return true;
     if (e.t === 'enemy' && e.kind === 'diver') return near(e, 6, 6, 6);
     return near(e);
   };
@@ -111,7 +111,7 @@ export function solve(spec, world, opts = {}) {
         if (t === closedExcept) continue;
         if (t.t === 'gate') open.add(t);
         else if (t.t === 'tide') liquidY = Math.min(liquidY, t.y - (tide ? tide.amp : 0));
-        else if (t.t === 'smash' || t.t === 'weight') { const o = byId[t.breaks]; if (o && o !== closedExcept) open.add(o); }
+        else if (t.t === 'smash' || t.t === 'weight' || t.t === 'catapult') { const o = byId[t.breaks]; if (o && o !== closedExcept) open.add(o); }
         else if (t.wait === g.id) present.add(t);
       }
     }
@@ -257,6 +257,8 @@ export function validateDef(id, def, quiet, fast) {
       const S2 = solve(spec, world, { keepClosed: b });
       const lostN = total - S2.R.count(S2.F), cut = E.filter((e) => e !== b && e.x !== undefined && S.present.has(e) && S.reachable(e) && !(S2.present.has(e) && S2.reachable(e)));
       const k2 = {}; for (const e of cut) k2[e.t] = (k2[e.t] || 0) + 1;
+      if (lostN < 25 && !cut.length && b.shortcut) { out(`  ${b.t} at ${Math.round(b.x)},${Math.round(b.z)}: a shortcut, opened from the far side`); continue; }
+      if (lostN < 25 && !cut.length && process.env.TRACE) { const [tx, tz, ty] = process.env.TRACE.split(',').map(Number); out('  trace: ' + JSON.stringify(S2.R.trace(tx, tz, ty))); }
       if (lostN < 25 && !cut.length) fail(id, `${at(b)} blocks nothing: everything behind it can be reached another way`);
       else out(`  ${b.t}${b.by ? '(' + b.by + ')' : ''}${b.group ? '[' + b.group + ']' : ''} at ${Math.round(b.x)},${Math.round(b.z)} seals ${lostN} m2: ${Object.entries(k2).map(([k, v]) => v + ' ' + k).join(', ') || 'open ground'}`);
     }

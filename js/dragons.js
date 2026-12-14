@@ -38,8 +38,8 @@ export const DRAGONS = [
   D('eh', 'e_hub', 'duskmarket', 'Lumen', 0xfff0d0, 0xffffff, 0xe0c890, 0xffb060, 'fan', 'I kept one lantern lit for you.', 'Lantern Square: on the clock tower steps, behind the crates. Burn them.', 0.95),
   // ---- Gloam's Keep
   D('f1', 'f1_wall', 'keep', 'Bolt', 0x7a8aa8, 0xe0e8f6, 0x4a5878, 0xff5a7a, 'curl', 'I bit the catapult. It bit back.', "Outer Wall: fire Gloam's own catapult at the tower door.", 1.1),
-  D('f2', 'f2_stairs', 'keep', 'Ash', 0xa8a0a8, 0xff8a5a, 0x787078, 0xffd23e, 'spots', 'Up is good. Up is away from the hot.', 'Dungeon Stairs: in a cage on the side ledge, before the lava catches up.'),
-  D('f3', 'f3_spire', 'keep', 'Vesper', 0x7a4ab0, 0xe8d0ff, 0x4a2a80, 0xffd23e, 'crest', 'I could see the whole world from up here. I wanted to go home.', 'Throne Spire: the highest cloud of all. One long glide from the top.'),
+  D('f2', 'f2_stairs', 'keep', 'Ash', 0xa8a0a8, 0xff8a5a, 0x787078, 0xffd23e, 'spots', 'Up is good. Up is away from the hot.', 'Dungeon Stairs: ring the alarm in the pit and the guards open the cell themselves.'),
+  D('f3', 'f3_spire', 'keep', 'Vesper', 0x7a4ab0, 0xe8d0ff, 0x4a2a80, 0xffd23e, 'crest', 'I could see the whole world from up here. I wanted to go home.', 'Throne Spire: right at the top of the spire, past the gate his own ram knocked down.'),
 ];
 export const DRAGON = Object.fromEntries(DRAGONS.map((d) => [d.id, d]));
 export const DRAGON_WORLDS = ['mossgate', 'brightforge', 'mistral', 'glimmerdeep', 'duskmarket', 'keep'];

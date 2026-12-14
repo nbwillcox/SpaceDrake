@@ -154,6 +154,8 @@ export class Game {
       case 'rope': th.r = 0.8; th.burnK = 0.6; th.mesh = Props.makeRopeTie(e.dx || 0, e.dz === undefined ? -1 : e.dz, e.len || 4); break;
       case 'cage': th.r = (e.r || 1.1) + 0.3; th.mesh = Props.makeCage(e.r || 1.1); drops(e.gems, 0.8); break;
       case 'weight': th.k = 0; th.breaks = e.breaks; th.mesh = Props.makeWeight(e.h || 5); break;
+      // a siege engine: slack until its rope (e.rope) is tied on, then it throws its keg at `breaks` when its group fires
+      case 'catapult': th.k = 1; th.fly = -1; th.r = 2.6; th.breaks = e.breaks; th.mesh = Props.makeCatapult(); th.mesh.userData.swing(1); th.mesh.userData.load.visible = false; th.shot = Props.makeKeg(); th.shot.visible = false; this.group.add(th.shot); break;
       case 'plat': {
         const pw = e.w || 4, pd = e.d || 4, ph = e.h || 0.5; th.y = e.y;
         th.mesh = makeStruct(pw, ph, pd, e.skin || 'wood', ((e.x * 7 + e.z) | 0) + 1, e.color);
@@ -254,7 +256,7 @@ export class Game {
   _open(t, quiet) {
     switch (t.kind) {
       case 'gate': t.opening = true; if (!quiet) this.toast('A gate rumbles open!', 2.5); break;
-      case 'weight': t.falling = true; break;
+      case 'weight': case 'catapult': t.falling = true; break;
       case 'tide': this.liqTarget = t.e.y; if (!quiet) this.toast(t.e.y > this.world.liquid.y ? 'The water is rising!' : 'The level is dropping!', 2.5); break;
       case 'turn': { const gu = this.byId[t.e.gust]; if (gu) { gu.dx = t.e.dx; gu.dz = t.e.dz; this.group.remove(gu.mesh); gu.mesh = Props.makeGust(gu.r, gu.h, gu.dx, gu.dz); gu.mesh.position.set(gu.x, gu.y, gu.z); this.group.add(gu.mesh); if (!quiet) this.toast('The wind swings round!', 2.5); } break; }
       case 'smash': { const o = this.byId[t.e.breaks]; if (o) this._blast(o); break; }
@@ -262,7 +264,7 @@ export class Game {
     }
   }
   // briefly show the player what just changed
-  reveal(t) { this.cine = 2.0; this.events.push({ type: 'reveal', x: t.x, y: t.y + (t.hh ? t.hh * 0.5 : 1), z: t.z, secs: 2.0 }); }
+  reveal(t) { if (t.kind === 'catapult' && this.byId[t.breaks]) t = this.byId[t.breaks]; this.cine = 2.0; this.events.push({ type: 'reveal', x: t.x, y: t.y + (t.hh ? t.hh * 0.5 : 1), z: t.z, secs: 2.0 }); }
 
   // ---- hurting / dying
   hurt(player, fx, fz, force = 7) {
@@ -621,6 +623,18 @@ export class Game {
           break;
         }
         case 'weight': if (th.falling && th.k < 1) { th.k = Math.min(1, th.k + dt / 0.45); th.mesh.userData.drop(th.k); if (th.k >= 1) { this.events.push({ type: 'slam', x: th.x, y: th.y, z: th.z }); const o = this.byId[th.breaks]; if (o) this._blast(o); } } break;
+        case 'catapult': {
+          const tie = this.byId[th.e.rope], ud = th.mesh.userData;
+          if (!th.falling) { if (th.k > 0 && (!tie || !tie.dormant)) { th.k = Math.max(0, th.k - dt / 0.9); ud.swing(th.k); ud.load.visible = th.k < 0.4; } }
+          else if (th.fly < 0) { th.k = Math.min(1, th.k + dt / 0.22); ud.swing(th.k); if (th.k >= 1) { th.fly = 0; ud.load.visible = false; th.shot.visible = true; this.events.push({ type: 'thud', x: th.x, y: th.y + 2, z: th.z }); } }
+          else if (th.fly < 1) {
+            const o = this.byId[th.breaks], tx = o ? o.x : th.x + 12, tz = o ? o.z : th.z, ty = o ? o.y + 1.5 : th.y;
+            th.fly = Math.min(1, th.fly + dt / 1.2); const f = th.fly;
+            th.shot.position.set(th.x + (tx - th.x) * f, th.y + 5 + (ty - th.y - 5) * f + Math.sin(f * Math.PI) * 8, th.z + (tz - th.z) * f); th.shot.rotation.x += dt * 9;
+            if (f >= 1) { th.shot.visible = false; this.events.push({ type: 'boom', x: tx, y: ty, z: tz }); if (o) this._blast(o); }
+          }
+          break;
+        }
         case 'beam': th.beamMat.opacity = 0.6 + Math.sin(this.time * 6) * 0.15; break;
         case 'glow': th.glow.material.opacity = (th.e.opacity || 0.55) * (0.85 + Math.sin(this.time * 1.7) * 0.15); break;
         case 'wheel': th.mesh.userData.turn((this.world.time / th.period + th.phase) * TAU); break;
