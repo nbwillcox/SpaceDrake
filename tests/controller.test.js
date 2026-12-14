@@ -83,16 +83,54 @@ function run(p, secs, f) {
   ok(p.gliding && p.vy > -2.6 && p.vy < -1.6, `glide fall ~${P.glideFall} (${p.vy.toFixed(2)})`);
 }
 
-// --- charge speed + steering + bump
+// --- charge: speed, hold, release, tap, steering, bump, ledge, jump-out
 {
-  const w = mk(() => 0, [{ min: [38, 0, 20], max: [40, 5, 44] }]);
-  const p = new Player(w, 32, 0, 32, Math.PI / 2); run(p, 0.2, () => ({}));
-  let ev = [], maxV = 0;
-  run(p, 1.2, (t, i) => { for (const e of p.events) ev.push(e.type); maxV = Math.max(maxV, p.speedH); return { chargePressed: i === 0 }; });
+  const flat = mk(() => 0, [], 128);
+  const start = () => { const p = new Player(flat, 10, 0, 64, Math.PI / 2); run(p, 0.2, () => ({})); return p; };
+  // hold: keeps charging for as long as the button is down
+  let p = start(), ev = [], maxV = 0; const x0 = p.x;
+  run(p, 3, (t, i) => { for (const e of p.events) ev.push(e.type); maxV = Math.max(maxV, p.speedH); return { chargePressed: i === 0, chargeHeld: true }; });
   ok(ev.includes('charge'), 'charge starts');
   ok(maxV > 17, `charge reaches ~19 m/s (${maxV.toFixed(1)})`);
+  ok(p.charging && p.x - x0 > 54 && p.x - x0 < 58, `held charge keeps going: ${(p.x - x0).toFixed(1)} m in 3 s`);
+  // release: stops within a few frames, eased down to run speed (no dead stop)
+  let endT = -1, vEnd = 0; ev = [];
+  run(p, 0.5, (t) => { if (endT < 0 && !p.charging) { endT = t; vEnd = p.speedH; } return {}; });
+  ok(endT >= 0 && endT <= 0.1, `release ends the charge fast (${(endT * 1000).toFixed(0)} ms)`);
+  ok(vEnd > 6 && vEnd < 10.5, `release eases to run speed, not a dead stop (${vEnd.toFixed(1)} m/s)`);
+  // tap: a short minimum dash of about a quarter second
+  p = start(); let dur = 0; const tx0 = p.x;
+  run(p, 1.2, (t, i) => { if (p.charging) dur += DT; return { chargePressed: i === 0, chargeHeld: i < 2 }; });
+  ok(dur > 0.2 && dur < 0.32, `tap gives a minimum dash (${dur.toFixed(2)} s)`);
+  ok(p.x - tx0 > 3.5 && p.x - tx0 < 7, `tap dash covers a few metres (${(p.x - tx0).toFixed(1)} m)`);
+  // steering: limited turn rate while charging
+  p = start(); run(p, 0.5, (t, i) => ({ chargePressed: i === 0, chargeHeld: true, mz: i ? 1 : 0 }));
+  const turned = Math.abs(p.chargeYaw - Math.PI / 2);
+  ok(turned > 0.6 && turned < P.chargeTurn * 0.5 + 0.05, `steers while charging at a limited rate (${turned.toFixed(2)} rad in 0.5 s)`);
+  // bump: a wall ends the charge and holding the button does not restart it; a fresh press does
+  const w = mk(() => 0, [{ min: [38, 0, 20], max: [40, 5, 44] }]);
+  p = new Player(w, 32, 0, 32, Math.PI / 2); run(p, 0.2, () => ({})); ev = [];
+  run(p, 0.8, (t, i) => { for (const e of p.events) ev.push(e.type); return { chargePressed: i === 0, chargeHeld: true }; });
   ok(ev.includes('bump'), 'charge into a wall bumps');
   ok(p.x < 38, 'wall stops the player');
+  let again = false; run(p, 1.0, () => { if (p.charging) again = true; return { chargeHeld: true }; });
+  ok(!again, 'holding the button after a bump does not restart the charge');
+  run(p, 0.2, (t, i) => ({ chargePressed: i === 0, chargeHeld: true, mx: -1 }));
+  ok(p.charging, 'a fresh press charges again');
+  // soft bump from the game layer (wooden crate, armoured enemy)
+  p = start(); run(p, 0.3, (t, i) => ({ chargePressed: i === 0, chargeHeld: true }));
+  p.bumpCharge(-1, 0); ok(!p.charging && p.bumpT > 0 && p.vx < 0, 'bumpCharge ends the charge and knocks back');
+  // ledge: the charge ends in the air even with the button held, and the momentum carries
+  const led = mk((x) => (x < 40 ? 10 : 0), [], 128);
+  const off = (charge) => { const q = new Player(led, 24, 10, 64, Math.PI / 2); run(q, 0.2, () => ({})); let lx = null, air = 0, sp = 0; run(q, 5, (t, i) => { if (q.x > 40.5 && q.charging) air += DT; if (q.x > 40.5 && !q.charging && !sp && !q.onGround) sp = q.speedH; if (lx === null && q.x > 41 && q.onGround) lx = q.x; return charge ? { chargePressed: i === 0, chargeHeld: lx === null } : { mx: lx === null ? 1 : 0 }; }); return { lx, air, sp }; };
+  const A = off(false), B = off(true);
+  ok(B.air > 0.3 && B.air <= P.chargeAirTime + 0.02, `charge off a ledge ends in the air despite the held button (${B.air.toFixed(2)} s)`);
+  ok(B.sp > 15, `momentum carries after the air charge ends (${B.sp.toFixed(1)} m/s)`);
+  ok(B.lx > A.lx + 8, `charge off a ledge lands much farther: ${(A.lx - 40).toFixed(1)} -> ${(B.lx - 40).toFixed(1)} m`);
+  // jump out of a charge for a long leap
+  const leap = (charge) => { const q = start(); run(q, 0.4, (t, i) => (charge ? { chargePressed: i === 0, chargeHeld: true } : { mx: 1 })); const jx = q.x; let lx = null; run(q, 3, (t, i) => { if (lx === null && i > 5 && q.onGround) lx = q.x; return Object.assign({ jumpPressed: i === 0, jumpHeld: true }, charge ? { chargeHeld: true } : { mx: 1 }); }); return lx - jx; };
+  const l0 = leap(false), l1 = leap(true);
+  ok(l1 > l0 * 1.6, `jumping out of a charge leaps farther: ${l0.toFixed(1)} -> ${l1.toFixed(1)} m`);
 }
 
 // --- walls and stepping
@@ -148,18 +186,23 @@ function run(p, secs, f) {
   ok(maxOff > 3 && stayed, `rider carried by platform (max offset ${maxOff.toFixed(1)} m)`);
 }
 
-// --- charge is ~25% shorter than before (0.9 s at 19 m/s = 17.1 m); flame answers the press on the same step and repeats while held
+// --- flame answers the press on the same step and keeps breathing, without a gap, while held
 {
   const w = mk(() => 0);
-  const p = new Player(w, 20, 0, 32, Math.PI / 2); run(p, 0.2, () => ({}));
-  const x0 = p.x; run(p, 1.2, (t, i) => ({ chargePressed: i === 0 }));
-  const dist = p.x - x0;
-  ok(dist > 11.5 && dist < 14.5, `charge covers ~13 m (${dist.toFixed(1)} m)`);
   const q = new Player(w, 32, 0, 32, 0); run(q, 0.2, () => ({}));
   q.step(DT, Object.assign({}, NONE, { flamePressed: true }));
   ok(q.flameT > 0, 'flame starts on the same step as the press');
-  let ids = 0, last = q.flameId; run(q, 1.0, () => { if (q.flameId !== last) { ids++; last = q.flameId; } return { flameHeld: true }; });
+  let ids = 0, last = q.flameId, gap = 0; run(q, 1.0, () => { if (q.flameId !== last) { ids++; last = q.flameId; } if (q.flameT <= 0) gap++; return { flameHeld: true }; });
   ok(ids >= 3, `holding flame re-breathes (${ids} extra flames in 1 s)`);
+  ok(gap <= 4, `held flame has no gaps (${gap} idle steps in 1 s)`);
+}
+
+// --- conveyor belt box carries the rider
+{
+  const b = { min: [20, 0, 28], max: [44, 0.4, 36], conv: [3, 0] };
+  const w = mk(() => 0, [b]);
+  const p = new Player(w, 24, 0.4, 32); run(p, 2, () => ({}));
+  ok(p.x > 29 && p.x < 31, `conveyor carries the rider (${(p.x - 24).toFixed(1)} m in 2 s)`);
 }
 
 // --- raycast

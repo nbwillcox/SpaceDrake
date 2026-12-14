@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpaceDrake audition</title>
+<style>
+  body { margin: 0; padding: 24px 28px 60px; background: #0b1020; color: #eaf6ff; font: 16px/1.45 system-ui, "Segoe UI", sans-serif; }
+  h1 { color: #7ff0ff; margin: 0 0 4px; } h2 { color: #ffe27a; margin: 26px 0 8px; font-size: 19px; }
+  p { margin: 4px 0 10px; opacity: .8; max-width: 70ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  button { font: inherit; font-weight: 600; color: #eaf6ff; background: rgba(40, 70, 140, .45); border: 2px solid rgba(120, 200, 255, .3); border-radius: 10px; padding: 9px 12px; cursor: pointer; text-align: left; }
+  button:hover, button:focus { border-color: #7ff0ff; outline: none; } button.on { background: rgba(60, 150, 120, .7); border-color: #7fff9a; }
+  button small { display: block; font-weight: 400; opacity: .7; }
+  .row { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  label { display: flex; gap: 10px; align-items: center; } input[type=range] { width: 200px; }
+  #now { font-weight: 700; color: #7fff9a; min-height: 1.5em; }
+  .hold { background: rgba(160, 70, 30, .6); border-color: rgba(255, 170, 100, .5); user-select: none; }
+</style>
+</head>
+<body>
+<h1>SpaceDrake audition</h1>
+<p>Every tune and effect in the game, straight from the game's own audio code. Click anything to hear it. The two sliders are the same ones as in Settings.</p>
+<div class="row">
+  <label>Music <input id="vm" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+  <label>Effects <input id="vs" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+  <button id="stop">Stop music</button>
+  <span id="now"></span>
+</div>
+<h2>Music</h2><div class="grid" id="tunes"></div>
+<h2>Stingers (the music dips under these)</h2><div class="grid" id="jingles"></div>
+<h2>Held voices</h2>
+<p>Hold the button down: the sound should sustain as one voice, then fade over about a quarter second when you let go. A quick tap should still sound complete.</p>
+<div class="row"><button class="hold" id="flame">Hold: fire breath</button><button class="hold" id="charge">Hold: charge</button></div>
+<h2>Effects</h2><div class="grid" id="sfx"></div>
+<script type="module">
+import { Audio } from './js/audio.js';
+const $ = (id) => document.getElementById(id);
+const NOTES = { title: 'Title screen', hub: 'Windmill Green (hub)', hub_forge: 'Great Anvil (hub)', hub_sky: 'Cloud Landing (hub)', hub_deep: 'Crystal Lake (hub)', hub_night: 'Lantern Square (hub)', meadow: 'Mossgate: Brookside', mist: 'Mossgate: Standing Stones', mill: 'Mossgate: Clockwork Mill', quarry: 'Mossgate: Old Quarry', forge: 'Brightforge Vale', gale: 'Mistral Heights', crystal: 'Glimmerdeep', night: 'Duskmarket', keep: "Gloam's Keep", boss: 'Boss fights', flight: 'Flight levels', victory: 'Victory and credits' };
+const vols = () => Audio.setVolumes(1, +$('vs').value, +$('vm').value);
+const go = () => { Audio.unlock(); vols(); };
+for (const name of Object.keys(Audio.TUNES)) {
+  if (name === 'hub_moss') continue;
+  const c = Audio.compile(Audio.TUNES[name]);
+  const b = document.createElement('button'); b.innerHTML = `${name}<small>${NOTES[name] || ''} · ${c.bars} bars · ${Math.round(c.seconds)} s</small>`;
+  b.onclick = () => { go(); Audio.music(name); document.querySelectorAll('#tunes button').forEach((x) => x.classList.toggle('on', x === b)); };
+  $('tunes').appendChild(b);
+}
+for (const name of Object.keys(Audio.JINGLES)) { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { go(); Audio.sfx(name); }; $('jingles').appendChild(b); }
+const JN = new Set(Object.keys(Audio.JINGLES));
+for (const name of Audio.SFX_NAMES) { if (JN.has(name)) continue; const b = document.createElement('button'); b.textContent = name; b.onclick = () => { go(); Audio.sfx(name, { v: 10, impact: 12 }); }; $('sfx').appendChild(b); }
+$('stop').onclick = () => { Audio.stopMusic(); document.querySelectorAll('#tunes button').forEach((x) => x.classList.remove('on')); };
+$('vm').oninput = $('vs').oninput = vols;
+let fl = false, ch = false;
+const hold = (el, set) => { const dn = (e) => { e.preventDefault(); go(); set(true); }, up = () => set(false); el.addEventListener('pointerdown', dn); addEventListener('pointerup', up); el.addEventListener('keydown', (e) => { if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) dn(e); }); el.addEventListener('keyup', up); };
+hold($('flame'), (v) => { fl = v; }); hold($('charge'), (v) => { if (v && !ch) Audio.sfx('charge'); ch = v; });
+(function tick() { requestAnimationFrame(tick); Audio.flame(fl); Audio.charge(ch); const s = Audio.state(); $('now').textContent = s && s.music ? `${s.music}: bar ${s.pos.bar + 1}, loop ${s.pos.loop + 1}` : ''; })();
+window.Audio_ = Audio;
+</script>
+</body>
+</html>

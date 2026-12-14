@@ -13,7 +13,7 @@ export class Bot {
     this.t += dt;
     const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz) || 1;
     const dirx = dx / d, dirz = dz / d;
-    const inp = { mx: dirx, mz: dirz, jumpPressed: false, jumpHeld: false, flamePressed: false, chargePressed: false, frozen: false };
+    const inp = { mx: dirx, mz: dirz, jumpPressed: false, jumpHeld: false, flamePressed: false, chargePressed: false, chargeHeld: mode === 'charge', frozen: false };
     if (d < 0.6) { inp.mx = inp.mz = 0; }
     const look = mode === 'walk' ? Math.max(1.1, p.speedH * 0.2) : Math.max(0.55, p.speedH * 0.075);
     const ax = p.x + dirx * look, az = p.z + dirz * look;

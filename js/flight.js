@@ -173,6 +173,8 @@ export class FlightSession {
       best: { rings: Math.max(st.rings, (old.best || {}).rings || 0), targets: Math.max(st.targets, (old.best || {}).targets || 0) } };
   }
   commit(done) { Save.commitLevel(this.id, this.record(done)); }
+  flaming() { return this.flameT > 0 && !this.finished; }
+  charging() { return this.dash > 0 && !this.finished; }
 
   // ---- stepping
   advance(dt, inp) {
@@ -194,8 +196,10 @@ export class FlightSession {
     const lateralMax = def.corridor ? def.corridor[0] : 18, up = def.corridor ? def.corridor[1] : 10;
 
     // controls
-    if (this.pending.chargePressed && this.dashCool <= 0) { this.dash = 0.41; this.dashCool = 1.2; this.app.sfx && this.app.sfx('charge'); this.fx.dust(this.pos.x, this.pos.y, this.pos.z, 8, 1.4); }
-    if (this.pending.flamePressed && this.flameT <= 0) { this.flameT = 0.28; this.app.sfx && this.app.sfx('flame'); }
+    if (this.pending.chargePressed && this.dashCool <= 0) { this.dash = 0.41; this.dashHold = 0; this.dashCool = 1.2; this.app.sfx && this.app.sfx('charge'); this.fx.dust(this.pos.x, this.pos.y, this.pos.z, 8, 1.4); }
+    // hold the button to keep dashing (up to about two seconds); a fresh press is needed after that
+    if (this.dash > 0 && inp.chargeHeld && (this.dashHold || 0) < 1.6) { this.dashHold = (this.dashHold || 0) + dt; this.dash = Math.max(this.dash, 0.1); this.dashCool = Math.max(this.dashCool, 0.7); }
+    if (this.pending.flamePressed && this.flameT <= 0) { this.flameT = 0.28; }
     this.pending.chargePressed = this.pending.flamePressed = false;
     const boosting = inp.jumpHeld;
     const target = this.dash > 0 ? 36 : boosting ? 25 : 16;

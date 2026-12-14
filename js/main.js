@@ -168,8 +168,11 @@ function frame(now) {
   if (UI.active()) UI.update(inp);
   else if (s && !App.busy && inp.pausePressed) App.pause();
   if (s) {
-    if (!App.paused && !UI.active() && !App.busy && !s.attract) s.advance(dt, inp);
+    const live = !App.paused && !UI.active() && !App.busy && !s.attract;
+    if (live) s.advance(dt, inp);
     else s.acc = 0;
+    // held voices follow the game state every frame, so they stop on pause, death, menus and level exit
+    if (live) { Snd.flame(s.flaming()); Snd.charge(s.charging()); } else Snd.hush();
     s.render(dt, s.acc / STEP);
     hud.update();
     if (s.stats) hud.flight(s.stats);

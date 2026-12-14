@@ -7,8 +7,10 @@ export const P = {
   gravity: 32, maxFall: -38,
   jumpV: 11.2, jumpCut: 0.42, coyote: 0.12, buffer: 0.14,
   glideFall: -2.1, glideSpeed: 9.5, glideRate: 4, glideMinVy: 3,
-  chargeSpeed: 19, chargeTime: 0.675, chargeTurn: 2.2, chargeCool: 0.45, chargeAirGrav: 0.3, carryTime: 1.1,
-  flameTime: 0.28, flameCool: 0.3, flameSlow: 0.85,
+  // charge: runs for as long as the button is held. chargeMin = shortest dash from a tap, chargeEase = ease-out on release,
+  // chargeAirTime = longest a charge lasts off the ground (then momentum carries), chargeTime kept as an alias for old callers.
+  chargeSpeed: 19, chargeMin: 0.25, chargeEase: 0.06, chargeAirTime: 0.675, chargeTime: 0.675, chargeTurn: 2.2, chargeCool: 0.3, chargeAirGrav: 0.3, carryTime: 1.1,
+  flameTime: 0.28, flameCool: 0.28, flameSlow: 0.85,
   stepUp: 0.5, snapDown: 0.45, walkN: 0.64, slideSpeed: 9,
   bumpTime: 0.35, margin: 0.4,
 };
@@ -31,7 +33,7 @@ export class Player {
     this.vx = 0; this.vy = 0; this.vz = 0;
     this.onGround = false; this.sliding = false; this.gliding = false; this.jumping = false;
     this.coyote = 0; this.jumpBuf = 0;
-    this.chargeT = 0; this.chargeCool = 0; this.chargeYaw = yaw; this.carryT = 0; this.bumpT = 0;
+    this.chargeT = 0; this.chargeCool = 0; this.chargeYaw = yaw; this.carryT = 0; this.bumpT = 0; this.chargeAir = 0; this.chargeDur = 0;
     this.flameT = 0; this.flameCool = 0; this.flameId = 0; this.stunT = 0;
     this.slideNx = 0; this.slideNz = 0; this.groundBox = null;
     this.airTime = 0; this.dead = false; this.updraft = 0; this.bumpFlag = null;
@@ -40,7 +42,7 @@ export class Player {
   get speedH() { return Math.hypot(this.vx, this.vz); }
   get charging() { return this.chargeT > 0; }
 
-  // inp: { mx, mz (world-space move vector, |.|<=1), jumpPressed, jumpHeld, flamePressed, chargePressed, frozen }
+  // inp: { mx, mz (world-space move vector, |.|<=1), jumpPressed, jumpHeld, flamePressed, flameHeld, chargePressed, chargeHeld, frozen }
   step(dt, inp) {
     const w = this.w;
     this.px = this.x; this.py = this.y; this.pz = this.z; this.pyaw = this.yaw;
@@ -66,7 +68,7 @@ export class Player {
 
     // ---- charge / flame start
     if (inp.chargePressed && !inp.frozen && this.chargeT <= 0 && this.chargeCool <= 0 && this.bumpT <= 0 && !this.sliding) {
-      this.chargeT = P.chargeTime;
+      this.chargeT = P.chargeMin; this.chargeAir = 0; this.chargeDur = 0;
       this.chargeYaw = hasIn ? Math.atan2(mx, mz) : this.yaw;
       this.gliding = false;
       this.events.push({ type: 'charge' });
@@ -80,18 +82,27 @@ export class Player {
     // ride a moving platform
     const gb = this.groundBox;
     if (gb && this.onGround && gb.move) { this.x += gb.dx; this.y += gb.dy; this.z += gb.dz; }
+    if (gb && this.onGround && gb.conv) { this._moveH(gb.conv[0] * dt, gb.conv[1] * dt); }
 
     // ---- horizontal velocity
     if (this.chargeT > 0) {
-      this.chargeT -= dt;
+      this.chargeDur += dt;
+      this.chargeAir = this.onGround ? 0 : this.chargeAir + dt;
+      // held: keep going (the timer is pinned just above the ease-out). Released: run the timer down, easing at the end.
+      const airOut = this.chargeAir >= P.chargeAirTime;
+      if (inp.chargeHeld && !inp.frozen && !airOut) this.chargeT = Math.max(this.chargeT - dt, P.chargeEase + dt);
+      else this.chargeT -= dt;
       if (hasIn) {
         const want = Math.atan2(mx, mz);
         this.chargeYaw += clamp(angDiff(want, this.chargeYaw), -P.chargeTurn * dt, P.chargeTurn * dt);
       }
-      this.vx = Math.sin(this.chargeYaw) * P.chargeSpeed;
-      this.vz = Math.cos(this.chargeYaw) * P.chargeSpeed;
+      // off the ground the charge never eases: it ends at full speed and the momentum carries
+      const k = this.onGround ? clamp(this.chargeT / P.chargeEase, 0, 1) : 1;
+      const sp = P.runSpeed + (P.chargeSpeed - P.runSpeed) * k;
+      this.vx = Math.sin(this.chargeYaw) * sp;
+      this.vz = Math.cos(this.chargeYaw) * sp;
       this.yaw = this.chargeYaw;
-      if (this.chargeT <= 0) this._endCharge(false);
+      if (this.chargeT <= 0 || airOut) this._endCharge(false);
     } else {
       let tx = 0, tz = 0, rate;
       const slow = this.flameT > 0 ? P.flameSlow : 1;
@@ -125,7 +136,7 @@ export class Player {
       this.jumping = true; this.groundBox = null;
       this.events.push({ type: 'jump' });
     } else if (inp.jumpPressed && !this.onGround && this.coyote <= 0 && this.vy < P.glideMinVy && !this.gliding && !inp.frozen) {
-      this.gliding = true; this.jumpBuf = 0; this.chargeT > 0 && (this.chargeT = 0);
+      this.gliding = true; this.jumpBuf = 0; if (this.chargeT > 0) this._endCharge(false);
       this.events.push({ type: 'glide' });
     }
     if (this.jumping && !inp.jumpHeld && this.vy > 0) { this.vy *= P.jumpCut; this.jumping = false; }
@@ -177,8 +188,18 @@ export class Player {
     this.chargeT = 0; this.stunT = stun; this.groundBox = null; this.jumping = false;
   }
 
+  // A charge stopped by something the world does not know is solid (a wooden crate, an armoured enemy).
+  bumpCharge(nx, nz) {
+    if (this.chargeT <= 0) return;
+    this._wall.nx = nx; this._wall.nz = nz;
+    this.events.push({ type: 'bump', nx, nz, soft: true });
+    this.bumpFlag = { yaw: this.chargeYaw };
+    this._endCharge(true);
+  }
+
   _endCharge(bumped) {
-    this.chargeT = 0; this.chargeCool = P.chargeCool;
+    this.chargeT = 0; this.chargeCool = P.chargeCool; this.chargeAir = 0;
+    this.events.push({ type: 'chargeEnd', bumped: !!bumped, dur: this.chargeDur });
     if (bumped) {
       this.bumpT = P.bumpTime; this.vx = this._wall.nx * 4; this.vz = this._wall.nz * 4;
       if (this.vy < 4) this.vy = 4; this.onGround = false;

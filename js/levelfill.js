@@ -16,7 +16,10 @@ export function flood(spec, world, starts, opts = {}) {
   const q = [];
   const push = (i, j) => { if (i < 1 || j < 1 || i >= n - 1 || j >= n - 1) return; const k = j * n + i; if (seen[k]) return; seen[k] = 1; q.push(i, j); };
   const hAt = (i, j) => world.sample((i + 0.5) * cs, (j + 0.5) * cs).h;
-  const ok = (i, j) => { const s = world.sample((i + 0.5) * cs, (j + 0.5) * cs); return s.h > liq && s.ny >= P.walkN; };
+  // opts.blockers: closed gates / barriers as boxes; cells under them cannot be walked through
+  const blk = opts.blockers || [];
+  const blocked = (x, z, h) => { for (const b of blk) if (x > b.min[0] - 0.45 && x < b.max[0] + 0.45 && z > b.min[2] - 0.45 && z < b.max[2] + 0.45 && h < b.max[1] - 0.6 && h > b.min[1] - 1.5) return true; return false; };
+  const ok = (i, j) => { const x = (i + 0.5) * cs, z = (j + 0.5) * cs, s = world.sample(x, z); return s.h > liq && s.ny >= P.walkN && !(blk.length && blocked(x, z, s.h)); };
   const run = () => {
     while (q.length) {
       const j = q.pop(), i = q.pop(), h = hAt(i, j);

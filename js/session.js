@@ -123,12 +123,13 @@ export class Session {
     const move = {
       mx: fx_ * inp.my + rx * inp.mx, mz: fz_ * inp.my + rz * inp.mx,
       jumpPressed: pending.jumpPressed, jumpHeld: held,
-      flamePressed: pending.flamePressed, flameHeld: inp.flameHeld, chargePressed: pending.chargePressed, frozen: inp.lookHeld || game.dying > 0 || this.finished,
+      flamePressed: pending.flamePressed, flameHeld: inp.flameHeld, chargePressed: pending.chargePressed, chargeHeld: !!inp.chargeHeld, frozen: inp.lookHeld || game.dying > 0 || this.finished,
     };
     pending.jumpPressed = pending.flamePressed = pending.chargePressed = false;
     world.updateBoxes(STEP);
     const prevYaw = player.yaw;
     player.step(STEP, move);
+    if (player.charging) { this.rumT = (this.rumT || 0) - STEP; if (this.rumT <= 0) { this.rumT = 0.11; Input.rumble(0.22, 0.42, 130); } } else this.rumT = 0;
     player.yawRate = Math.atan2(Math.sin(player.yaw - prevYaw), Math.cos(player.yaw - prevYaw)) / STEP;
     for (const e of player.events) this.onPlayerEvent(e);
     game.update(STEP, player);
@@ -177,6 +178,9 @@ export class Session {
     }
     this.app.sfx && this.app.sfx(e.type, e, this);
   }
+
+  flaming() { return this.player.flameT > 0 && this.game.dying <= 0 && !this.finished; }
+  charging() { return this.player.charging && this.game.dying <= 0 && !this.finished; }
 
   // ---- drawing
   render(dt, alpha) {
