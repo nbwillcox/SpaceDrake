@@ -240,14 +240,22 @@ let E = null, timer = null, wantFlame = false, wantCharge = false, flameOffSince
 const lastPlay = {};
 function throttle(name, ms) { const n = performance.now(); if (lastPlay[name] && n - lastPlay[name] < ms) return true; lastPlay[name] = n; return false; }
 
+// How far ahead to schedule. A throttled page (hidden tab, background pane) may only get a timer tick once a
+// second, and does not always say it is hidden, so measure the real gap between ticks and look ahead past it.
+let lastPump = 0, gapEma = 0.04;
+export function lookahead(gap, hidden) { return Math.min(4, Math.max(hidden ? 2.6 : 0.3, gap * 2.5 + 0.25)); }
+const away = () => typeof document !== 'undefined' && (document.hidden || (document.hasFocus && !document.hasFocus()));
 function pump() {
   if (!E || !E.seq) return;
-  // a hidden tab only gets a timer tick about once a second: look further ahead so the music never starves
-  const ahead = (typeof document !== 'undefined' && document.hidden) ? 2.6 : 0.3;
-  E.seq.pump(E.ctx.currentTime + ahead);
+  const now = performance.now() / 1000, gap = lastPump ? Math.min(3, now - lastPump) : 0.04; lastPump = now;
+  gapEma = gap > gapEma ? gap : gapEma + (gap - gapEma) * 0.05;   // jump up at once, relax slowly
+  E.seq.pump(E.ctx.currentTime + lookahead(gapEma, away()));
 }
 
+// ?mute=1 (tests, automation): no audio device is ever opened, so nothing can play. Offline rendering still works.
+const MUTED = typeof location !== 'undefined' && /[?&]mute=1/.test(location.search);
 function init() {
+  if (MUTED) return;
   if (E) { if (E.ctx.state === 'suspended') E.ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
@@ -260,7 +268,7 @@ function init() {
 }
 
 export const Audio = {
-  vol, TUNES, JINGLES, SFX_NAMES: Object.keys(SFX),
+  vol, TUNES, JINGLES, SFX_NAMES: Object.keys(SFX), muted: MUTED,
   get engine() { return E; },
   unlock() { init(); if (E && Audio.pending) { const n = Audio.pending; Audio.pending = null; Audio.music(n); } },
   setVolumes(m, s, mu) {
@@ -293,6 +301,7 @@ export const Audio = {
   },
   stopMusic() { if (E) E.stopMusic(); },
   current() { return E && E.seq ? E.seq.name : null; },
+  lookahead() { return lookahead(gapEma, away()); },
   state() { return E ? { state: E.ctx.state, t: +E.ctx.currentTime.toFixed(2), music: E.seq && E.seq.name, pos: E.seq && E.seq.position(), played: E.seq && E.seq.played, skipped: E.seq && E.seq.skipped, voices: Audio.voices() } : null; },
   analyse() { if (!E) return null; if (!Audio._an) { Audio._an = E.ctx.createAnalyser(); Audio._an.fftSize = 512; E.master.connect(Audio._an); } const d = new Uint8Array(Audio._an.fftSize); Audio._an.getByteTimeDomainData(d); let pk = 0; for (const v of d) pk = Math.max(pk, Math.abs(v - 128)); return pk / 128; },
 

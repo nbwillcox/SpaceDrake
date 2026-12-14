@@ -43,5 +43,25 @@ const mels = Object.entries(TUNES).filter(([n]) => !n.startsWith('hub_')).map(([
 let dup = 0; for (let i = 0; i < mels.length; i++) for (let j = i + 1; j < mels.length; j++) if (mels[i][1] === mels[j][1]) dup++;
 ok(dup === 0, 'every tune has its own melody');
 
+// the sequencer under a throttled timer (a hidden tab or background pane ticks about once a second):
+// with the adaptive look-ahead nothing is scheduled late, nothing is skipped, and nothing is scheduled twice
+{
+  const { Sequencer } = await import('../js/music.js');
+  const { lookahead } = await import('../js/audio.js');
+  const fake = { ctx: { currentTime: 0, createGain: () => ({ gain: { value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {} }) }, musIn: {} };
+  for (const tick of [0.04, 0.25, 1.0, 1.6]) {
+    const seq = new Sequencer(fake, TUNES.meadow, 'meadow'), seen = new Set(); let late = 0, dup = 0, n = 0;
+    const rec = (e, t) => { n++; const k = t.toFixed(4) + '/' + (e.drum || e.inst + e.m + e.part); if (seen.has(k)) dup++; seen.add(k); };
+    seq.kit = { note: rec, drum: rec };
+    seq.start(0.1); let ema = tick;
+    for (let now = 0; now < 30; now += tick) { const before = n; seq.pump(now + lookahead(ema, false), now); if (seq.skipped) late++; }
+    ok(n > 400 && late === 0 && seq.skipped === 0 && dup === 0, `timer tick every ${tick} s: ${n} events on time, none skipped, none doubled`);
+  }
+  // after a long stall the missed notes are dropped, not played in a burst
+  const seq = new Sequencer(fake, TUNES.meadow, 'meadow'); let burst = 0; seq.kit = { note: () => burst++, drum: () => burst++ };
+  seq.start(0.1); seq.pump(0.4, 0); burst = 0; seq.pump(20.3, 20);
+  ok(seq.skipped > 100 && burst < 12, `after a 20 s stall: ${seq.skipped} missed notes dropped, only ${burst} scheduled (no burst)`);
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

@@ -13,6 +13,9 @@ export class Hud {
       <div class="pill lives"><span class="ico heart"></span><b id="h-lives">∞</b></div>
       <div class="pill suns" id="h-suns"><span class="ico sunico"></span><b id="h-sun">0</b><small id="h-suntot"></small></div>
       <div class="pill elders"><span class="ico eld"></span><b id="h-eld">0</b><small id="h-eldtot"></small></div>
+      <div class="pill drg" id="h-drg"><span class="ico drgico"></span><b id="h-dr">0</b><small id="h-drtot"></small></div>
+      <div class="pill kills" id="h-kills"><span class="ico foeico"></span><b id="h-kl">0</b><small id="h-kltot"></small></div>
+      <div id="mission"><span class="mt" id="h-mt"></span><b id="h-mc"></b><i id="h-mtime"></i></div>
       <div id="levelname"></div>
       <div id="bossbar"><div class="nm"></div><div class="bar"><i></i></div></div><div id="banner"></div><div id="toast"></div><div id="fade"></div><div id="prompt"></div>`;
     document.body.appendChild(root);
@@ -53,6 +56,14 @@ export class Hud {
     this.$('h-suns').style.display = S.sunstoneTotal > 0 ? 'flex' : 'none';
     this.set('h-sun', S.sunstones); this.set('h-suntot', '/' + S.sunstoneTotal);
     this.set('h-eld', S.elders); this.set('h-eldtot', '/' + S.eldersTotal);
+    // lost dragon of this level, monsters cleared (optional), and the side mission in play
+    this.$('h-drg').style.display = S.dragonsTotal > 0 ? 'flex' : 'none';
+    this.set('h-dr', S.dragons || 0); this.set('h-drtot', '/' + (S.dragonsTotal || 0));
+    this.$('h-kills').style.display = S.enemies > 0 && this.showKills !== false ? 'flex' : 'none';
+    this.set('h-kl', S.kills || 0); this.set('h-kltot', '/' + (S.enemies || 0));
+    const mi = S.mission, mel = this.$('mission');
+    mel.classList.toggle('on', !!mi); mel.classList.toggle('done', !!(mi && mi.done));
+    if (mi) { this.set('h-mt', mi.title); this.set('h-mc', mi.done ? 'Done!' : mi.label); this.set('h-mtime', mi.time !== null && mi.time !== undefined ? Math.ceil(mi.time) + ' s' : ''); mel.classList.toggle('hurry', mi.time !== null && mi.time < 8); }
     const pips = this.$('h-wick').children;
     for (let i = 0; i < 3; i++) {
       const on = i < S.hp;

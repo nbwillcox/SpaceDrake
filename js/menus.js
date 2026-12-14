@@ -4,6 +4,10 @@ import { Input, KEYMAP, KEY_DEFAULTS, ACTION_LABELS } from './input.js';
 import { Save } from './save.js';
 import { Audio as Snd } from './audio.js';
 import { camSettings } from './camera.js';
+import { DRAGONS, DRAGON_WORLDS } from './dragons.js';
+import { SKINS, FLAMES, UNLOCKS } from './art/dragon.js';
+import { DRAGON_MILESTONES } from './rules.js';
+import { WORLD_NAMES } from './levels/themes.js';
 
 const pct = (v) => Math.round(v * 100) + '%';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -15,6 +19,7 @@ export function applySettings() {
   camSettings.sens = s.sens; camSettings.invertY = s.invertY;
   Input.rumbleOn = s.rumble;
   document.getElementById('hud').style.setProperty('--hs', s.hudScale);
+  document.getElementById('hud').dataset.kills = s.showKills === false ? 'off' : 'on';
   if (s.bindings) for (const [a, codes] of Object.entries(s.bindings)) if (KEYMAP[a]) KEYMAP[a] = codes;
 }
 
@@ -96,6 +101,7 @@ export function installMenus(App) {
         Object.assign({ label: 'Glide button' }, tg(() => S().glideToggle, (v) => { S().glideToggle = v; }, ['Hold', 'Press once'])),
         Object.assign({ label: 'Controller rumble' }, tg(() => S().rumble, (v) => { S().rumble = v; }, ['Off', 'On'])),
         Object.assign({ label: 'Text and HUD size' }, sl(() => S().hudScale, (v) => { S().hudScale = v; }, 0.15, 0.8, 1.6)),
+        Object.assign({ label: 'Show monsters cleared' }, tg(() => S().showKills !== false, (v) => { S().showKills = v; }, ['Off', 'On'])),
         { label: 'Keyboard controls', action: () => { sound('select'); Menus.controls(() => Menus.settings(back)); } },
         { label: 'Back', action: () => { sound('back'); back(); } },
       ];
@@ -140,14 +146,42 @@ export function installMenus(App) {
           <div><b>Camera</b><span>Right stick / mouse / arrows</span></div>
           <div><b>Jump</b><span>A / Space</span></div>
           <div><b>Glide</b><span>Press jump again in the air and hold it</span></div>
-          <div><b>Flame</b><span>X / J / left click</span></div>
-          <div><b>Charge</b><span>B / K / right click</span></div>
+          <div><b>Flame: burns WOOD</b><span>X / J / left click. Crates, barrels, thorns, ropes, planks.</span></div>
+          <div><b>Charge: smashes METAL</b><span>Hold B / K / right click. Steel crates, cages, grates, levers, bells.</span></div>
           <div><b>Look around</b><span>Click right stick / hold E</span></div>
           <div><b>Re-centre camera</b><span>Left trigger / Q</span></div>
         </div>
         <p class="sub">Collect gems, find Sunstones, rescue the crystal Elders, and step through the portals.</p>
         <p class="hint">Press A / Enter to go back</p>`;
       UI.custom(node, back, back);
+    },
+
+    // ---- lost dragons: a tracker by world, with a gentle hint for each one still out there
+    dragonCount: DRAGONS.length,
+    dragons(back) {
+      const have = new Set(Save.dragons());
+      const items = DRAGON_WORLDS.map((w) => { const list = DRAGONS.filter((d) => d.world === w); return { label: WORLD_NAMES[w], value: () => `${list.filter((d) => have.has(d.id)).length} / ${list.length}`, action: () => { sound('select'); Menus.dragonWorld(w, () => Menus.dragons(back)); } }; });
+      items.push({ label: 'Back', action: () => { sound('back'); back(); } });
+      const next = DRAGON_MILESTONES.find((m) => have.size < m.at);
+      UI.menu({ title: 'Lost dragons', subtitle: `${have.size} of ${DRAGONS.length} are home in the nest at Windmill Green`, items, onBack: back, wide: true, note: next ? `At ${next.at}: ${next.label}` : 'Every one of them is home. Thank you!' });
+    },
+    dragonWorld(w, back) {
+      const have = new Set(Save.dragons()), hex = (c) => '#' + c.toString(16).padStart(6, '0');
+      const node = UI.el('div');
+      node.innerHTML = `<h1>${WORLD_NAMES[w]}</h1><div class="tracker">` + DRAGONS.filter((d) => d.world === w).map((d) => have.has(d.id)
+        ? `<div class="d got"><b><span class="sw" style="background:${hex(d.body)}"></span>${d.name}</b><small>&ldquo;${d.line}&rdquo;</small></div>`
+        : `<div class="d"><b><span class="sw" style="background:#44506a"></span>Not found yet</b><small>${d.hint}</small></div>`).join('') + '</div><p class="hint">Press A / Enter to go back</p>';
+      UI.custom(node, back, back);
+    },
+    // ---- cosmetics earned from the nest
+    colours(back) {
+      const un = Save.unlocked(), skins = ['teal', ...un.map((u) => UNLOCKS[u] && UNLOCKS[u].skin).filter(Boolean)], flames = ['fire', ...un.map((u) => UNLOCKS[u] && UNLOCKS[u].flame).filter(Boolean)];
+      const cyc = (list, key) => { const cur = () => Save.cosmetic()[key], step = (d) => { const i = (list.indexOf(cur()) + d + list.length) % list.length; Save.setCosmetic(key, list[i]); if (App.session && App.session.setLook) App.session.setLook(Save.cosmetic()); sound('menu'); }; return { left: () => step(-1), right: () => step(1), action: () => step(1) }; };
+      UI.menu({ title: "Cinder's colours", subtitle: 'Earned by bringing lost dragons home', onBack: back, items: [
+        Object.assign({ label: 'Scales', value: () => (SKINS[Save.cosmetic().skin] || SKINS.teal).label }, cyc(skins, 'skin')),
+        Object.assign({ label: 'Flame', value: () => FLAMES[Save.cosmetic().flame] || FLAMES.fire }, cyc(flames, 'flame')),
+        { label: 'Back', action: () => { sound('back'); back(); } },
+      ], note: 'Left / Right changes a value' });
     },
 
     gameOver(session, retry, leave) {

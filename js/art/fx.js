@@ -10,6 +10,9 @@ function tex() {
   const t = new THREE.CanvasTexture(c); return t;
 }
 
+// flame colours earned from the lost dragons: each maps the fire's own (r, g, b)
+const TINT = { blue: (r, g, b) => [b + 0.12, g * 0.7 + 0.25, r], violet: (r, g, b) => [r * 0.78, g * 0.42, r], gold: (r, g, b) => [r, Math.min(1, g * 1.2 + 0.28), b + 0.14] };
+
 export class Fx {
   constructor(scene, count = 900) {
     this.t = tex();
@@ -34,7 +37,20 @@ export class Fx {
     s.material.opacity = 1; s.scale.setScalar(p.s0);
   }
 
-  flame(x, y, z, dx, dz) {
+  // burning wood: tongues of flame that rise, with the odd ember
+  fire(x, y, z) {
+    this.emit({ x, y, z, vx: (Math.random() - 0.5) * 0.8, vy: 2.2 + Math.random() * 1.6, vz: (Math.random() - 0.5) * 0.8, life: 0.4 + Math.random() * 0.25, s0: 0.5, s1: 0.1, r: 1, gc: 0.45 + Math.random() * 0.35, b: 0.08, drag: 0.6 });
+    if (Math.random() < 0.35) this.emit({ x, y: y + 0.3, z, vx: (Math.random() - 0.5) * 0.6, vy: 1.4, vz: (Math.random() - 0.5) * 0.6, life: 0.9, s0: 0.4, s1: 1.4, r: 0.25, gc: 0.24, b: 0.24, add: false, drag: 1 });
+  }
+  embers(x, y, z, n = 12) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, sp = 1 + Math.random() * 3; this.emit({ x, y, z, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 4, vz: Math.sin(a) * sp, life: 0.7 + Math.random() * 0.6, s0: 0.16, s1: 0, r: 1, gc: 0.5 + Math.random() * 0.3, b: 0.1, g: 5, drag: 0.8 }); }
+  }
+  // struck metal: fast, cold, bright
+  sparks(x, y, z, n = 16) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, e = Math.random() * 1.6 - 0.3, sp = 4 + Math.random() * 6; this.emit({ x, y, z, vx: Math.cos(a) * Math.cos(e) * sp, vy: Math.sin(e) * sp + 1.5, vz: Math.sin(a) * Math.cos(e) * sp, life: 0.25 + Math.random() * 0.25, s0: 0.2, s1: 0, r: 0.75, gc: 0.95, b: 1, g: 14, drag: 1.5 }); }
+  }
+  flame(x, y, z, dx, dz, tint) {
+    if (tint && tint !== 'fire' && TINT[tint]) { const f = TINT[tint], em = this.emit; this.emit = (o) => { const c = f(o.r === undefined ? 1 : o.r, o.gc === undefined ? 1 : o.gc, o.b === undefined ? 1 : o.b); o.r = c[0]; o.gc = c[1]; o.b = c[2]; em.call(this, o); }; try { this.flame(x, y, z, dx, dz); } finally { this.emit = em; } return; }
     // hot white-yellow core streaming forward, orange body that billows wider, red tongues, rising smoke and embers
     const px = -dz, pz = dx; // sideways
     for (let i = 0; i < 2; i++) {

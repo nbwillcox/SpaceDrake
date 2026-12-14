@@ -42,6 +42,7 @@ export class World {
   addBox(b) {
     b.dx = b.dy = b.dz = 0; b.stamp = 0; b.id = this.boxes.length;
     this.boxes.push(b);
+    if (b.move) { b.min0 = b.min.slice(); b.max0 = b.max.slice(); b.off = [0, 0, 0]; this.moving.push(b); return b; }
     const x0 = Math.floor(b.min[0] / this.gc), x1 = Math.floor(b.max[0] / this.gc), z0 = Math.floor(b.min[2] / this.gc), z1 = Math.floor(b.max[2] / this.gc);
     for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) {
       const k = cx * 4096 + cz; let a = this.grid.get(k); if (!a) { a = []; this.grid.set(k, a); } a.push(b);
@@ -49,7 +50,10 @@ export class World {
     return b;
   }
   // Opening a gate: sink the box far below the world so no query sees it.
-  removeBox(b) { b.min = [-1e5, -1e6, -1e5]; b.max = [-1e5 + 1, -1e6 + 1, -1e5 + 1]; b.removed = true; }
+  removeBox(b) { b.min = [-1e5, -1e6, -1e5]; b.max = [-1e5 + 1, -1e6 + 1, -1e5 + 1]; b.removed = true; if (b.move) { b.move = null; const i = this.moving.indexOf(b); if (i >= 0) this.moving.splice(i, 1); } }
+  // Take a static box out of play for a while (crumbling platforms) and put it back.
+  hideBox(b) { if (b.hid) return; b.hid = { min: b.min, max: b.max }; b.min = [-1e5, -1e6, -1e5]; b.max = [-1e5 + 1, -1e6 + 1, -1e5 + 1]; }
+  showBox(b) { if (!b.hid) return; b.min = b.hid.min; b.max = b.hid.max; b.hid = null; }
 
   // Candidate boxes near an xz rectangle (shared output array, valid until next call).
   near(x0, z0, x1, z1) {
@@ -68,9 +72,13 @@ export class World {
   updateBoxes(dt) {
     this.time += dt;
     for (const b of this.moving) {
-      const m = b.move, a = Math.sin((this.time / m.period + (m.phase || 0)) * Math.PI * 2);
+      // move = { amp:[x,y,z], period, phase, hold? } slides back and forth (hold > 0 rests at both ends, like a piston)
+      //     or { circle: r, plane: 'xy'|'zy'|'xz', period, phase } goes round (a millwheel paddle, a clock hand)
+      const m = b.move, ph = (this.time / m.period + (m.phase || 0)) * Math.PI * 2, sn = Math.sin(ph);
+      const a = m.hold ? clamp(sn * (1 + m.hold), -1, 1) : sn;
+      const pl = m.circle ? (m.plane || 'xy') : null, c0 = pl ? 'xyz'.indexOf(pl[0]) : -1, c1 = pl ? 'xyz'.indexOf(pl[1]) : -1;
       for (let k = 0; k < 3; k++) {
-        const o = m.amp[k] * a, d = o - b.off[k];
+        const o = m.circle ? (k === c0 ? Math.cos(ph) * m.circle : k === c1 ? sn * m.circle : 0) : m.amp[k] * a, d = o - b.off[k];
         b.off[k] = o;
         b.min[k] = b.min0[k] + o; b.max[k] = b.max0[k] + o;
         if (k === 0) b.dx = d; else if (k === 1) b.dy = d; else b.dz = d;

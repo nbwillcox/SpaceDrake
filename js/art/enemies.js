@@ -1,4 +1,7 @@
-// Enemy art: seven distinct silhouettes, cel-shaded with ink outlines (see kit.js).
+// Enemy art: eleven distinct silhouettes, cel-shaded with ink outlines (see kit.js).
+// Material language: METAL enemies (shield, roller) are steel blue-grey with rivets and bands: charge them.
+// WOOD enemies (thornback 'spiked', totem) are bark brown with pale masks and thorns: burn them.
+// Each kind is built once and cloned, so a level full of them shares geometry and materials.
 // Contract with game.js: group.userData.body (bobs in y), .legs (two foot meshes whose z swings),
 // and for the spitter .head (group scaled to telegraph a shot). Keep body radius near 0.4 (brute 0.8).
 import * as THREE from 'three';
@@ -34,7 +37,7 @@ const blob = (color, r = 0.42, sx = 1, sy = 0.92, sz = 1.1, y = 0.5) => {
   const b = mesh(ico(r, 2), T(color), 0, y, 0); b.scale.set(sx, sy, sz); return ink(b, 0.06);
 };
 
-export function makeEnemy(kind) {
+function build(kind) {
   const g = new THREE.Group();
   const body = new THREE.Group(); g.add(body);
   g.userData.body = body;
@@ -53,7 +56,9 @@ export function makeEnemy(kind) {
     const tail = mesh(ico(0.09, 1), T(0xc9582a), 0, 0.3, -0.45); body.add(tail);
     feet(g, 0x7a3a20, 0xf6e3b4);
   } else if (kind === 'shield') {
-    body.add(blob(0x6f5fd0));
+    body.add(blob(0x7f8fa8));
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; body.add(mesh(sph(0.035, 5, 4), T(0xd3deee), Math.cos(a) * 0.42, 0.34, Math.sin(a) * 0.46)); }
+    const band = mesh(new THREE.TorusGeometry(0.43, 0.035, 5, 14), T(0x3c4558), 0, 0.34, 0); band.rotation.x = Math.PI / 2; band.scale.set(1, 1.1, 1); body.add(band);
     // dome helmet with nose guard and plume
     const helm = mesh(new THREE.SphereGeometry(0.34, 12, 7, 0, TAU, 0, Math.PI * 0.55), T(0xb8c4d8), 0, 0.66, 0.0); helm.scale.set(1.12, 1, 1.15); body.add(ink(helm, 0.07));
     const rim = mesh(new THREE.TorusGeometry(0.36, 0.03, 5, 14), T(0x8794ad), 0, 0.64, 0.02); rim.rotation.x = Math.PI / 2; rim.scale.set(1.12, 1.15, 1); body.add(rim);
@@ -64,25 +69,28 @@ export function makeEnemy(kind) {
     const sh = new THREE.Group(); sh.position.set(0, 0.52, 0.56); body.add(sh);
     const disc = mesh(cyl(0.5, 0.5, 0.1, 14).rotateX(Math.PI / 2), T(0xb8c4d8)); sh.add(ink(disc, 0.04));
     const edge = mesh(new THREE.TorusGeometry(0.5, 0.045, 6, 18), T(0x7d89a3), 0, 0, 0.0); sh.add(edge);
-    sh.add(mesh(sph(0.15, 10, 6), T(0xffd23e), 0, 0, 0.07));
+    sh.add(mesh(sph(0.15, 10, 6), Bm(0x7ff0ff), 0, 0, 0.07));
     for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; sh.add(mesh(sph(0.03, 5, 4), T(0x7d89a3), Math.cos(a) * 0.36, Math.sin(a) * 0.36, 0.06)); }
-    for (const s of [-1, 1]) arm(body, 0x4f43a8, 0.42 * s, 0.4, 0.2);
-    feet(g, 0x362c6a, 0xb8c4d8);
+    for (const s of [-1, 1]) arm(body, 0x66758e, 0.42 * s, 0.4, 0.2);
+    feet(g, 0x3c4558, 0xb8c4d8);
   } else if (kind === 'spiked') {
-    body.add(blob(0xb44fd0));
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 8) * 4 - 2, row = i % 2;
-      const sp = mesh(cone(0.085 - row * 0.015, 0.4 - row * 0.1, 5), T(row ? 0xffb83e : 0xf7e36b), Math.sin(a) * 0.34, 0.86 + Math.cos(a) * 0.1 - row * 0.1, -0.1 - Math.abs(a) * 0.05);
-      sp.rotation.z = -a * 0.5; sp.rotation.x = -0.35; body.add(sp);
+    // Thornback: a bark-brown lump behind a pale carved mask, bristling with thorns (wood: burn it)
+    body.add(blob(0x8a5a33));
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 10) * 4.4 - 2.2, row = i % 2;
+      const sp = mesh(cone(0.075 - row * 0.012, 0.46 - row * 0.1, 5), T(row ? 0xd9c08a : 0xefe0b0), Math.sin(a) * 0.36, 0.84 + Math.cos(a) * 0.12 - row * 0.1, -0.08 - Math.abs(a) * 0.05);
+      sp.rotation.z = -a * 0.55; sp.rotation.x = -0.35; body.add(sp);
     }
+    const mask = mesh(ico(0.3, 1), T(0xe6cf9a), 0, 0.56, 0.3); mask.scale.set(1.0, 1.15, 0.32); body.add(ink(mask, 0.07));
     for (const s of [-1, 1]) {
-      eye(body, 0.15 * s, 0.63, 0.34, 0.76, 0xd6a21a);
-      brow(body, 0.15 * s, 0.745, 0.38, 0.13, T(0x5c2470), 0.55, s);
-      const claw = arm(body, 0x8f3aa8, 0.42 * s, 0.42, 0.18);
-      for (const dx of [-0.03, 0.03]) claw.add(mesh(cone(0.018, 0.08, 4), T(0xf7e36b), dx, -0.08, 0.04));
+      const hole = mesh(sph(0.075, 8, 6), Bm(0x2a1608), 0.12 * s, 0.63, 0.4); hole.scale.set(1.2, 0.8, 0.5); hole.rotation.z = 0.35 * s; body.add(hole);
+      body.add(mesh(sph(0.03, 6, 5), Bm(0xffb23e), 0.12 * s, 0.63, 0.43));
+      const claw = arm(body, 0x6b4423, 0.42 * s, 0.42, 0.18);
+      for (const dx of [-0.03, 0.03]) claw.add(mesh(cone(0.018, 0.08, 4), T(0xefe0b0), dx, -0.08, 0.04));
+      const leaf = mesh(ico(0.08, 0), T(0x4f8f3a), 0.3 * s, 0.9, 0.05); leaf.scale.set(1.4, 0.4, 0.8); body.add(leaf);
     }
-    mouth(body, 0.45, 0.4, 1.35);
-    feet(g, 0x5c2470, 0xf7e36b);
+    for (let i = -2; i <= 2; i++) body.add(mesh(new THREE.BoxGeometry(0.035, 0.12, 0.02), Bm(0x2a1608), i * 0.06, 0.42, 0.405));
+    feet(g, 0x5e3f24, 0xefe0b0);
   } else if (kind === 'hopper') {
     const b = mesh(ico(0.38, 2), T(0x4fcf5a), 0, 0.4, 0); b.scale.set(1.12, 0.82, 1.2); body.add(ink(b, 0.06));
     for (const [x, z] of [[-0.14, -0.08], [0.18, -0.2], [0.02, 0.05]]) { const sp = mesh(ico(0.06, 1), T(0x2f9f46), x, 0.65, z); sp.scale.y = 0.5; body.add(sp); }
@@ -164,11 +172,75 @@ export function makeEnemy(kind) {
     const belt = mesh(new THREE.TorusGeometry(0.62, 0.05, 5, 14), T(0xf2e6c4), 0, 0.42, 0); belt.rotation.x = Math.PI / 2; body.add(belt);
     body.add(mesh(new THREE.BoxGeometry(0.5, 0.36, 0.06), T(0xa83a3a), 0, 0.26, 0.56));
     feet(g, 0x3f2c22, 0xe8d6a8, 0.4, 0.18, 1.7);
+  } else if (kind === 'roller') {
+    // Shell roller: a banded steel ball. The shell spins when it rolls; a visor slit with two cyan eyes peeks out at rest.
+    const shell = new THREE.Group(); shell.position.y = 0.58; shell.name = 'shell'; g.add(shell);
+    shell.add(ink(mesh(ico(0.58, 2), T(0x7f8fa8)), 0.05));
+    for (const r of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]]) { const b = mesh(new THREE.TorusGeometry(0.585, 0.045, 5, 18), T(0x3c4558)); b.rotation.set(r[0], r[1], 0); shell.add(b); }
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; shell.add(mesh(sph(0.045, 5, 4), T(0xd3deee), Math.cos(a) * 0.59, Math.sin(a) * 0.59, 0), mesh(sph(0.045, 5, 4), T(0xd3deee), 0, Math.sin(a) * 0.59, Math.cos(a) * 0.59)); }
+    for (const sx of [-1, 1]) for (const dy of [-0.07, 0.07]) { const c = mesh(new THREE.BoxGeometry(0.26, 0.06, 0.03), Bm(0x7ff0ff), 0.585 * sx, dy, 0); c.rotation.set(0, Math.PI / 2, -Math.sign(dy) * 0.7 * sx); shell.add(c); }
+    bake(shell);
+    const face = new THREE.Group(); face.position.set(0, 0.6, 0.5); face.name = 'face'; g.add(face);
+    face.add(mesh(new THREE.BoxGeometry(0.5, 0.16, 0.14), Bm(0x10141f)));
+    for (const s of [-1, 1]) face.add(mesh(sph(0.055, 8, 6), Bm(0x7ff0ff), 0.12 * s, 0, 0.07));
+    feet(g, 0x3c4558, 0xd3deee, 0.24, 0.08, 1.1);
+  } else if (kind === 'totem') {
+    // Totem thrower: three carved wooden heads stacked, a leaf tuft, and one arm that winds up to lob a pinecone.
+    const cols = [0x8e5e36, 0xb0763c, 0x7a4f2e];
+    for (let i = 0; i < 3; i++) {
+      const y = 0.32 + i * 0.52, seg = mesh(cyl(0.36 - i * 0.03, 0.4 - i * 0.03, 0.5, 8), T(cols[i]), 0, y, 0); body.add(ink(seg, 0.05));
+      for (const s of [-1, 1]) { const e = mesh(sph(0.07, 8, 6), Bm(i === 2 ? 0xffe14a : 0x2a1608), 0.14 * s, y + 0.06, 0.33 - i * 0.03); e.scale.set(1.1, i === 1 ? 0.5 : 1, 0.5); body.add(e); }
+      const m = mesh(new THREE.BoxGeometry(0.3 - i * 0.04, i === 1 ? 0.12 : 0.06, 0.05), Bm(0x2a1608), 0, y - 0.12, 0.36 - i * 0.03); body.add(m);
+      if (i === 1) for (const dx of [-0.08, 0, 0.08]) body.add(mesh(new THREE.BoxGeometry(0.05, 0.07, 0.03), T(0xefe0b0), dx, y - 0.1, 0.39));
+      body.add(mesh(new THREE.BoxGeometry(0.74 - i * 0.06, 0.05, 0.74 - i * 0.06), T(0x5e3f24), 0, y + 0.26, 0));
+    }
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU, l = mesh(cone(0.1, 0.42, 4), T(i % 2 ? 0x4f8f3a : 0x66b24a), Math.cos(a) * 0.14, 1.95, Math.sin(a) * 0.14); l.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); l.scale.z = 0.4; body.add(l); }
+    const armG = new THREE.Group(); armG.position.set(0.42, 1.0, 0); armG.name = 'arm'; body.add(armG);
+    armG.add(mesh(cyl(0.07, 0.09, 0.6, 5), T(0x6b4423), 0, 0.26, 0), mesh(ico(0.14, 1), T(0x6b4423), 0, 0.6, 0));
+    const stub = mesh(cyl(0.07, 0.09, 0.5, 5), T(0x6b4423), -0.42, 0.9, 0); stub.rotation.z = 0.9; body.add(stub);
+    bake(armG);
+  } else if (kind === 'diver') {
+    // Divebill: an indigo swoop of a bird with a long orange beak; wings flap about their roots.
+    const b = mesh(ico(0.34, 2), T(0x5a4fc0), 0, 0, 0); b.scale.set(0.85, 0.8, 1.35); body.add(ink(b, 0.06));
+    const chest = mesh(ico(0.24, 1), T(0xf2e6ff), 0, -0.1, 0.12); chest.scale.set(0.9, 0.7, 1.1); body.add(chest);
+    const hd = mesh(ico(0.22, 1), T(0x5a4fc0), 0, 0.14, 0.42); body.add(ink(hd, 0.07));
+    const bk = mesh(cone(0.09, 0.5, 5), T(0xff9a2e), 0, 0.06, 0.78); bk.rotation.x = Math.PI / 2; body.add(ink(bk, 0.08));
+    for (const s of [-1, 1]) { eye(body, 0.11 * s, 0.22, 0.55, 0.62, 0xd6a21a); brow(body, 0.11 * s, 0.31, 0.58, 0.12, T(0x2f2870), 0.6, s); const t = mesh(cone(0.07, 0.4, 4), T(0x3f358f), 0.09 * s, 0.02, -0.6); t.rotation.x = -Math.PI / 2; t.scale.x = 0.5; body.add(t); }
+    const crest = mesh(cone(0.07, 0.3, 4), T(0xff5a8f), 0, 0.4, 0.3); crest.rotation.x = -0.7; body.add(crest);
+    const wg = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.3, 1.0, 0.05, 0.05, 0, 0, -0.3, 0, 0, -0.3, 1.0, 0.05, 0.05, 0.6, 0, -0.45], 3)); wg.computeVertexNormals();
+    const wmat = new THREE.MeshToonMaterial({ color: 0x3f358f, side: THREE.DoubleSide });
+    for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(0.2 * s, 0.08, 0); w.name = s > 0 ? 'wl' : 'wr'; const m = new THREE.Mesh(wg, wmat); m.scale.x = s; w.add(m); g.add(w); }
+  } else if (kind === 'burrower') {
+    // Grubble: a goggle-eyed mole that travels as a dirt mound and pops up to snap.
+    const mound = new THREE.Group(); mound.name = 'mound'; g.add(mound);
+    const dirt = mesh(ico(0.6, 1), T(0x7a5a3a), 0, 0.02, 0); dirt.scale.set(1.15, 0.42, 1.15); mound.add(dirt);
+    for (let i = 0; i < 6; i++) { const a = i * 1.05; mound.add(mesh(ico(0.1, 0), T(i % 2 ? 0x8e8480 : 0x5e4630), Math.cos(a) * 0.5, 0.08, Math.sin(a) * 0.5)); }
+    bake(mound);
+    const rise = new THREE.Group(); rise.name = 'rise'; g.add(rise);
+    const bd = mesh(ico(0.4, 2), T(0x6f5a8a), 0, 0.5, 0); bd.scale.set(1, 1.2, 0.95); rise.add(ink(bd, 0.06));
+    rise.add(mesh(ico(0.26, 1), T(0xd8c8e8), 0, 0.38, 0.22));
+    const nose = mesh(ico(0.12, 1), T(0xff8fa6), 0, 0.62, 0.42); rise.add(nose);
+    for (const s of [-1, 1]) { const gog = mesh(cyl(0.12, 0.12, 0.08, 10).rotateX(Math.PI / 2), T(0xc08a3a), 0.15 * s, 0.78, 0.32); rise.add(gog, mesh(sph(0.085, 8, 6), Bm(0xbff4ff), 0.15 * s, 0.78, 0.36), mesh(sph(0.035, 6, 5), Bm(0x10141f), 0.15 * s, 0.78, 0.43)); const cl = mesh(ico(0.14, 0), T(0x5a4670), 0.42 * s, 0.5, 0.2); rise.add(cl); for (const dx of [-0.05, 0, 0.05]) { const c = mesh(cone(0.025, 0.14, 4), T(0xfff6dc), 0.42 * s + dx, 0.44, 0.34); c.rotation.x = Math.PI / 2; rise.add(c); } }
+    for (const s of [-1, 1]) { const f = mesh(cone(0.03, 0.09, 4), T(0xfff6dc), 0.05 * s, 0.5, 0.46); f.rotation.x = Math.PI; rise.add(f); }
+    rise.add(mesh(new THREE.BoxGeometry(0.42, 0.04, 0.06), T(0x3a2a1a), 0, 0.78, 0.3));
+    bake(rise);
   }
-  // Collapse the static parts into a few meshes per material (the head keeps its own so it can scale).
-  const head = g.userData.head, keep = new Set(head ? [head] : []);
+  // Collapse the static parts into a few meshes per material (animated parts keep their own node).
+  const head = g.userData.head, legs = g.userData.legs || [];
+  const named = ['shell', 'face', 'arm', 'wl', 'wr', 'mound', 'rise'].map((n) => g.getObjectByName(n)).filter(Boolean);
+  const keep = new Set([...(head ? [head] : []), ...named]);
   if (head) bake(head);
   bake(body, keep);
-  bake(g, new Set([body, ...(g.userData.legs || [])]));
+  bake(g, new Set([body, ...legs, ...named]));
+  body.name = 'body'; if (head) head.name = 'head'; legs.forEach((l, i) => { l.name = 'leg' + i; });
+  g.userData = {};   // templates carry names only, so clone() stays cheap
+  return g;
+}
+
+const TPL = {};
+export function makeEnemy(kind) {
+  const g = (TPL[kind] || (TPL[kind] = build(kind))).clone(true), u = g.userData = {};
+  for (const n of ['body', 'head', 'shell', 'face', 'arm', 'wl', 'wr', 'mound', 'rise']) { const o = g.getObjectByName(n); if (o) u[n] = o; }
+  const l0 = g.getObjectByName('leg0'); if (l0) u.legs = [l0, g.getObjectByName('leg1')];
   return g;
 }

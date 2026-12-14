@@ -36,6 +36,7 @@
 <script type="module">
 import { Audio } from './js/audio.js';
 const $ = (id) => document.getElementById(id);
+if (Audio.muted) { const n = document.createElement('p'); n.textContent = 'Muted (mute=1 in the address): nothing on this page will make sound.'; n.style.color = '#ffb35c'; document.querySelector('h1').after(n); }
 const NOTES = { title: 'Title screen', hub: 'Windmill Green (hub)', hub_forge: 'Great Anvil (hub)', hub_sky: 'Cloud Landing (hub)', hub_deep: 'Crystal Lake (hub)', hub_night: 'Lantern Square (hub)', meadow: 'Mossgate: Brookside', mist: 'Mossgate: Standing Stones', mill: 'Mossgate: Clockwork Mill', quarry: 'Mossgate: Old Quarry', forge: 'Brightforge Vale', gale: 'Mistral Heights', crystal: 'Glimmerdeep', night: 'Duskmarket', keep: "Gloam's Keep", boss: 'Boss fights', flight: 'Flight levels', victory: 'Victory and credits' };
 const vols = () => Audio.setVolumes(1, +$('vs').value, +$('vm').value);
 const go = () => { Audio.unlock(); vols(); };

@@ -65,7 +65,7 @@ export function buildSpec(def) {
       h = lerp(h, nd.h + bumpy(x, z, nd.bump), t);
     }
     for (const s of segs) {
-      if (s.type === 'gap' || s.type === 'bridge' || s.type === 'ferry') continue;
+      if (s.type === 'gap' || s.type === 'bridge' || s.type === 'ferry' || s.type === 'walk') continue;
       const px = x - s.A.x, pz = z - s.A.z;
       const along = px * s.dx + pz * s.dz, lat = Math.abs(px * s.dz - pz * s.dx);
       if (along < s.ra - s.edge || along > s.len - s.rb + s.edge || lat > s.w / 2 + s.edge) continue;
@@ -122,22 +122,26 @@ export function buildSpec(def) {
   for (const L of links) if (L.vent) spec.entities.push({ t: 'vent', x: L.vent.x, z: L.vent.z, r: L.vent.r || 2.4, h: L.vent.h, power: L.vent.power || 8.5 });
   for (const L of links) if (L.spring) spec.entities.push({ t: 'spring', x: L.spring.x, z: L.spring.z, power: L.spring.power || 21 });
   if (def.decor) for (const d of def.decor(ctx)) { d.y = d.y === undefined ? height(d.x, d.z) : d.y; spec.decor.push(Object.assign({ s: 1, ry: 0, v: 0.5 }, d)); if (d.solid) { const hw = d.solid * d.s * 0.5; spec.boxes.push({ min: [d.x - hw, d.y - 0.5, d.z - hw], max: [d.x + hw, d.y + (d.solidH || 3) * d.s, d.z + hw], hidden: true }); } }
-  if (def.fill) applyFill(spec, def.fill);
+  spec.missions = typeof def.missions === 'function' ? def.missions(ctx) : (def.missions || []);
+  // solid scenery first, so hidden things can be tucked behind it; then the fill; then soft scenery around both
+  const rules = def.scatter || [];
+  scatter(spec, rules.filter((q) => q.solid));
+  if (def.fill) applyFill(spec, typeof def.fill === 'function' ? def.fill(ctx) : def.fill);
   if (def.trails) linkTrails(spec, def.trails);
-  scatter(spec, def.scatter || []);
+  scatter(spec, rules.filter((q) => !q.solid));
   return spec;
 }
 
 // Place decor (trees, rocks, flowers) where it won't block play.
 function scatter(spec, rules) {
-  const r = rng(spec.seed * 7919 + 13), H = spec.height, size = spec.size;
+  const r = rng(spec.seed * 7919 + 13 + (rules[0] && rules[0].solid ? 0 : 101)), H = spec.height, size = spec.size;
   const clearPts = [];
   for (const e of spec.entities) if (e.x !== undefined) clearPts.push([e.x, e.z, 1.6]);
-  for (const s of spec.segs) {
-    if (s.type === 'gap') continue;
-    for (let t = 0; t <= s.len; t += 2) clearPts.push([s.A.x + s.dx * t, s.A.z + s.dz * t, s.w / 2 + 1.5]);
-  }
+  // every link keeps a clear lane, jumps included (nothing solid may stand where Cinder takes off or lands)
+  for (const s of spec.segs) for (let t = 0; t <= s.len; t += 2) clearPts.push([s.A.x + s.dx * t, s.A.z + s.dz * t, s.w / 2 + 1.5]);
   for (const nd of Object.values(spec.nodes)) clearPts.push([nd.x, nd.z, nodeRadius(nd) * (nd.keepClear === undefined ? 0.5 : nd.keepClear)]);
+  for (const b of spec.boxes) if (!b.hidden || b.keepClear) clearPts.push([(b.min[0] + b.max[0]) / 2, (b.min[2] + b.max[2]) / 2, Math.hypot(b.max[0] - b.min[0], b.max[2] - b.min[2]) / 2 + 1.5]);
+  for (const c of spec.def.clear || []) clearPts.push(c);
   const liquidY = spec.liquid ? spec.liquid.y : -1e9;
   for (const rule of rules) {
     let placed = 0, tries = 0;

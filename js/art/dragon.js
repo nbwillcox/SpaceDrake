@@ -4,9 +4,21 @@
 import * as THREE from 'three';
 import { T, Bm, mesh, ico, sph, cone, cyl, ink, eye, brow, gradient } from './kit.js';
 
-export function createDragon() {
-  const teal = T(0x16b8a4), tealD = T(0x0e8f86), tealL = T(0x4fe6cf);
-  const amber = T(0xffb83e), amberD = T(0xd9791a), cream = T(0xfff1c9);
+// Colour sets: teal is Cinder's own; the others are earned by bringing lost dragons home. [body, shade, highlight, belly, belly shade]
+export const SKINS = {
+  teal: { label: 'Cinder teal', c: [0x16b8a4, 0x0e8f86, 0x4fe6cf, 0xffb83e, 0xd9791a] },
+  ember: { label: 'Ember', c: [0xe0503a, 0xa8342a, 0xff8a6a, 0xffd86a, 0xe0a030] },
+  frost: { label: 'Frost', c: [0x6fc8ff, 0x3f8ad8, 0xbfeaff, 0xffffff, 0xc8d8f0] },
+  royal: { label: 'Royal', c: [0x2f5ad0, 0x1f3a98, 0x6f9aff, 0xffd23e, 0xd9a01a] },
+};
+export const FLAMES = { fire: 'Fire', blue: 'Blue flame', violet: 'Violet flame', gold: 'Golden flame' };
+// which milestone unlocks which look
+export const UNLOCKS = { ember: { skin: 'ember', flame: 'blue' }, frost: { skin: 'frost', flame: 'violet' }, royal: { skin: 'royal', flame: 'gold' } };
+
+export function createDragon(skin = 'teal') {
+  const sk = (SKINS[skin] || SKINS.teal).c;
+  const teal = T(sk[0]), tealD = T(sk[1]), tealL = T(sk[2]);
+  const amber = T(sk[3]), amberD = T(sk[4]), cream = T(0xfff1c9);
   const horn = T(0xffe2a0), pink = T(0xff7a8a);
   const glowMat = Bm(0xffd36a);
 

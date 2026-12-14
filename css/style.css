@@ -94,3 +94,24 @@ body.ui-on #hint { display: none; }
 .credits h2 { color: #ffe27a; margin: 10px 0 4px; font-size: clamp(20px, 2.6vw, 30px); }
 .credits p { margin: 2px 0; font-size: clamp(16px, 2vw, 24px); }
 @keyframes roll { from { transform: translateY(0); } to { transform: translateY(-120%); } }
+
+/* ---- Bigger Adventure: lost dragon, monsters cleared, side mission */
+#hud .drg { left: 18px; top: 194px; }
+#hud[data-mode=hub] .drg { top: 134px; }
+#hud .drgico { background: linear-gradient(160deg, #ffe27a, #ff9a5c); clip-path: polygon(50% 0, 78% 22%, 100% 14%, 86% 46%, 100% 100%, 50% 80%, 0 100%, 14% 46%, 0 14%, 22% 22%); width: 24px; }
+#hud .kills { left: 18px; bottom: 14px; font-size: clamp(15px, 1.8vw, 22px); padding: 6px 14px 6px 12px; opacity: .85; }
+#hud .foeico { background: #ff8a6a; clip-path: polygon(50% 0, 100% 30%, 86% 100%, 14% 100%, 0 30%); width: 16px; height: 18px; }
+#mission { position: absolute; left: 50%; top: 14px; transform: translate(-50%, -10px); display: flex; align-items: baseline; gap: 14px; padding: 9px 22px; border-radius: 999px;
+  background: rgba(10,16,38,.72); border: 1px solid rgba(255,210,120,.6); font-size: clamp(17px, 2.1vw, 27px); opacity: 0; transition: opacity .3s, transform .3s; white-space: nowrap; box-shadow: 0 0 16px rgba(255,200,90,.2); }
+#mission.on { opacity: 1; transform: translate(-50%, 0); }
+#mission .mt { color: #ffe27a; } #mission b { font-size: 1.15em; } #mission i { font-style: normal; color: #7ff0ff; min-width: 2.6em; text-align: right; }
+#mission.hurry i { color: #ff8a6a; animation: blink .5s ease-in-out infinite; }
+#mission.done { border-color: #7fff9a; } #mission.done b { color: #7fff9a; }
+#hud[data-mode=flight] .drg, #hud[data-mode=flight] .kills, #hud[data-mode=flight] #mission { display: none !important; }
+#bossbar.on ~ #mission, #bossbar.on + #mission { top: 70px; }
+.tracker { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 14px; text-align: left; margin: 10px 0; max-height: 56vh; overflow: auto; }
+.tracker h3 { grid-column: 1 / -1; margin: 10px 0 0; color: #ffe27a; font-size: clamp(17px, 2vw, 24px); }
+.tracker .d { padding: 7px 12px; border-radius: 10px; background: rgba(40,70,140,.3); font-size: clamp(14px, 1.6vw, 19px); }
+.tracker .d b { display: block; } .tracker .d.got b { color: #7fff9a; } .tracker .d small { opacity: .8; font-size: .86em; }
+.tracker .d .sw { display: inline-block; width: .8em; height: .8em; border-radius: 50%; margin-right: .45em; vertical-align: baseline; }
+#hud[data-kills=off] .kills { display: none !important; }

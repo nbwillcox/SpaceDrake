@@ -57,7 +57,16 @@ const App = window.SD = {
     if (initial) Menus.splash(); else Menus.title();
   },
 
-  beginSlot() { App.goto((Save.cur && Save.cur.hub) || 'm_hub'); },
+  beginSlot() {
+    const go = () => App.goto((Save.cur && Save.cur.hub) || 'm_hub');
+    // an older save was upgraded on load: say plainly what was kept and what was reset, once
+    if (Save.migratedFrom) {
+      const n = UI.el('div');
+      n.innerHTML = `<h1>Bigger adventure!</h1><p class="sub">The worlds have been rebuilt, with new secrets, side missions and lost dragons to find.</p><p class="sub">Your Elders, Sunstones, finished levels and settings are all safe.<br>Gems have been laid out afresh, so the gem counts start again.</p><p class="hint">Press A / Enter to play</p>`;
+      const ok = () => { Save.clearMigrated(); UI.close(); go(); };
+      UI.custom(n, ok, ok);
+    } else go();
+  },
   continueGame() { Save.start(Save.lastSlot()); App.beginSlot(); },
 
   // Finale: story beats, then credits with your totals, then back to the title.
@@ -103,7 +112,8 @@ const App = window.SD = {
     const row = (k, v, n, full) => `<span class="k">${k}</span><span class="v ${full ? 'full' : ''}">${v}</span><span class="n">${n}</span>`;
     const t = Math.round(session.time), mm = String(Math.floor(t / 60)), ss = String(t % 60).padStart(2, '0');
     node.innerHTML = `<h1>${session.def.winTitle || session.spec.name + ' complete!'}</h1><p class="sub">${App.worldName(session.spec)}</p>
-      <div class="stats">${row('Gems', S.gems, '/ ' + S.gemsTotal, S.gems >= S.gemsTotal)}${row('Elders rescued', S.elders, '/ ' + S.eldersTotal, S.elders >= S.eldersTotal)}${row('Time', mm + ':' + ss, '')}</div>
+      <div class="stats">${row('Gems', S.gems, '/ ' + S.gemsTotal, S.gems >= S.gemsTotal)}${row('Elders rescued', S.elders, '/ ' + S.eldersTotal, S.elders >= S.eldersTotal)}${S.secretsTotal ? row('Secrets found', S.secrets, 'of ' + S.secretsTotal, S.secrets >= S.secretsTotal) : ''}${session.game.mList.length ? row('Side missions', session.game.missionsDone.size, 'of ' + session.game.mList.length, session.game.missionsDone.size >= session.game.mList.length) : ''}${S.dragonsTotal ? row('Lost dragon', S.dragons ? 'Home!' : 'Still hiding', '', S.dragons >= S.dragonsTotal) : ''}${S.enemies ? row('Monsters cleared', S.kills, '/ ' + S.enemies, S.kills >= S.enemies) : ''}${row('Time', mm + ':' + ss, '')}</div>
+      ${S.secretsTotal && S.secrets < S.secretsTotal && Save.cur && Save.cur.settings.cozy ? '<p class="sub">Come back any time: Wick will lean toward a secret you missed.</p>' : ''}
       <p class="hint">Press A / Enter to continue</p>`;
     const go = () => { UI.close(); App.leave(session); };
     UI.custom(node, go, go);
@@ -145,6 +155,8 @@ const App = window.SD = {
       { label: 'Restart level', action: () => { UI.close(); App.paused = false; App.goto(s.id); } },
     ];
     if (hub && hub !== s.id) items.push({ label: 'Leave level', sub: 'Gems and Elders you found are kept', action: () => { s.commit(false); UI.close(); App.paused = false; App.goto(hub, { fromLevel: s.id }); } });
+    items.push({ label: 'Lost dragons', value: () => `${Save.dragons().length} / ${Menus.dragonCount}`, action: () => Menus.dragons(() => App.pause()) });
+    if (Save.unlocked().length) items.push({ label: "Cinder's colours", action: () => Menus.colours(() => App.pause()) });
     items.push({ label: 'Settings', action: () => Menus.settings(() => App.pause()) });
     items.push({ label: 'How to play', action: () => Menus.help(() => App.pause()) });
     items.push({ label: 'Quit to title', action: () => { s.commit(false); Save.flush(); App.title(false); } });

@@ -1,6 +1,8 @@
 // Procedural props and creatures (all primitives, flat shaded).
 import * as THREE from 'three';
 import { T, Bm, ico as kico, sph, cone as kcone, ink, eye as keye, bake } from './kit.js';
+import { makeWoodWall, makeMetalWall, makeRubble, flameMark } from './props2.js';
+export * from './props2.js';
 
 const M = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
 const B = (c, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o));
@@ -70,13 +72,13 @@ export function makeGemInstances(count) {
   return im;
 }
 
-// Supply crates in three finishes (raw timber, red-painted, teal-painted) with iron corner brackets, a rope band,
-// a lid with cross-planks and a gold gem stencil so they read as "loot inside".
-const CRATE_STYLES = [{ plank: 0xc98a4b, plank2: 0xb67a40, trim: 0x6b3f1a }, { plank: 0xc4503e, plank2: 0xad4434, trim: 0xf4e8d0 }, { plank: 0x3fae96, plank2: 0x35998a, trim: 0xf4e8d0 }];
+// Supply crates: all wood (three warm timber finishes), dark corner posts pegged with wood, a rope band, a lid with
+// cross-planks, a gold gem stencil ("loot inside") and the painted flame mark that says "burn me". No metal anywhere.
+const CRATE_STYLES = [{ plank: 0xc98a4b, plank2: 0xb67a40, trim: 0x6b3f1a }, { plank: 0xd9a25c, plank2: 0xc08a48, trim: 0x7a4f2e }, { plank: 0xa8703a, plank2: 0x94602f, trim: 0x5e3f24 }];
 export function makeCrate() {
   const g = new THREE.Group();
   const st = CRATE_STYLES[Math.floor(Math.random() * CRATE_STYLES.length)];
-  const plank = M(st.plank), plank2 = M(st.plank2), trim = M(st.trim), iron = M(0x3d3a4a), gold = M(0xffd23e), rope = M(0xd8c7a0);
+  const plank = M(st.plank), plank2 = M(st.plank2), trim = M(st.trim), iron = M(0x5e3f24), gold = M(0xffd23e), rope = M(0xd8c7a0);
   g.add(mesh(new THREE.BoxGeometry(0.86, 0.86, 0.86), plank2, 0, 0.45, 0));
   for (const [rx, rz, ry] of [[0, 0.44, 0], [0, -0.44, 0], [0.44, 0, Math.PI / 2], [-0.44, 0, Math.PI / 2]]) {
     const holder = new THREE.Group(); holder.position.set(rx, 0, rz); holder.rotation.y = ry; g.add(holder);
@@ -84,7 +86,7 @@ export function makeCrate() {
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     g.add(mesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), trim, 0.43 * sx, 0.45, 0.43 * sz));
-    for (const y of [0.06, 0.84]) { g.add(mesh(new THREE.BoxGeometry(0.2, 0.06, 0.2), iron, 0.4 * sx, y, 0.4 * sz)); g.add(mesh(ico(0.035, 0), gold, 0.5 * sx, y, 0.4 * sz), mesh(ico(0.035, 0), gold, 0.4 * sx, y, 0.5 * sz)); }
+    for (const y of [0.06, 0.84]) { g.add(mesh(new THREE.BoxGeometry(0.2, 0.06, 0.2), iron, 0.4 * sx, y, 0.4 * sz)); g.add(mesh(ico(0.035, 0), rope, 0.5 * sx, y, 0.4 * sz), mesh(ico(0.035, 0), rope, 0.4 * sx, y, 0.5 * sz)); }
   }
   // rope band with a knot
   for (const [w, d, x, z] of [[0.96, 0.05, 0, 0.47], [0.96, 0.05, 0, -0.47], [0.05, 0.96, 0.47, 0], [0.05, 0.96, -0.47, 0]]) g.add(mesh(new THREE.BoxGeometry(w, 0.07, d), rope, x, 0.5, z));
@@ -95,6 +97,8 @@ export function makeCrate() {
   // lid
   g.add(mesh(new THREE.BoxGeometry(0.98, 0.1, 0.98), trim, 0, 0.9, 0));
   for (const s of [-1, 1]) { const b = mesh(new THREE.BoxGeometry(0.08, 0.05, 1.04), plank, 0, 0.96, 0); b.rotation.y = s * Math.PI / 4; b.scale.x = 1; g.add(b); }
+  for (const [x, z, ry] of [[0.49, 0, Math.PI / 2], [-0.49, 0, -Math.PI / 2], [0, -0.49, Math.PI]]) { const f = flameMark(1.25); f.position.set(x, 0.42, z); f.rotation.y = ry; g.add(f); }
+  { const f = flameMark(0.8); f.position.set(0.28, 0.72, 0.49); g.add(f); }
   g.rotation.y = (Math.random() - 0.5) * 0.4;
   return g;
 }
@@ -445,8 +449,15 @@ export function makeSpring() {
   return g;
 }
 
-// Stone: a rough-laid wall of irregular blocks with a glowing crack (it will smash). Ice: a cluster of frozen crystal spikes.
-export function makeBarrier(w, h, d, by) {
+// Blockers by the verb that opens them: flame -> wood (plank wall, thorn thicket, door, log dam),
+// charge -> metal (grate, bolted door), blast -> stone (a cracked wall or a rubble heap that only a powder keg shifts).
+export function makeBarrier(w, h, d, by, skin) {
+  if (by === 'flame') return makeWoodWall(w, h, d, skin || 'plank');
+  if (by === 'charge') return makeMetalWall(w, h, d, skin || 'grate');
+  return skin === 'rubble' ? makeRubble(w, h, d) : makeCrackedWall(w, h, d, 'stone');
+}
+// A rough-laid stone wall with a glowing fissure.
+function makeCrackedWall(w, h, d, by) {
   const g = new THREE.Group(), root = new THREE.Group(); g.add(root);
   const along = w >= d, span = along ? w : d, thick = along ? d : w;
   if (!along) root.rotation.y = Math.PI / 2;
