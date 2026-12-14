@@ -21,6 +21,8 @@ export const ENEMY = {
   totem: { speed: 0, hp: 1, r: 0.55, drop: [5] },         // wood: burn it
   diver: { speed: 0, hp: 1, r: 0.5, drop: [5] },          // hovers, marks the ground, dives, then sits stunned
   burrower: { speed: 3.0, hp: 1, r: 0.5, drop: [5] },     // travels as a mound, pops up to snap
+  masker: { speed: 2.6, hp: 1, r: 0.5, drop: [5] },       // wooden mask: burn it. Side-steps a charge.
+  knight: { speed: 1.5, hp: 4, r: 0.9, drop: [10, 10] },  // iron all over: two good rams. Fire slides off.
 };
 export const SLEEP_DIST = 46;
 
@@ -207,23 +209,25 @@ export function updateEnemy(g, th, dt, player, inCone, inCharge, alive) {
   } else {
     // ---- walkers: stroller, shield, spiked, brute, thief
     th.timer -= dt;
-    const isThief = kind === 'thief', body = u.body;
+    const isThief = kind === 'thief', body = u.body, heavy = kind === 'brute' || kind === 'knight';
     let sp = 0, lean = 0, sq = 1;
+    // the masked bandit skips aside when Cinder comes at it horns first
+    if (kind === 'masker' && player.charging && dp < 6 && th.st === 'roam' && th.hitCool <= 0) { const side = (dxp * Math.cos(player.yaw) - dzp * Math.sin(player.yaw)) > 0 ? 1 : -1; moveOn(g, th, th.x + Math.cos(player.yaw) * side * 9 * dt, th.z - Math.sin(player.yaw) * side * 9 * dt); }
     if (th.st === 'windup') {
       // rear back, squash down: this is the telegraph
       th.heading += angDiff(Math.atan2(dxp, dzp), th.heading) * Math.min(1, dt * 6); lean = -0.32; sq = 0.78;
-      if (th.t <= 0) { th.st = 'lunge'; th.t = kind === 'brute' ? 0.42 : 0.33; }
+      if (th.t <= 0) { th.st = 'lunge'; th.t = heavy ? 0.42 : 0.33; }
     } else if (th.st === 'lunge') {
-      sp = kind === 'brute' ? 7.5 : 8.5; lean = 0.3; sq = 1.12;
-      hurtAt(th.r + 0.5, kind === 'brute' ? 9 : 7);
-      if (th.t <= 0) { th.st = 'recover'; th.t = (kind === 'brute' ? 1.3 : 0.95) * ez.rec; }
+      sp = heavy ? 7.5 : 8.5; lean = 0.3; sq = 1.12;
+      hurtAt(th.r + 0.5, heavy ? 9 : 7);
+      if (th.t <= 0) { th.st = 'recover'; th.t = (heavy ? 1.3 : 0.95) * ez.rec; }
     } else if (th.st === 'recover') {
       lean = Math.sin(g.time * 14) * 0.08; if (th.t <= 0) th.st = 'roam';
     } else {
       const chase = !isThief && can && dp < 9, flee = isThief && dp < 12 && alive;
       if (chase) {
         th.heading += angDiff(Math.atan2(dxp, dzp), th.heading) * Math.min(1, dt * 4);
-        if (dp < th.r + 2.7) { th.st = 'windup'; th.t = (kind === 'brute' ? 0.8 : 0.5) * ez.wind; g.events.push({ type: 'windup', x: th.x, y: th.y + 0.6, z: th.z }); }
+        if (dp < th.r + 2.7) { th.st = 'windup'; th.t = (heavy ? 0.8 : 0.5) * ez.wind; g.events.push({ type: 'windup', x: th.x, y: th.y + 0.6, z: th.z }); }
       } else if (flee) th.heading += angDiff(Math.atan2(-dxp, -dzp), th.heading) * Math.min(1, dt * 6);
       else if (th.timer <= 0) { th.timer = rnd(1.5, 3.5); th.heading = Math.random() * TAU; }
       if (!chase && Math.hypot(th.x - th.hx, th.z - th.hz) > th.patrol) {

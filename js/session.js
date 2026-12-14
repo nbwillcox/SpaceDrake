@@ -38,6 +38,7 @@ export class Session {
     const scene = this.scene = new THREE.Scene();
     scene.background = new THREE.Color(th.fog);
     scene.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
+    if (spec.def.dark) { scene.fog.far = spec.def.dark.far; scene.fog.near = 5; }
     scene.add(new THREE.HemisphereLight(th.hemiSky || 0xffffff, th.hemiGround || 0x7a8f6a, th.hemi === undefined ? 0.85 : th.hemi));
     const sun = new THREE.DirectionalLight(th.sun || 0xfff1d0, th.sunI === undefined ? 1.0 : th.sunI); sun.position.set(0.6, 1, 0.4); scene.add(sun);
 
@@ -253,6 +254,9 @@ export class Session {
     }
     if (this.freeCam) { cam3.position.set(...this.freeCam.pos); cam3.lookAt(...this.freeCam.look); }
     this.sky.position.copy(cam3.position);
+    // dark caves: the gloom draws back a little for every crystal that has been lit
+    const dk = this.spec.def.dark;
+    if (dk) { const want = dk.far + (game.lampsLit || 0) * dk.step, f = this.scene.fog; f.far += (Math.min(dk.max || 170, want) - f.far) * Math.min(1, dt * 1.5); f.near = Math.max(4, f.far * 0.22); }
     if (this.water) { this.water.position.y = world.liquid.y; this.water.material.opacity = (this.spec.liquid.kind === 'lava' ? 0.93 : 0.7) + Math.sin(this.time * 1.5) * 0.03; }
   }
 }

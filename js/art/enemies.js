@@ -172,6 +172,28 @@ function build(kind) {
     const belt = mesh(new THREE.TorusGeometry(0.62, 0.05, 5, 14), T(0xf2e6c4), 0, 0.42, 0); belt.rotation.x = Math.PI / 2; body.add(belt);
     body.add(mesh(new THREE.BoxGeometry(0.5, 0.36, 0.06), T(0xa83a3a), 0, 0.26, 0.56));
     feet(g, 0x3f2c22, 0xe8d6a8, 0.4, 0.18, 1.7);
+  } else if (kind === 'masker') {
+    // Lampwright bandit: a brown cloak behind a pale carved wooden mask, a paper lantern on a stick (wood: burn it)
+    body.add(blob(0x7a5a3a, 0.34, 1, 1.0, 1.05, 0.46));
+    const hood = mesh(cone(0.3, 0.52, 8), T(0x5e3f24), 0, 0.9, -0.04); hood.rotation.x = -0.2; body.add(ink(hood, 0.07));
+    const mask = mesh(ico(0.26, 1), T(0xead9a8), 0, 0.62, 0.26); mask.scale.set(0.95, 1.2, 0.3); body.add(ink(mask, 0.07));
+    for (const s of [-1, 1]) { const hole = mesh(sph(0.06, 8, 6), Bm(0x2a1608), 0.1 * s, 0.68, 0.34); hole.scale.set(1.3, 0.7, 0.5); hole.rotation.z = -0.3 * s; body.add(hole); body.add(mesh(sph(0.025, 6, 5), Bm(0xffd23e), 0.1 * s, 0.68, 0.37)); arm(body, 0x5e3f24, 0.34 * s, 0.42, 0.12, 0.9); }
+    body.add(mesh(new THREE.BoxGeometry(0.16, 0.035, 0.02), Bm(0x2a1608), 0, 0.5, 0.345));
+    const pole = mesh(cyl(0.02, 0.02, 0.9, 4), T(0x5e3f24), 0.42, 0.8, 0.2); pole.rotation.z = -0.35; body.add(pole);
+    const lamp = mesh(ico(0.13, 1), Bm(0xffb23e), 0.58, 1.16, 0.2); lamp.scale.y = 1.25; body.add(lamp);
+    feet(g, 0x3f2c22, 0xead9a8, 0.16, 0.09, 0.9);
+  } else if (kind === 'knight') {
+    // Iron knight: a walking suit of riveted plate with a visor slit and one cyan eye. All metal: ram it.
+    const torso = mesh(ico(0.72, 2), T(0x7f8fa8), 0, 0.85, 0); torso.scale.set(1.05, 1.0, 0.95); body.add(ink(torso, 0.05));
+    const plate = mesh(ico(0.5, 1), T(0xa9b8d0), 0, 0.8, 0.3); plate.scale.set(0.95, 0.9, 0.5); body.add(plate);
+    const helm = new THREE.Group(); helm.position.set(0, 1.5, 0.1); body.add(helm);
+    helm.add(ink(mesh(new THREE.SphereGeometry(0.36, 12, 8), T(0x66758e)), 0.07), mesh(new THREE.BoxGeometry(0.5, 0.09, 0.2), Bm(0x10141f), 0, 0.02, 0.28), mesh(sph(0.05, 8, 6), Bm(0x7ff0ff), 0.08, 0.02, 0.36));
+    const crest = mesh(new THREE.BoxGeometry(0.06, 0.3, 0.6), T(0x3c4558), 0, 0.36, -0.02); helm.add(crest);
+    for (const s of [-1, 1]) { const pad = mesh(ico(0.3, 1), T(0x66758e), 0.78 * s, 1.2, 0); pad.scale.y = 0.8; body.add(ink(pad, 0.07)); body.add(mesh(ico(0.26, 1), T(0x7f8fa8), 0.86 * s, 0.5, 0.14), mesh(cyl(0.13, 0.17, 0.5, 6), T(0x66758e), 0.84 * s, 0.85, 0.06)); }
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; body.add(mesh(sph(0.045, 5, 4), T(0xd3deee), Math.cos(a) * 0.7, 0.5, Math.sin(a) * 0.66)); }
+    const belt = mesh(new THREE.TorusGeometry(0.66, 0.06, 5, 14), T(0x3c4558), 0, 0.5, 0); belt.rotation.x = Math.PI / 2; body.add(belt);
+    for (const dy of [-0.08, 0.08]) { const c = mesh(new THREE.BoxGeometry(0.3, 0.07, 0.03), Bm(0x7ff0ff), 0, 0.82 + dy, 0.56); c.rotation.z = -Math.sign(dy) * 0.7; body.add(c); }
+    feet(g, 0x3c4558, 0xd3deee, 0.36, 0.16, 1.6);
   } else if (kind === 'roller') {
     // Shell roller: a banded steel ball. The shell spins when it rolls; a visor slit with two cyan eyes peeks out at rest.
     const shell = new THREE.Group(); shell.position.y = 0.58; shell.name = 'shell'; g.add(shell);

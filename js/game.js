@@ -18,7 +18,7 @@ export const WICK_COLORS = [0x000000, 0xcfe9ff, 0xff9a3c, 0xffd860];
 
 const BREAKABLE = { crate: Props.makeCrate, barrel: Props.makeBarrel, hay: Props.makeHay, steelcrate: Props.makeSteelCrate, vase: Props.makeVase };
 const TRIGGERS = new Set(['brazier', 'lever', 'bell', 'rope']);
-const TRIG_WORD = { brazier: 'beacons lit', lever: 'levers thrown', bell: 'bells rung', rope: 'ropes burnt' };
+const TRIG_WORD = { brazier: 'lit', lever: 'thrown', bell: 'bells rung', rope: 'ropes burnt' };
 const e_party = (n) => (n >= 30 ? 'All thirty lost dragons are home. Thank you, Cinder!' : `Dragonroost! ${n} little dragons are home.`);
 const MISS_TEXT = { time: 'Out of time! Have another go whenever you like.', rival: 'Zip got there first. Touch the start ring to race again!' };
 
@@ -163,6 +163,12 @@ export class Game {
         break;
       }
       case 'tide': case 'turn': case 'smash': th.mesh = new THREE.Group(); break;   // pure targets: they only act when their group fires
+      case 'beam': { // a shaft of light between two points: scenery that appears when its group fires
+        const dxb = e.x1 - e.x, dzb = e.z1 - e.z, lb = Math.hypot(dxb, dzb); th.mesh = new THREE.Group();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, lb, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: e.color || 0xbff4ff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
+        m.position.set(dxb / 2, 0, dzb / 2); m.rotation.y = Math.atan2(dxb, dzb); th.mesh.add(m); th.beamMat = m.material; break;
+      }
+      case 'glow': { th.mesh = new THREE.Group(); const sp = Props.glow(e.color || 0xfff2c0, e.size || 14, e.opacity || 0.55); sp.material.fog = false; th.mesh.add(sp); th.glow = sp; th.y = e.y; break; }   // a far light that shows through fog and dark
       case 'wheel': th.mesh = Props.makeWheel(e.r || 5, e.w || 5); th.period = e.period || 16; th.phase = e.phase || 0; break;   // scenery that turns with the paddles
       case 'party': th.mesh = new THREE.Group(); th.cool = 1.5; th.r = e.r || 30; break;
       case 'gust': th.r = e.r || 6; th.h = e.h || 14; th.dx = e.dx === undefined ? 1 : e.dx; th.dz = e.dz || 0; th.force = e.force || 26; th.mesh = Props.makeGust(th.r, th.h, th.dx, th.dz); break;
@@ -594,7 +600,7 @@ export class Game {
         case 'lever': {
           th.mesh.userData.tick(this.time);
           if (th.on && th.k < 1) { th.k = Math.min(1, th.k + dt / 0.25); th.mesh.userData.setOn(th.k); }
-          if (!th.on && verb === 'charge') { this.events.push({ type: 'lever', x: th.x, y: th.y + 1, z: th.z }); if (th.e.group) this.fire(th.e.group, th); else th.on = true; const Q = th.m && this.missions[th.m]; if (Q) Q.M.add(); }
+          if (!th.on && verb === 'charge') { this.events.push({ type: 'lever', x: th.x, y: th.y + 1, z: th.z }); if (th.e.fires) this.fire(th.e.fires, th, true); if (th.e.group) this.fire(th.e.group, th); else th.on = true; const Q = th.m && this.missions[th.m]; if (Q) Q.M.add(); }
           else if (!th.on && verb === 'flame') this.wrong(th, 'glance', player);
           break;
         }
@@ -615,6 +621,8 @@ export class Game {
           break;
         }
         case 'weight': if (th.falling && th.k < 1) { th.k = Math.min(1, th.k + dt / 0.45); th.mesh.userData.drop(th.k); if (th.k >= 1) { this.events.push({ type: 'slam', x: th.x, y: th.y, z: th.z }); const o = this.byId[th.breaks]; if (o) this._blast(o); } } break;
+        case 'beam': th.beamMat.opacity = 0.6 + Math.sin(this.time * 6) * 0.15; break;
+        case 'glow': th.glow.material.opacity = (th.e.opacity || 0.55) * (0.85 + Math.sin(this.time * 1.7) * 0.15); break;
         case 'wheel': th.mesh.userData.turn((this.world.time / th.period + th.phase) * TAU); break;
         case 'party': th.cool -= dt; if (th.cool <= 0 && dist < th.r) { th.cool = rnd(0.5, 1.3); const a = Math.random() * TAU, rr = rnd(4, 16); this.events.push({ type: 'firework', x: th.x + Math.cos(a) * rr, y: th.y + rnd(6, 13), z: th.z + Math.sin(a) * rr }); if (!th.said) { th.said = true; this.toast(e_party(this.owned.size), 8); this.events.push({ type: 'milestone' }); } } break;
         case 'plat': if (th.arrows) th.arrows.userData.tick(this.time); if (th.mesh.userData.tick) th.mesh.userData.tick(this.time); break;
@@ -846,8 +854,9 @@ export class Game {
 
   _lightBrazier(th) {
     if (th.lit) return;
-    th.lit = true; th.mesh.userData.setLit(true);
+    th.lit = true; th.mesh.userData.setLit(true); this.lampsLit = (this.lampsLit || 0) + 1;
     this.events.push({ type: 'brazier', x: th.x, y: th.y + 1.5, z: th.z });
+    if (th.e.fires) this.fire(th.e.fires, th, true);
     const Q = th.m && this.missions[th.m]; if (Q) Q.M.add();
     if (th.e.group) this.fire(th.e.group, th);
   }
