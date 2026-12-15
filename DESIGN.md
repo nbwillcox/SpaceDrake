@@ -4,6 +4,8 @@ A neon, low-poly, real-3D collect-a-thon platformer in the spirit of the 1998 dr
 
 Primary player: MJ, casual, gamepad on a laptop connected to the living-room TV. Secondary: anyone on the web with a keyboard and mouse.
 
+> Updated 2026-12-14 by the "Bigger Adventure" pass: see section 16 for what changed and how it was checked. Sections 5 to 11 describe the first build; where they differ, section 16 wins.
+
 ## Build status (2026-10-22)
 
 All milestones M0-M9 are implemented. Differences from the plan below, worth knowing:
@@ -202,3 +204,68 @@ Each milestone is committed and pushed (Pages stays live from M1 on, so MJ can t
 3. Total scope of 6 worlds and about 37 areas [yes, built one world at a time].
 4. Music [original procedural chiptune-adjacent score per world, no samples].
 5. Mobile / touch support [no: desktop only, gamepad and keyboard].
+
+## 16. The "Bigger Adventure" update (2026-12-14)
+
+A full pass over the live game. What was wrong, what was done, and how each part was checked.
+
+### What the audit found (tools/audit.js and the first run of the new validator)
+- Gems: 246 to 404 loose gems per level, laid in carpets and rings.
+- Fire breath sound: a 0.3 s burst re-triggered while held (periodicity 0.86 at exactly 0.3 s, gaps down to 1% of level).
+- Charge: a fixed 0.675 s dash; nothing sustained it.
+- Puzzles: in the Old Quarry one set of braziers opened nothing; about 13 gates and barriers could simply be walked around; the hub Elder stood on the landmark's hidden collision box in four hubs; the Mill's islands were under water; three "climb" levels had a central pit with no way out; several generated levels shared one layout.
+- Music: a random-walk melody over one chord loop.
+
+### What changed
+1. **Gems**: `js/levelfill.js` places breadcrumb trails, corner clusters and singles with a 9 m group spacing; no carpets or rings (the validator fails a level that has one). Loose gems are now 52 to 93 per adventure level (about a 70 to 80% cut by count, more than the 50 to 60% asked for, because the spacing rule caps it), with value moved into 5s, 10s and 25s and into things you break. Saves are versioned (`SAVE_VERSION = 2`): gem progress is reset once, Elders, Sunstones, finished levels, settings and playtime are kept, the old save is backed up, and the player is told once.
+2. **Fire breath**: one persistent voice (ignition, a layered loop with aperiodic crackle, a quarter-second tail) in `js/audio.js`; it stops on pause, death, level exit, menus and focus loss. Burning wood crackles and collapses; struck metal clangs.
+3. **Wood burns, metal gets charged**: `js/rules.js` is the single table. Wrong-verb feedback plus a hint the first three times. Every adventure level has 20 to 33 breakables, of both kinds. Enemies follow the rule.
+4. **Levels**: all 23 adventure levels are written by hand (`js/levels/`), each with a premise, a landmark with a beacon, two loops, real height, one mechanic of its own, two side missions, three or four secrets and a shortcut. The generator (`factory.js`) is gone.
+5. **Secrets**: each has a clue; the summary shows "secrets found x of y"; in Cozy, Wick drifts to one you missed.
+6. **Hold to charge**: hold to keep charging, 60 ms ease-out on release, 0.25 s minimum tap, steering, jump out with momentum, a bump ends it and needs a fresh press (bosses included).
+7. **Monsters**: eleven kinds, six of them new (roller, totem, diver, burrower, masked bandit, iron knight), each world with its own; all wind up before they strike; 15 to 25 per level placed as camps and encounters, never at a checkpoint or the start (validator rule); "monsters cleared" on the summary.
+8. **Lost dragons**: 30 (`js/dragons.js`), a nest in Windmill Green, a pause-menu tracker with hints, rewards at 10, 20 and 30.
+9. **Music**: composed scores in `js/tunes.js` (24 to 32 bars, A and B sections, Cinder's motif in title, hubs, victory and finale), a compiler and sample-free instruments in `js/music.js`, reverb, limiter, cross-fade, ducking, and a look-ahead scheduler that survives a stalled tab.
+
+### Per-level table (node tools/audit.js --md; the full table is docs/levels.md)
+| level | its own mechanic | landmark | loose gems | gem value | wood | metal | secrets | monsters | missions |
+|---|---|---|---|---|---|---|---|---|---|
+| Brookside | drawbridge | the old watchtower | 93 | 746 | 20 | 13 | 4 | 25 | 2 |
+| Standing Stones | beacons | the Needle | 75 | 619 | 14 | 12 | 4 | 24 | 2 |
+| Clockwork Mill | millwheel | the millwheel | 74 | 603 | 20 | 8 | 3 | 23 | 2 |
+| Old Quarry | weight | the quarry crane | 67 | 683 | 17 | 15 | 4 | 25 | 2 |
+| Slag Row | tide | the Great Chimney | 71 | 570 | 14 | 12 | 4 | 18 | 2 |
+| Gear Works | conveyor | the great gear | 58 | 409 | 14 | 10 | 3 | 16 | 2 |
+| Ember Terraces | pour | the top furnace | 55 | 469 | 13 | 17 | 3 | 17 | 2 |
+| Cooling Pools | crumble | the quench tower | 67 | 484 | 13 | 10 | 4 | 16 | 2 |
+| Skybridge | cloudraft | the gatehouse tower | 52 | 389 | 12 | 9 | 3 | 15 | 2 |
+| Windward Isles | vane | the weathercock | 81 | 444 | 11 | 9 | 3 | 15 | 2 |
+| Sunken Library | updrafts | the top shelf | 90 | 663 | 13 | 10 | 3 | 16 | 2 |
+| Storm Spires | race | the summit spire | 69 | 397 | 9 | 13 | 4 | 16 | 2 |
+| Mushroom Hollow | bounce | the giant mushroom | 90 | 606 | 12 | 9 | 3 | 17 | 2 |
+| Prism Caves | dark | the great prism | 62 | 459 | 14 | 11 | 3 | 15 | 2 |
+| Tide Chambers | drain | the sluice wheel | 58 | 388 | 11 | 9 | 3 | 16 | 2 |
+| Echo Tunnels | mirror | the sounding stone | 80 | 579 | 13 | 13 | 3 | 18 | 2 |
+| Rooftop Run | awning | the bell tower | 92 | 677 | 12 | 11 | 3 | 17 | 2 |
+| Back Alleys | stolen | the Golden Goose | 83 | 603 | 16 | 10 | 3 | 16 | 2 |
+| Clock Tower | clockhand | the clock tower | 89 | 676 | 12 | 14 | 3 | 16 | 2 |
+| Bazaar Maze | lanternroute | the spice tower | 84 | 622 | 14 | 11 | 3 | 18 | 2 |
+| Outer Wall | catapult | the gate tower | 87 | 674 | 18 | 12 | 3 | 22 | 2 |
+| Dungeon Stairs | alarm | the furnace chimney | 67 | 543 | 17 | 14 | 3 | 19 | 2 |
+| Throne Spire | ram | the Throne Spire | 62 | 453 | 17 | 12 | 4 | 20 | 2 |
+
+Hubs have 42 to 74 loose gems and no monsters. Start views of every level, looking at its landmark: `docs/starts-worlds-1-3.jpg`, `docs/starts-worlds-4-6.jpg`.
+
+### How it was checked
+- `node tests/controller.test.js`, `node tests/rules.test.js` (75 checks: materials, hints, groups, missions, gem checksum, v1 to v2 save migration, dragon persistence), `node tests/music.test.js`: all pass.
+- `node tools/validate.js`: all 41 levels valid. For every adventure level this proves reachability of every gem, secret, mission target and dragon, that every puzzle can be solved from the start, that no trigger is dead and no barrier pointless, that nowhere is a one-way trap, and it runs the bot over every jump and the main route.
+- Muted browser runs (no audio device opened): all 41 levels load and run with no console errors; the catapult, the clock hand ride, the battering ram, the alarm bells and the dark-cave crystals were each played through with the real game; the pause menu, dragon tracker and colours menu were driven by keyboard and by a mock standard gamepad.
+- Sound was checked only by offline render and measurement (flame periodicity 0.30, no gaps below 54% of mean level; tail under 5% by 250 ms; every tune renders non-silent without clipping).
+- Cost per frame at the busiest checkpoint of each world, on the development PC (two 120 Hz steps plus the render submit; this is CPU time, not a frame rate on the target laptop): Mossgate 6.3 ms / 701 draw calls, Brightforge 6.3 / 863, Mistral 4.7 / 606, Glimmerdeep 4.1 / 607, Duskmarket 4.9 / 710, Keep 4.8 / 680. Small props and monsters beyond 60 to 100 m are taken out of the scene.
+
+### Still needs a person
+- A real gamepad in the hand: rumble, charge feel, trigger and stick comfort.
+- Listening: whether the fire breath, the instruments and the tunes actually sound good. `audition.html` is there for that.
+- Fun and difficulty for MJ: enemy counts, mission lengths, whether this many gems a level feels right, whether the dark realms are too dark.
+- Frame rate on the TV laptop itself.
+- A water or lava gap of under about 20 m can be cleared by a charge-jump, so a few "wait for the bridge" moments can be skipped by a skilled player (never a softlock; walls and gates cannot be skipped).

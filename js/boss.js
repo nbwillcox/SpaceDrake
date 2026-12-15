@@ -138,7 +138,7 @@ export class Boss {
     const inBody = dist < this.r + 0.9 && onSameLevel;
     if (this.alive && this.state !== 'dead') {
       if (this.state === 'dizzy') {
-        if ((inCharge || player.bumpFlag) && inBody) this.hitBoss(game);
+        if ((inCharge || player.bumpFlag) && inBody) { const fresh = this.hitCool <= 0; this.hitBoss(game); if (fresh && inCharge) player.bumpCharge(-Math.sin(player.yaw), -Math.cos(player.yaw)); }   // a held charge stops on the hit: one press, one blow
         if (inCone && this.flameId !== player.flameId) { this.flameId = player.flameId; this.flames++; game.events.push({ type: 'hit', x: this.x, y: this.y + 3, z: this.z }); if (this.flames >= 3) { this.flames = 0; this.hitBoss(game); } }
       } else if (inBody && (inCharge || player.bumpFlag) && this.hitCool <= 0) {
         this.hitCool = 0.6; game.events.push({ type: 'clink', x: this.x, y: this.y + 3, z: this.z });

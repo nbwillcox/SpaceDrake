@@ -18,6 +18,8 @@ export const WICK_COLORS = [0x000000, 0xcfe9ff, 0xff9a3c, 0xffd860];
 
 const BREAKABLE = { crate: Props.makeCrate, barrel: Props.makeBarrel, hay: Props.makeHay, steelcrate: Props.makeSteelCrate, vase: Props.makeVase };
 const TRIGGERS = new Set(['brazier', 'lever', 'bell', 'rope']);
+// how far away (m, from the camera) each small thing is still drawn; kinds not listed (platforms, gates, walls) always are
+const CULL = { crate: 70, barrel: 70, hay: 70, steelcrate: 70, vase: 70, chest: 80, ironchest: 80, keg: 70, fuse: 70, rope: 70, lever: 80, bell: 80, brazier: 100, moth: 60, part: 70, enemy: 80, thief: 80, elder: 90, giver: 90, sign: 70, lantern: 95, nest: 80, spring: 90, cage: 80, dragon: 100, wooly: 80, stall: 100, sunstone: 100, catapult: 120, weight: 110 };
 const TRIG_WORD = { brazier: 'lit', lever: 'thrown', bell: 'bells rung', rope: 'ropes burnt' };
 const e_party = (n) => (n >= 30 ? 'All thirty lost dragons are home. Thank you, Cinder!' : `Dragonroost! ${n} little dragons are home.`);
 const MISS_TEXT = { time: 'Out of time! Have another go whenever you like.', rival: 'Zip got there first. Touch the start ring to race again!' };
@@ -422,7 +424,18 @@ export class Game {
   onScreen(x, z) { const v = this.view; if (!v) return true; const dx = x - v.x, dz = z - v.z, d = Math.hypot(dx, dz) || 1; return d < 38 && (dx * v.fx + dz * v.fz) / d > 0.25; }
 
   // ---- per-step update
+  // far things leave the scene graph (their own visible flags are untouched), so the renderer never has to walk them
+  _cull() {
+    const v = this.view; if (!v) return;
+    for (const th of this.things) {
+      const R = CULL[th.kind]; if (R === undefined || !th.mesh) continue;
+      const dx = th.x - v.x, dz = th.z - v.z, far = dx * dx + dz * dz > R * R;
+      if (far !== !!th.culled) { th.culled = far; if (far) this.group.remove(th.mesh); else this.group.add(th.mesh); }
+    }
+  }
+
   update(dt, player) {
+    if ((this.cullT = (this.cullT || 0) - dt) <= 0) { this.cullT = 0.3; this._cull(); }
     this.time += dt;
     const S = this.state;
     this.invuln = Math.max(0, this.invuln - dt); this.cine = Math.max(0, this.cine - dt);

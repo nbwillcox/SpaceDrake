@@ -70,7 +70,9 @@ class Kit {
 export function level(def, fn) {
   let made = null, ctx = null;
   const make = (c) => { if (ctx !== c) { ctx = c; const k = new Kit(c, def); fn(k, H); made = k; } return made; };
-  return Object.assign({ size: 200, rim: 10, rimH: 20, bar: true, trails: 1 }, def, { entities: (c) => make(c).E, boxes: (c) => make(c).B });
+  // every landmark carries a beacon that shines through the haze, so it can be picked out from the start
+  const beacon = (E) => (def.landmark && !E.some((e) => e.t === 'glow') ? [...E, { t: 'glow', x: def.landmark.x, y: def.landmark.y, z: def.landmark.z, color: (def.theme.palette && def.theme.palette.lamp) || 0xfff2c0, size: 15, opacity: 0.6 }] : E);
+  return Object.assign({ size: 200, rim: 10, rimH: 20, bar: true, trails: 1 }, def, { entities: (c) => beacon(make(c).E), boxes: (c) => make(c).B });
 }
 export const FILL = [
   { t: 'trail', n: 10, count: 4, v: 1, tip: 2 },

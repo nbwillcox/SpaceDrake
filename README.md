@@ -14,8 +14,8 @@ Made to be played on a couch: gamepad first, with full keyboard and mouse suppor
 | Camera | Right stick | Mouse (click to capture) or arrow keys |
 | Jump | A | Space |
 | Glide | Press jump again in the air and hold | same |
-| Flame | X (or right trigger) | J or left click |
-| Charge | B (or right bumper) | K or right click |
+| Flame | X (or right trigger): hold for a steady breath | J or left click |
+| Charge | B (or right bumper): hold to keep charging, let go to stop | K or right click |
 | Look around | Click right stick | Hold E |
 | Re-centre camera | Left trigger | Q |
 | Pause | Start | Esc |
@@ -26,12 +26,16 @@ Keyboard keys can be rebound in Settings. Settings also has a "press once to gli
 
 Stick steers, hold A to boost, X to flame lanterns, B to dash. Fly through the rings, light the lanterns, grab the gems. Nobody fails a flight level; collecting enough rescues an Elder.
 
+### The one rule
+
+**Wood burns. Metal gets charged.** Breathe fire on crates, barrels, hay, thorns, ropes and wooden doors. Hold charge and ram steel crates, iron chests, grates, levers, bells and cages. Use the wrong one and the thing tells you (a thud, or the flame sliding off) and, the first few times, a hint says which to use. Enemies follow the same rule: wooden masks burn, iron shields and iron knights have to be rammed.
+
 ## Modes
 
 - **Cozy** (default recommendation): unlimited tries, an extra heart, and gentler gates (25% fewer Elders needed).
 - **Classic**: three lives per level and the full gate counts.
 
-Progress saves automatically in three slots in your browser.
+Progress saves automatically in three slots in your browser. Cozy also makes monsters slower to strike, and Wick (the firefly) drifts toward a secret you have missed.
 
 ## The game
 
@@ -43,6 +47,10 @@ Six realms, each with a hub, four levels, a flight level and a boss (the last re
 4. Glimmerdeep
 5. Duskmarket
 6. Gloam's Keep
+
+Every adventure level is built by hand around one idea of its own (a drawbridge on a rope, a millwheel, conveyor belts, a wind vane, bouncing mushrooms, a great clock's hand, the warlord's own catapult...), with a landmark you can see from the start, two side missions, three or four secrets and a shortcut back.
+
+**Thirty lost dragons** are hidden across the realms: one in every adventure level, one in most hubs and one for each flight. They come home to the nest in Windmill Green. The pause menu has a tracker with a hint for each one, and rescuing 10, 20 and all 30 unlocks new colours for Cinder, new flame colours and the Dragonroost.
 
 ## Run it locally
 
@@ -57,8 +65,11 @@ Then open http://localhost:8143/. Useful URL flags: `?level=<id>` (jump straight
 ## For developers
 
 - `js/controller.js` and `js/collide.js` are pure (no three.js) and unit-tested: `node tests/controller.test.js`.
-- Levels are a node/link graph over a heightfield (`js/levelgen.js`, `js/layouts.js`). `node tools/validate.js` drives the real controller with a bot across every gap, vent, spring and the whole route to the exit of every level.
-- `node tools/seedsearch.js <levelId|all>` finds generator seeds whose layout passes validation.
+- The material rule, trigger groups, missions and save migration are pure too (`js/rules.js`, `js/save.js`): `node tests/rules.test.js`. The score compiler and scheduler: `node tests/music.test.js`.
+- Levels are hand-written descriptions over a node/link graph and a heightfield: `js/levels/m*.js` and `js/levels/world_b.js` ... `world_f.js`, written with the small kit in `js/levels/kit.js`.
+- `node tools/validate.js [levelId ...]` proves each level: a reach solver (`js/reach.js`) checks that every gem, secret, mission target and lost dragon can be reached, every puzzle can be solved, every trigger does something, every barrier seals something, and nowhere is a one-way trap; then a bot drives the real controller over every jump and along the main route. It also holds every adventure level to the design bar (landmark in sight of the start, two loops, vertical range, breakables of both kinds, secrets, missions, enemy placement).
+- `node tools/audit.js --md` prints the per-level table (gems, breakables, secrets, enemies, missions).
+- `python tools/devserver.py 8191` is a no-cache server for testing that forces `?mute=1`, so a test page can never make sound. `audition.html` plays every tune and sound for listening by a person.
 - Everything visual and audible is generated in code: no image, model or audio files.
 
 ## Credits and licence
