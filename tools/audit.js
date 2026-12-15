@@ -30,40 +30,15 @@ export function auditLevel(id) {
     id, name: def.name, looseGems: gems.length, gemValue: gemVal + hidden,
     wood: count((e) => WOOD.has(e.t) || (e.t === 'barrier' && e.by === 'flame') || e.mat === 'wood'),
     metal: count((e) => METAL.has(e.t) || (e.t === 'barrier' && e.by === 'charge') || e.mat === 'metal'),
-    vases: count((e) => e.t === 'vase'),
-    secrets: count((e) => e.secret),
+    secrets: count((e) => e.t === 'secret'),
+    mechanic: def.signature ? def.signature.key : '', landmark: def.landmark ? def.landmark.name : '',
     enemies: count((e) => e.t === 'enemy' || e.t === 'nest'),
     missions: (spec.missions || def.missions || []).length,
     dragons: count((e) => e.t === 'dragon'),
     elders: count((e) => e.t === 'elder'),
   };
-  // ---- puzzle audit
+  // Puzzles, gates and reachability are proved by tools/validate.js (it prints what every blocker seals).
   const notes = [];
-  const groups = {};
-  for (const e of E) if (e.group && (e.t === 'brazier' || e.t === 'gate' || e.t === 'lever' || e.t === 'bell' || e.opens)) (groups[e.group] = groups[e.group] || []).push(e);
-  for (const e of E) if (e.t === 'brazier' || e.t === 'gate') { const g = e.group || 'a'; (groups[g] = groups[g] || []); if (!groups[g].includes(e)) groups[g].push(e); }
-  for (const [g, list] of Object.entries(groups)) {
-    const trig = list.filter((e) => e.t !== 'gate' && !e.target), tgt = list.filter((e) => e.t === 'gate' || e.target);
-    if (trig.length && !tgt.length) notes.push(`group ${g}: ${trig.length} trigger(s) (${trig.map((e) => e.t).join(',')}) open NOTHING`);
-    else if (!trig.length && tgt.length) notes.push(`group ${g}: ${tgt.length} gate(s) with NO trigger (softlock)`);
-    else notes.push(`group ${g}: ${trig.length} ${trig[0].t}(s) -> ${tgt.length} ${tgt[0].t}(s)`);
-  }
-  // does each blocker block anything? compare reachability with only that blocker closed vs open
-  const blockers = E.filter(isBlocker);
-  if (blockers.length) {
-    const start = [[spec.spawn[0], spec.spawn[2]]];
-    const open = flood(spec, world, start);
-    const total = open.reduce((a, b) => a + b, 0);
-    for (const b of blockers) {
-      const y = b.y !== undefined ? b.y : world.sample(b.x, b.z).h;
-      const closed = flood(spec, world, start, { blockers: [blockerBox(b, y)] });
-      const lost = total - closed.reduce((a, c) => a + c, 0);
-      const what = E.filter((e) => e !== b && e.x !== undefined && !isBlocker(e) && open[Math.floor(e.z / spec.cs) * spec.n + Math.floor(e.x / spec.cs)] && !closed[Math.floor(e.z / spec.cs) * spec.n + Math.floor(e.x / spec.cs)]);
-      const kinds = {}; for (const e of what) kinds[e.t] = (kinds[e.t] || 0) + 1;
-      const exitCut = what.some((e) => e.t === 'exit');
-      notes.push(`${b.t}${b.by ? '(' + b.by + ')' : ''}${b.group ? '[' + b.group + ']' : ''} at ${b.x.toFixed(0)},${b.z.toFixed(0)}: ` + (lost < 30 ? 'BLOCKS NOTHING (can be walked around)' : `seals ${lost} m2 holding ${Object.entries(kinds).map(([k, v]) => v + ' ' + k).join(', ') || 'nothing of value'}${exitCut ? ' [EXIT behind it]' : ''}`));
-    }
-  }
   return { row, notes };
 }
 
@@ -71,14 +46,14 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '
   const list = ids.length ? ids : Object.keys(LEVELS);
   const rows = [], all = [];
   for (const id of list) { const r = auditLevel(id); if (!r) continue; rows.push(r.row); all.push(r); }
-  const cols = ['id', 'looseGems', 'gemValue', 'wood', 'metal', 'vases', 'secrets', 'enemies', 'missions', 'dragons', 'elders'];
+  const cols = ['id', 'name', 'mechanic', 'landmark', 'looseGems', 'gemValue', 'wood', 'metal', 'secrets', 'enemies', 'missions', 'dragons', 'elders'];
   if (md) {
     console.log('| ' + cols.join(' | ') + ' |'); console.log('|' + cols.map(() => '---').join('|') + '|');
     for (const r of rows) console.log('| ' + cols.map((c) => r[c]).join(' | ') + ' |');
   } else {
-    console.log(cols.map((c) => c.padEnd(c === 'id' ? 14 : 9)).join(''));
-    for (const r of rows) console.log(cols.map((c) => String(r[c]).padEnd(c === 'id' ? 14 : 9)).join(''));
+    const wd = (c) => (c === 'id' ? 14 : c === 'name' || c === 'landmark' ? 22 : c === 'mechanic' ? 14 : 9);
+    console.log(cols.map((c) => c.padEnd(wd(c))).join(''));
+    for (const r of rows) console.log(cols.map((c) => String(r[c]).padEnd(wd(c))).join(''));
   }
-  console.log('\nPuzzle and gate audit');
-  for (const r of all) { if (!r.notes.length) continue; console.log(`\n${r.row.id}  (${r.row.name})`); for (const n of r.notes) console.log('  - ' + n); }
+  console.log('\nPuzzles, gates and reachability: run node tools/validate.js');
 }

@@ -22,7 +22,7 @@ export const DRAGONS = [
   D('c2', 'c2_windward', 'mistral', 'Vane', 0xf4e8c0, 0xffffff, 0xd8b860, 0x8a6a2a, 'antlers', 'Point me at the wind and I will tell you the weather.', 'Windward Isles: turn the vane, then glide with the wind.'),
   D('c3', 'c3_library', 'mistral', 'Quill', 0xe0d0b0, 0xfffaf0, 0xb8a078, 0x5a4fc0, 'tuft', 'Shh. I am on the last page.', 'Sunken Library: top shelf, up the chain of updrafts.', 0.95),
   D('c4', 'c4_spires', 'mistral', 'Zephyr', 0x8ff0c0, 0xf0fff8, 0x4fc890, 0xffd23e, 'frill', 'Nobody beats Zip. Except you, apparently.', 'Storm Spires: beat Zip the swift in a race.'),
-  D('ch', 'c_hub', 'mistral', 'Drift', 0xffb8d8, 0xfff0f6, 0xe888b0, 0xffffff, 'whiskers', 'I am practising being a cloud.', 'Cloud Landing: glide from the wind tower to the far islet.', 0.9),
+  D('ch', 'c_hub', 'mistral', 'Drift', 0xffb8d8, 0xfff0f6, 0xe888b0, 0xffffff, 'whiskers', 'I am practising being a cloud.', 'Cloud Landing: glide from the wind tower hill to the little cloud beside it.', 0.9),
   D('c5', 'c5_gale', 'mistral', 'Kite', 0xe0403a, 0xffe0b0, 0xa82a28, 0xffd23e, 'crest', 'Wheee! Again!', 'Gale Run: fly through every single ring.', 0.9),
   // ---- Glimmerdeep
   D('d1', 'd1_mushroom', 'glimmerdeep', 'Spore', 0xe060c0, 0xffe0f6, 0xa83a90, 0xfff1a8, 'spots', 'Boing. Boing. Boing. I live here now.', 'Mushroom Hollow: three bounces up, on the tallest cap.'),

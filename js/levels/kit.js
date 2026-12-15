@@ -73,8 +73,8 @@ export function level(def, fn) {
   return Object.assign({ size: 200, rim: 10, rimH: 20, bar: true, trails: 1 }, def, { entities: (c) => make(c).E, boxes: (c) => make(c).B });
 }
 export const FILL = [
-  { t: 'trail', n: 5, count: 3, v: 1, tip: 2 },
-  { t: 'cluster', n: 3, v: 5, where: 'corner' },
-  { t: 'single', n: 2, v: 10, where: 'corner', off: 12 },
+  { t: 'trail', n: 10, count: 4, v: 1, tip: 2 },
+  { t: 'cluster', n: 4, v: 5, where: 'corner' },
+  { t: 'single', n: 6, v: 10, where: 'corner', off: 12 },
   { t: 'hide', n: 3, kind: 'crate', gems: [5, 5] }, { t: 'hide', n: 2, kind: 'barrel', gems: [5, 10] }, { t: 'hide', n: 2, kind: 'steelcrate', gems: [10, 10] },
 ];

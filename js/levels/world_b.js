@@ -8,7 +8,7 @@ const poolsTheme = { ...THEMES.forge, grass: 0x6a7a8a, grass2: 0x7a8a9a, rock: 0
 
 // ---------------------------------------------------------------- Slag Row: the lava breathes
 export const b1_slag = level({
-  ...W, id: 'b1_slag', name: 'Slag Row', seed: 201,
+  ...W, id: 'b1_slag', name: 'Slag Row', seed: 211,
   premise: 'The lava of Slag Row breathes. It rises and sinks, and the low road drowns with every breath.',
   signature: { key: 'tide', text: 'Watch the lava: cross the low causeways while it is sinking.' },
   landmark: { name: 'the Great Chimney', x: 170, y: 23, z: 97 },
