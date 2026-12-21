@@ -1,8 +1,7 @@
 // Data-driven boss engine. A boss cycles: sleep -> roar -> attacks (telegraphed) -> dizzy (hit it!) -> repeat.
 // Each phase lists attacks and how many to chain before the boss gets dizzy. Shield nodes (flame them) can gate the dizzy window.
 import * as THREE from 'three';
-import * as Props from './art/props.js';
-import { buildSmith, buildRoc, buildGlowmaw, buildQueen, buildGloam } from './art/bosses.js';
+import { Props, buildSmith, buildRoc, buildGlowmaw, buildQueen, buildGloam } from './art/all.js';
 
 const TAU = Math.PI * 2;
 const M = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));

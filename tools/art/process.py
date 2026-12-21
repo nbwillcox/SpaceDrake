@@ -1,0 +1,248 @@
+"""raw .glb (from Pixal3D) -> game .glb: scaled, grounded, rigged, split into parts, glow mask packed, WebP textures, quantised.
+usage: process.py [ids...]      writes ../assets/models/<id>.glb and updates ../assets/manifest.json"""
+import io, json, os, struct, sys
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+from scipy.sparse import coo_matrix, diags
+from catalog import BY, IDS
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RAW, OUT = os.path.join(ROOT, 'raw'), os.path.join(os.path.dirname(ROOT), 'assets')
+os.makedirs(os.path.join(OUT, 'models'), exist_ok=True)
+CT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}; NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
+
+
+def load(path):
+    b = open(path, 'rb').read(); jl = struct.unpack_from('<I', b, 12)[0]; js = json.loads(b[20:20 + jl]); bo = 20 + jl + 8
+    def acc(i):
+        a = js['accessors'][i]; v = js['bufferViews'][a['bufferView']]; T = CT[a['componentType']]; n = NC[a['type']]; off = bo + v.get('byteOffset', 0) + a.get('byteOffset', 0); st = v.get('byteStride')
+        if st and st != n * T().itemsize: raise ValueError('interleaved')
+        return np.frombuffer(b, T, a['count'] * n, off).reshape(-1, n)
+    def img(t):
+        if t is None: return None
+        s = js['images'][js['textures'][t['index']]['source']]; v = js['bufferViews'][s['bufferView']]; o = bo + v.get('byteOffset', 0); return Image.open(io.BytesIO(b[o:o + v['byteLength']]))
+    pr = js['meshes'][0]['primitives'][0]; A = pr['attributes']; m = js['materials'][pr['material']]; p = m.get('pbrMetallicRoughness', {})
+    P = acc(A['POSITION']).astype(np.float64).copy()
+    nd = next(n for n in js['nodes'] if 'mesh' in n)
+    if 'matrix' in nd: M = np.array(nd['matrix']).reshape(4, 4).T; P = P @ M[:3, :3].T + M[:3, 3]
+    if 'scale' in nd: P = P * np.array(nd['scale'])
+    if 'translation' in nd: P = P + np.array(nd['translation'])
+    if 'rotation' in nd and abs(nd['rotation'][3]) < 0.9999: raise ValueError('node rotation')
+    return dict(P=P, uv=acc(A['TEXCOORD_0']).astype(np.float64).copy(), I=acc(pr['indices']).reshape(-1, 3).astype(np.int64).copy(), col=img(p.get('baseColorTexture')), orm=img(p.get('metallicRoughnessTexture')), nrm=img(m.get('normalTexture')), occ=img(m.get('occlusionTexture')))
+
+
+def normals(P, I):
+    # area + angle weighted, shared by welded position so UV seams stay smooth
+    key = np.round(P * 2e4).astype(np.int64); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel(); W = inv[I]; q = np.zeros((inv.max() + 1, 3)); np.add.at(q, inv, 0)
+    fn = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])
+    for k in range(3): np.add.at(q, W[:, k], fn)
+    n = q[inv]; return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+
+# ---------------------------------------------------------------- what shines by itself: hue ranges in turns, min saturation, min value
+CY, OR, YE, MA, RE = (0.44, 0.56), (0.02, 0.10), (0.09, 0.18), (0.80, 0.97), (0.96, 1.03)
+GLOW = {
+    'shield': [CY], 'spiked': [(0.06, 0.16, 0.75, 0.8)], 'thief': [(0.11, 0.19, 0.6, 0.75)], 'masker': [(0.05, 0.17, 0.65, 0.8)], 'knight': [CY], 'roller': [CY], 'rollerball': [CY], 'totem': [(0.11, 0.19, 0.7, 0.8)],
+    'golem': [(0.02, 0.15, 0.7, 0.75)], 'smith': [(0.0, 0.16, 0.72, 0.7)], 'roc': [(0.12, 0.18, 0.55, 0.9)], 'glowmaw': [(0.44, 0.56, 0.45, 0.75)], 'queen': [(0.80, 0.97, 0.5, 0.75), (0.08, 0.15, 0.5, 0.9)], 'gloam': [(0.95, 1.04, 0.72, 0.55)],
+    'sunstone': [(0.07, 0.17, 0.5, 0.75)], 'steelcrate': [CY], 'ironchest': [CY], 'lantern': [(0.09, 0.18, 0.35, 0.85)], 'portal': [(0.44, 0.62, 0.45, 0.6), (0.09, 0.16, 0.6, 0.9)], 'marketlantern': [(0.0, 0.13, 0.65, 0.7)], 'crackedwall': [(0.0, 0.13, 0.75, 0.6)], 'grate': [CY], 'metaldoor': [CY], 'lever': [CY], 'vane': [CY], 'bell': [CY], 'broodpot': [(0.80, 0.98, 0.55, 0.55)], 'spikes': [(0.0, 0.12, 0.7, 0.65)],
+    'flightring': [(0.44, 0.55, 0.5, 0.7)], 'skylantern': [(0.02, 0.13, 0.6, 0.7)], 'heavylantern': [(0.0, 0.13, 0.7, 0.65)], 'charred': [(0.0, 0.13, 0.75, 0.6)], 'glowtree': [(0.42, 0.56, 0.5, 0.65)], 'lavarock': [(0.0, 0.13, 0.75, 0.6)], 'mushroom': [(0.85, 1.0, 0.35, 0.8)], 'crystals': [(0.45, 0.85, 0.12, 0.75)], 'embercrystals': [(0.0, 0.16, 0.6, 0.7)], 'lamppost': [(0.07, 0.18, 0.3, 0.85)],
+    'windmill': [], 'anvilhall': [(0.0, 0.13, 0.78, 0.65)], 'obelisk': [(0.45, 0.58, 0.4, 0.65)], 'clocktower': [(0.07, 0.17, 0.4, 0.8)], 'mine': [(0.07, 0.16, 0.55, 0.9)], 'gravitywell': [(0.95, 1.04, 0.72, 0.55)], 'wick': [(0.10, 0.18, 0.5, 0.8)], 'moth': [(0.45, 0.80, 0.3, 0.75)], 'raft': [(0.07, 0.16, 0.6, 0.9)],
+}
+
+
+def glow_mask(col, spec):
+    a = np.asarray(col.convert('RGB')).astype(np.float32) / 255; mx = a.max(2); mn = a.min(2); d = mx - mn; r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    with np.errstate(all='ignore'):
+        h = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) / 6; s = np.where(mx > 0, d / mx, 0)
+    h = np.nan_to_num(h); m = np.zeros(h.shape, np.float32)
+    for q in spec:
+        lo, hi, smin, vmin = (list(q) + [0.55, 0.7])[:4] if len(q) == 2 else q
+        hh = np.where(h < lo - 0.5, h + 1, h); hh = np.where((hi > 1) & (h < 0.5), h + 1, hh)
+        k = ((hh >= lo) & (hh <= hi)).astype(np.float32) * np.clip((s - smin) / 0.15 + 0.5, 0, 1) * np.clip((mx - vmin) / 0.15 + 0.5, 0, 1); m = np.maximum(m, k)
+    m = ndi.median_filter(m, 3); return ndi.gaussian_filter(m, 0.8)
+
+
+# ---------------------------------------------------------------- rigs. joints: name: (parent, x, y, z) as fractions of the bounding box:
+# x, z in -1..1 of the half size about the centre, y in 0..1 of the height. 'end' marks a bone tip used only for weights.
+def biped(hx=0.45, leg=0.2, body=0.3, head=0.68, ax=0.55, ay=0.5, arm=True, tail=None, foot=0.04, fa=None, az=0.0):
+    J = {'body': (None, 0, leg, 0)}
+    if head: J['head'] = ('body', 0, head, 0)
+    for s, n in ((1, 'L'), (-1, 'R')):
+        J['leg' + n] = (None, hx * s, leg, 0)
+        if arm: J['arm' + n] = ('body', ax * s, ay, az)
+        if fa: J['fore' + n] = ('arm' + n, fa[0] * s, fa[1], fa[2] if len(fa) > 2 else az)
+    if tail: J['tail'] = ('body',) + tail
+    return J
+
+
+RIG = {}
+try:
+    from rigs import RIG as _R; RIG.update(_R)
+except ImportError:
+    pass
+
+
+def seg_dist(P, a, b):
+    ab = b - a; l2 = (ab @ ab) or 1e-9; t = np.clip(((P - a) @ ab) / l2, 0, 1); return np.linalg.norm(P - (a + t[:, None] * ab), axis=1)
+
+
+def skin(P, I, J, tips, radius, smooth=10, power=5.0, limits=None):
+    """capsule-distance weights, smoothed over the surface. radius: per-bone thickness; limits: per-bone boxes the bone may influence"""
+    names = list(J); pos = {n: np.array(J[n][1:4]) for n in names}; W = np.zeros((len(P), len(names)))
+    for i, n in enumerate(names):
+        kids = [pos[k] for k in names if J[k][0] == n and k not in (tips.get('_noseg') or ())]; ends = tips.get(n); ends = [np.array(e) for e in ends] if ends else kids or [pos[n]]
+        d = np.min([seg_dist(P, pos[n], e) for e in ends], axis=0); r = radius.get(n, 0.0); d = np.maximum(d - r, 0.012 * np.ptp(P[:, 1])); W[:, i] = d ** -power
+        if limits and n in limits: W[:, i] *= limits[n](P)
+    W /= W.sum(1, keepdims=True)
+    key = np.round(P * 2e4).astype(np.int64); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel(); m = inv.max() + 1; Q = np.zeros((m, W.shape[1])); c = np.bincount(inv, minlength=m)[:, None]; np.add.at(Q, inv, W); Q /= c
+    e = np.vstack([inv[I[:, [0, 1]]], inv[I[:, [1, 2]]], inv[I[:, [2, 0]]]]); e = np.vstack([e, e[:, ::-1]]); A = coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(m, m)).tocsr(); A.data[:] = 1; D = diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)); L = D @ A
+    for _ in range(smooth): Q = 0.5 * Q + 0.5 * (L @ Q)
+    W = Q[inv]; top = np.argsort(-W, axis=1)[:, :4]; w = np.take_along_axis(W, top, 1); w[w < 0.02] = 0; w /= w.sum(1, keepdims=True); q = np.round(w * 255).astype(int); q[:, 0] += 255 - q.sum(1); top[q == 0] = 0
+    return top.astype(np.uint8), q.astype(np.uint8)
+
+
+# ---------------------------------------------------------------- cutting: clip triangles by a plane, keeping interpolated uv
+def clip(P, uv, I, n, d):
+    """returns the part with P.n >= d"""
+    s = P @ np.asarray(n, float) - d; Pn, Un, F = list(P), list(uv), []; cache = {}
+    def cut(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in cache: t = s[a] / (s[a] - s[b]); cache[k] = len(Pn); Pn.append(P[a] + (P[b] - P[a]) * t); Un.append(uv[a] + (uv[b] - uv[a]) * t)
+        return cache[k]
+    for t in I:
+        ins = s[t] >= 0; c = ins.sum()
+        if c == 3: F.append(tuple(t))
+        elif c:
+            poly = []
+            for i in range(3):
+                a, b = t[i], t[(i + 1) % 3]
+                if s[a] >= 0: poly.append(a)
+                if (s[a] >= 0) != (s[b] >= 0): poly.append(cut(a, b))
+            for i in range(1, len(poly) - 1): F.append((poly[0], poly[i], poly[i + 1]))
+    F = np.array(F, np.int64).reshape(-1, 3); P2, U2 = np.array(Pn), np.array(Un); used, inv = np.unique(F, return_inverse=True); return P2[used], U2[used], inv.reshape(-1, 3)
+
+
+# ---------------------------------------------------------------- writer
+def webp(im, q): f = io.BytesIO(); im.save(f, 'WEBP', quality=q, method=6); return f.getvalue()
+
+
+def write(path, parts, texs, extras, sheen=None):
+    """parts: [{name, P, N, uv, I, J?, W?}] texs: {col, orm, nrm} -> bytes"""
+    bin_, views, accs, meshes, nodes = bytearray(), [], [], [], []
+    def view(b):
+        while len(bin_) % 4: bin_.append(0)
+        views.append({'buffer': 0, 'byteOffset': len(bin_), 'byteLength': len(b)}); bin_.extend(b); return len(views) - 1
+    def acc(a, typ, ct, norm=False, mm=False):
+        d = {'bufferView': view(a.tobytes()), 'componentType': ct, 'count': len(a) if typ != 'SCALAR' else a.size, 'type': typ}
+        if norm: d['normalized'] = True
+        if mm: d['min'] = [int(v) for v in a.min(0)]; d['max'] = [int(v) for v in a.max(0)]
+        accs.append(d); return len(accs) - 1
+    for p in parts:
+        lo, hi = p['P'].min(0), p['P'].max(0); s = np.maximum((hi - lo) / 65535.0, 1e-9); q = np.round((p['P'] - lo) / s).astype(np.uint16); q4 = np.zeros((len(q), 4), np.uint16); q4[:, :3] = q
+        nq = np.zeros((len(q), 4), np.int8); nq[:, :3] = np.round(p['N'] * 127)
+        i = p['I'].ravel(); A = {}
+        # vec3 shorts/bytes need 4-byte stride: written as tightly packed vec3 would misalign, so a stride is declared
+        views.append({'buffer': 0, 'byteOffset': (len(bin_) + 3) // 4 * 4, 'byteLength': q4.nbytes, 'byteStride': 8})
+        while len(bin_) % 4: bin_.append(0)
+        bin_.extend(q4.tobytes()); accs.append({'bufferView': len(views) - 1, 'componentType': 5123, 'count': len(q), 'type': 'VEC3', 'min': [int(v) for v in q.min(0)], 'max': [int(v) for v in q.max(0)]}); A['POSITION'] = len(accs) - 1
+        views.append({'buffer': 0, 'byteOffset': (len(bin_) + 3) // 4 * 4, 'byteLength': nq.nbytes, 'byteStride': 4})
+        while len(bin_) % 4: bin_.append(0)
+        bin_.extend(nq.tobytes()); accs.append({'bufferView': len(views) - 1, 'componentType': 5120, 'count': len(q), 'type': 'VEC3', 'normalized': True}); A['NORMAL'] = len(accs) - 1
+        A['TEXCOORD_0'] = acc(np.round(np.clip(p['uv'], 0, 1) * 65535).astype(np.uint16), 'VEC2', 5123, True)
+        if 'J' in p: A['JOINTS_0'] = acc(p['J'], 'VEC4', 5121); A['WEIGHTS_0'] = acc(p['W'], 'VEC4', 5121, True)
+        ix = acc(i.astype(np.uint16) if len(q) < 65536 else i.astype(np.uint32), 'SCALAR', 5123 if len(q) < 65536 else 5125)
+        meshes.append({'primitives': [{'attributes': A, 'indices': ix, 'material': 0}]}); nodes.append({'name': p['name'], 'mesh': len(meshes) - 1, 'translation': [float(v) for v in lo], 'scale': [float(v) for v in s]})
+    imgs, tx = [], []
+    for k in ('col', 'orm', 'nrm'): imgs.append({'bufferView': view(texs[k]), 'mimeType': 'image/webp'}); tx.append({'source': len(imgs) - 1, 'extensions': {'EXT_texture_webp': {'source': len(imgs) - 1}}})
+    js = {'asset': {'version': '2.0', 'generator': 'SpaceDrake'}, 'extensionsUsed': ['KHR_mesh_quantization', 'EXT_texture_webp'], 'extensionsRequired': ['KHR_mesh_quantization', 'EXT_texture_webp'], 'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes, 'accessors': accs, 'bufferViews': views, 'images': imgs, 'textures': tx,
+          'materials': [{'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicRoughnessTexture': {'index': 1}}, 'normalTexture': {'index': 2}}], 'extras': extras, 'buffers': [{'byteLength': 0}]}
+    while len(bin_) % 4: bin_.append(0)
+    js['buffers'][0]['byteLength'] = len(bin_); j = json.dumps(js, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
+    with open(path, 'wb') as f: f.write(struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(j) + 8 + len(bin_)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(bin_), 0x004E4942) + bytes(bin_))
+    return 28 + len(j) + len(bin_)
+
+
+# ---------------------------------------------------------------- per-object settings
+try: from tweaks import TWEAK
+except ImportError: TWEAK = {}
+
+
+def rot_y(P, deg): a = np.radians(deg); c, s = np.cos(a), np.sin(a); return P @ np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])
+
+
+def process(id):
+    c = BY.get(id) or {}; T = TWEAK.get(id, {}); src = os.path.join(RAW, id + '.glb')
+    if not os.path.exists(src): return None
+    m = load(src); P, uv, I = m['P'], m['uv'], m['I']
+    if not T.get('noproj') and os.path.exists(os.path.join(ROOT, 'in', f'v_{id}_front.png')):
+        from project import project
+        m['col'] = project(P, uv, I, normals(P, I), m['col'], os.path.join(ROOT, 'in'), id, T.get('proj', 1.0), T.get('views', ('front', 'left', 'back', 'right')))
+    if T.get('yaw'): P = rot_y(P, T['yaw'])
+    if T.get('mirror'):  # keep the cleaner half (+1: keeps x>0) and mirror it
+        s = T['mirror']; P -= [(P[:, 0].min() + P[:, 0].max()) / 2 + T.get('mx', 0) * np.ptp(P[:, 0]), 0, 0]; P1, U1, I1 = clip(P, uv, I, (s, 0, 0), 0.0); P2 = P1 * [-1, 1, 1]; k = len(P1); P = np.vstack([P1, P2]); uv = np.vstack([U1, U1]); I = np.vstack([I1, I1[:, ::-1] + k])
+    ax, mt = c.get('size', ('h', 1)); ext = np.ptp(P, axis=0); k = mt / {'h': ext[1], 'w': ext[0], 'd': ext[2], 'm': ext.max()}[ax]; P = P * k
+    if T.get('stretch'): P = P * np.array(T['stretch'])
+    if T.get('crop'): n, d = T['crop']; P, uv, I = clip(P, uv, I, n, d)
+    lo, hi = P.min(0), P.max(0); cx, cz = T.get('center', ((lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2)); P = P - [cx, lo[1] + T.get('sink', 0), cz]
+    N = normals(P, I); extras = dict(T.get('extras', {})); parts = []
+    if T.get('cut'):                                         # [(name, [planes])...]: each part = intersection of half spaces (n, d) in metres
+        for nm, planes in T['cut']:
+            p, u, i = P, uv, I
+            for n, d in planes: p, u, i = clip(p, u, i, n, d)
+            # normals carried over from the whole object by nearest original vertex
+            from scipy.spatial import cKDTree
+            nn = N[cKDTree(P).query(p)[1]]; parts.append(dict(name=nm, P=p, N=nn, uv=u, I=i))
+    else: parts.append(dict(name='main', P=P, N=N, uv=uv, I=I))
+    R = RIG.get(id)
+    if R:
+        lo, hi = P.min(0), P.max(0); ctr, half = (lo + hi) / 2, (hi - lo) / 2
+        def W(v): return [ctr[0] + v[0] * half[0], lo[1] + v[1] * (hi[1] - lo[1]), ctr[2] + v[2] * half[2]]
+        J = {n: (q[0],) + tuple(W(q[1:4])) for n, q in R['joints'].items()}; tips = {n: ([W(e) for e in v] if n != '_noseg' else v) for n, v in R.get('tips', {}).items()}; H = hi[1] - lo[1]
+        lim = {n: (lambda f: (lambda q: f(((q - ctr) / half)[:, 0], (q[:, 1] - lo[1]) / H, ((q - ctr) / half)[:, 2])))(f) for n, f in R.get('limits', {}).items()}
+        for p in parts: p['J'], p['W'] = skin(p['P'], p['I'], J, tips, {n: r * H for n, r in R.get('radius', {}).items()}, R.get('smooth', 10), R.get('power', 5.0), lim)
+        extras['joints'] = [[n, q[0]] + [round(float(v), 4) for v in q[1:4]] for n, q in J.items()]
+        for kx, v in R.get('points', {}).items(): extras[kx] = [round(float(q), 3) for q in W(v)]
+    if c.get('kind') == 'plant': os.makedirs(os.path.join(ROOT, 'lod'), exist_ok=True); np.savez(os.path.join(ROOT, 'lod', id + '_src.npz'), P=P, uv=uv, I=I)
+    # level-of-detail versions made by lod.py (Blender)
+    lodf = os.path.join(ROOT, 'lod', id + '.npz')
+    if os.path.exists(lodf):
+        z = np.load(lodf); q = z['P'].astype(float); parts.append(dict(name='lod1', P=q, N=normals(q, z['I'].astype(np.int64)), uv=z['uv'].astype(float), I=z['I'].astype(np.int64)))
+    # textures
+    tex = T.get('tex', c.get('tex', 1024)); col = m['col'].convert('RGB');
+    ca = np.asarray(col).astype(np.float32) / 255
+    g = T.get('grade', {});
+    if g.get('gamma'): ca = ca ** g['gamma']
+    if g.get('sat'): l = ca.mean(2, keepdims=True); ca = l + (ca - l) * g['sat']
+    if g.get('mul') is not None: ca = ca * np.array(g['mul'])
+    col = Image.fromarray((np.clip(ca, 0, 1) * 255).astype(np.uint8)); full = col.size[0]
+    gm = glow_mask(col, GLOW.get(id, [])) if GLOW.get(id) else np.zeros((full, full), np.float32)
+    orm = np.asarray(m['orm'].convert('RGB').resize((full, full), Image.BILINEAR)).copy(); occ = np.asarray((m['occ'] or Image.new('L', (8, 8), 255)).convert('L').resize((full, full), Image.BILINEAR))
+    orm[..., 0] = occ
+    if 'rough' in T: orm[..., 1] = np.clip(orm[..., 1].astype(float) * T['rough'][0] + T['rough'][1] * 255, 0, 255)
+    if 'metal' in T: orm[..., 2] = np.clip(orm[..., 2].astype(float) * T['metal'], 0, 255)
+    nr = np.asarray(m['nrm'].convert('RGB').resize((full, full), Image.BILINEAR)).copy(); nr[..., 2] = (gm * 255).astype(np.uint8)
+    rs = lambda a, s: (a if isinstance(a, Image.Image) else Image.fromarray(a)).resize((s, s), Image.LANCZOS)
+    ts = dict(col=webp(rs(col, tex), T.get('q', 84)), orm=webp(rs(orm, max(256, tex // 2)), 78), nrm=webp(rs(nr, tex if tex <= 1024 else 1024), 86))
+    f = 'models/' + id + '.glb'; size = write(os.path.join(OUT, f), parts, ts, extras)
+    allP = np.vstack([p['P'] for p in parts]); return dict(f=f, kb=size // 1024, tris=int(sum(len(p['I']) for p in parts if not p['name'].startswith('lod'))), size=[round(float(v), 3) for v in np.ptp(allP, axis=0)])
+
+
+def manifest(upd=None, tex=None):
+    fn = os.path.join(OUT, 'manifest.json'); M = json.load(open(fn)) if os.path.exists(fn) else {'v': 0, 'models': {}, 'tex': {}}
+    if upd: M['models'].update(upd)
+    if tex: M['tex'].update(tex)
+    M['v'] += 1; json.dump(M, open(fn, 'w'), separators=(',', ':'), sort_keys=True); return M
+
+
+def dump(id, path):
+    """projected texture on the raw mesh, as a plain glb for previews"""
+    return process(id)
+
+
+if __name__ == '__main__':
+    ids = sys.argv[1:] or [i for i in IDS + ['cinderwing'] if os.path.exists(os.path.join(RAW, i + '.glb'))]; up = {}
+    for i in ids:
+        try: r = process(i)
+        except Exception as e: import traceback; traceback.print_exc(); print('FAIL', i, e); continue
+        if r: up[i] = r; print(i, r['kb'], 'KB', r['tris'], 'tris', r['size'])
+    M = manifest(up); print('models', len(M['models']), 'total MB', round(sum(v['kb'] for v in M['models'].values()) / 1024, 1))

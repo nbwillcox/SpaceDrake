@@ -1,0 +1,72 @@
+"""Sharpen a baked texture by projecting the four painted views back onto the model (perspective rig of the generator)."""
+import os, numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+F = 0.5 / np.tan(np.radians(10)); D = 1.1 * F
+AZ = {'front': 0.0, 'left': 90.0, 'back': 180.0, 'right': 270.0}
+
+
+def raster(uv, I, attrs, size):
+    """interpolate vertex attributes over the uv atlas. attrs: (n,k). returns (size,size,k), mask"""
+    out = np.zeros((size, size, attrs.shape[1]), np.float32); mk = np.zeros((size, size), bool); U = uv * size - 0.5
+    for t in I:
+        a, b, c = U[t]; x0, y0 = np.floor(np.minimum(np.minimum(a, b), c)).astype(int) - 1; x1, y1 = np.ceil(np.maximum(np.maximum(a, b), c)).astype(int) + 1
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, size - 1), min(y1, size - 1)
+        if x1 < x0 or y1 < y0: continue
+        X, Y = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1)); d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(d) < 1e-9: continue
+        w1 = ((X - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (Y - a[1])) / d; w2 = ((b[0] - a[0]) * (Y - a[1]) - (X - a[0]) * (b[1] - a[1])) / d; w0 = 1 - w1 - w2; e = 0.6 / max(np.sqrt(abs(d)), 1); ok = (w0 >= -e) & (w1 >= -e) & (w2 >= -e)
+        if not ok.any(): continue
+        A = attrs[t]; v = w0[ok][:, None] * A[0] + w1[ok][:, None] * A[1] + w2[ok][:, None] * A[2]; out[Y[ok], X[ok]] = v; mk[Y[ok], X[ok]] = True
+    return out, mk
+
+
+def cam(P, az):
+    """image x,y in 0..1 and depth for points P (y up, front +z)"""
+    a = np.radians(az); c, s = np.cos(a), np.sin(a); x = P[:, 0] * c - P[:, 2] * s; z = P[:, 0] * s + P[:, 2] * c
+    return 0.5 + x * F / (D - z), 0.5 - P[:, 1] * F / (D - z), D - z
+
+
+def depth_map(P, I, az, n=512):
+    u, v, d = cam(P, az); Z = np.full((n, n), 1e9, np.float32); uvw = np.stack([u, v], 1); z, m = raster_min(uvw, I, d, n, Z); return z
+
+
+def raster_min(uv, I, d, size, Z):
+    U = uv * size - 0.5
+    for t in I:
+        a, b, c = U[t]; x0, y0 = np.floor(np.minimum(np.minimum(a, b), c)).astype(int); x1, y1 = np.ceil(np.maximum(np.maximum(a, b), c)).astype(int); x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, size - 1), min(y1, size - 1)
+        if x1 < x0 or y1 < y0: continue
+        X, Y = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1)); q = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(q) < 1e-9: continue
+        w1 = ((X - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (Y - a[1])) / q; w2 = ((b[0] - a[0]) * (Y - a[1]) - (X - a[0]) * (b[1] - a[1])) / q; w0 = 1 - w1 - w2; ok = (w0 >= -.02) & (w1 >= -.02) & (w2 >= -.02); z = w0 * d[t[0]] + w1 * d[t[1]] + w2 * d[t[2]]; s = Z[y0:y1 + 1, x0:x1 + 1]; s[ok] = np.minimum(s[ok], z[ok])
+    return Z, None
+
+
+def fit_shift(im_mask, P, I, az):
+    """small image-space scale / shift so the model's outline matches the painted outline"""
+    u, v, _ = cam(P, az); ys, xs = np.where(im_mask); n = im_mask.shape[0]; bx = (xs.min() / n, (xs.max() + 1) / n, ys.min() / n, (ys.max() + 1) / n); mx = (u.min(), u.max(), v.min(), v.max()); sx = (bx[1] - bx[0]) / (mx[1] - mx[0]); sy = (bx[3] - bx[2]) / (mx[3] - mx[2])
+    if not (0.85 < sx < 1.18 and 0.85 < sy < 1.18): return None
+    return sx, bx[0] - mx[0] * sx, sy, bx[2] - mx[2] * sy
+
+
+def project(P, uv, I, N, col, viewdir, id, strength=1.0, views=('front', 'left', 'back', 'right')):
+    size = col.size[0]; base = np.asarray(col.convert('RGB')).astype(np.float32) / 255; pn, mk = raster(uv, I, np.hstack([P, N]).astype(np.float32), size); ys, xs = np.where(mk); Q = pn[ys, xs, :3].astype(np.float64); n = pn[ys, xs, 3:].astype(np.float64); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
+    acc = np.zeros((len(ys), 3)); ws = np.zeros(len(ys)); b0 = base[ys, xs]
+    for vw in views:
+        fn = os.path.join(viewdir, f'v_{id}_{vw}.png')
+        if not os.path.exists(fn): continue
+        im = np.asarray(Image.open(fn).convert('RGB')).astype(np.float32) / 255; m = ndi.binary_opening(im.max(2) > 0.03, iterations=2); m = ndi.binary_fill_holes(m); fs = fit_shift(m, P, I, AZ[vw])
+        if fs is None: continue
+        a = np.radians(AZ[vw]); u, v, d = cam(Q, AZ[vw]); Z = depth_map(P, I, AZ[vw]); k = Z.shape[0]; iu, iv = (u * k).astype(int).clip(0, k - 1), (v * k).astype(int).clip(0, k - 1); Zm = ndi.maximum_filter(Z * (Z < 1e8), 3); vis = d < Zm[iv, iu] + 0.012
+        # stay off the painted outline and off depth steps in the model
+        edge = ndi.distance_transform_edt(m) / im.shape[0]; Zs = np.where(Z > 1e8, 9, Z); step = ndi.maximum_filter(Zs, 5) - ndi.minimum_filter(Zs, 5); st = ndi.gaussian_filter((step > 0.05).astype(np.float32), 1.2)
+        uu, vv = u * fs[0] + fs[1], v * fs[2] + fs[3]; H = im.shape[0]; cx, cy = uu * H - 0.5, vv * H - 0.5; smp = np.stack([ndi.map_coordinates(im[..., c], [cy, cx], order=1, mode='nearest') for c in range(3)], 1); ed = ndi.map_coordinates(edge, [cy, cx], order=1, mode='nearest')
+        dirv = np.stack([np.sin(a) * D - Q[:, 0], -Q[:, 1], np.cos(a) * D - Q[:, 2]], 1); dirv /= np.linalg.norm(dirv, axis=1, keepdims=True); f = (n * dirv).sum(1); w = np.clip((f - 0.35) / 0.45, 0, 1) ** 1.5 * vis * np.clip((ed - 0.004) / 0.014, 0, 1) * (1 - np.clip(st[iv, iu] * 1.6, 0, 1)); acc += smp * w[:, None]; ws += w
+    good = ws > 0.6
+    if good.sum() < 500: return col
+    # bring the voxel colours of the unseen parts to the painted palette (per-channel gain and offset, robust)
+    pv = acc[good] / ws[good][:, None]; bb = b0[good]; adj = b0.copy()
+    for c in range(3): s = np.clip(pv[:, c].std() / max(bb[:, c].std(), 1e-3), 0.75, 1.35); adj[:, c] = (b0[:, c] - np.median(bb[:, c])) * s + np.median(pv[:, c])
+    a = np.clip(ws, 0, 1)[:, None] * strength; res = adj * (1 - a) + (acc / np.maximum(ws, 1e-6)[:, None]) * a; out = np.zeros_like(base); out[ys, xs] = np.clip(res, 0, 1)
+    # bleed outward so filtering never picks up black
+    idx = ndi.distance_transform_edt(~mk, return_distances=False, return_indices=True); out = out[idx[0], idx[1]]; return Image.fromarray((out * 255).astype(np.uint8))

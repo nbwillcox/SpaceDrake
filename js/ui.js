@@ -13,8 +13,8 @@ export const UI = {
   active() { return !!current; },
 
   // items: [{label, sub?, action, disabled?, value?(fn -> text), left?, right?}]
-  menu({ title, subtitle, items, onBack, index = 0, wide = false, note }) {
-    UI.close();
+  menu({ title, subtitle, items, onBack, index = 0, wide = false, note, cls = '' }) {
+    UI.close(); root.className = cls;
     const box = el('div', 'screen' + (wide ? ' wide' : ''));
     if (title) box.appendChild(el('h1', '', title));
     if (subtitle) box.appendChild(el('p', 'sub', subtitle));
@@ -37,8 +37,8 @@ export const UI = {
     return scr;
   },
 
-  custom(node, onBack, onConfirm) {
-    UI.close();
+  custom(node, onBack, onConfirm, cls = '') {
+    UI.close(); root.className = cls;
     const box = el('div', 'screen wide'); box.appendChild(node);
     root.appendChild(box); root.classList.add('on'); document.body.classList.add('ui-on');
     current = { el: box, items: [], index: 0, onBack, onConfirm, nodes: [], list: null, custom: true };
@@ -93,6 +93,16 @@ export const UI = {
     wipe.style.opacity = 0;
     await new Promise((r) => setTimeout(r, ms));
   },
+  // loading screen: a painting of the realm, its name, a tip and a progress bar
+  loading(def, world) {
+    let l = document.getElementById('load'); if (!l) { l = el('div', '', '<div class="art"></div><div class="shade"></div><div class="txt"><p class="w"></p><h1></h1><p class="tip"></p><div class="bar"><i></i></div></div>'); l.id = 'load'; document.body.appendChild(l); }
+    const T = ['Wood burns, metal gets charged.', 'Hold jump in the air to glide.', 'Jump at the end of a charge to fly further.', 'Follow Wick: she leans toward secrets.', 'Thieves run in circles. Cut the corner!', 'Glowmoths make Wick shine again.', 'Every realm hides lost little dragons.'];
+    l.querySelector('.art').style.backgroundImage = `url(assets/ui/${def ? 'realm_' + def.world : 'title'}.webp)`; l.querySelector('.w').textContent = world || ''; l.querySelector('h1').textContent = def ? def.name : 'SpaceDrake'; l.querySelector('.tip').textContent = T[Math.floor(Math.random() * T.length)]; l.querySelector('.bar i').style.width = '4%'; l.className = 'on';
+    wipe.style.opacity = 0;
+  },
+  progress(f) { const b = document.querySelector('#load .bar i'); if (b) b.style.width = Math.max(4, f * 100) + '%'; },
+  loaded() { const l = document.getElementById('load'); if (l) l.className = ''; },
+  uncover() { wipe.style.transition = 'opacity .5s'; wipe.style.opacity = 0; },
   cover(on) { wipe.style.transition = 'none'; wipe.style.opacity = on ? 1 : 0; },
 
   el,

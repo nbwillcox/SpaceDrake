@@ -1,7 +1,7 @@
 // Moss Golem: 3-phase boss. Slam -> dizzy (hit it) ; phase 2 adds falling boulders ; phase 3 adds a spin sweep.
 // Teaches: jump over shockwaves, charge a dizzy enemy, dodge telegraphed attacks. No instant kills.
 import * as THREE from 'three';
-import { buildGolemArt } from './art/bosses.js';
+import { buildGolemArt } from './art/all.js';
 
 const TAU = Math.PI * 2;
 const M = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));

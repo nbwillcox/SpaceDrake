@@ -8,11 +8,21 @@ import { UI } from './ui.js';
 import { Save } from './save.js';
 import { Audio as Snd } from './audio.js';
 import { installMenus, applySettings } from './menus.js';
-import { dragonForLevel } from './dragons.js';
+import { dragonForLevel, DRAGON } from './dragons.js';
+import { buildSpec } from './levelgen.js';
+import { patchMaterials } from './gfx/env.js';
+import { Post } from './gfx/post.js';
+import { Q, setQuality, stepDown } from './gfx/quality.js';
+import { preload, manifest } from './gfx/assets.js';
+import { needs } from './gfx/needs.js';
 
 const q = new URLSearchParams(location.search);
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+patchMaterials();
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.info.autoReset = false;
+setQuality(q.get('q') || Save.settings.quality || 'auto', renderer);
+const post = new Post(renderer); const applyQ = () => post.set({ msaa: Q.msaa, bloom: Q.bloom, ao: Q.ao, rays: Q.rays, fxaa: Q.fxaa }); applyQ();
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
 Input.init(canvas);
@@ -22,19 +32,29 @@ const dbg = document.getElementById('dbg');
 let showDbg = q.has('dbg');
 
 const App = window.SD = {
-  THREE, renderer, camera, hud, UI, Save, Input,
+  THREE, renderer, camera, hud, UI, Save, Input, post, Q,
   session: null, paused: false, camLocked: false, busy: false,
   sfx: (t, e) => Snd.event(t, e), levels: LEVELS,
+
+  // download what a level needs; the loading screen shows the realm's painting and a progress bar
+  async ready(id, opts = {}) {
+    const def = LEVELS[id]; await manifest(); const spec = def.kind === 'flight' ? null : (opts.spec = buildSpec(def)), n = needs(def, spec, (d) => DRAGON[d]);
+    if (spec && Save.cur && spec.entities.some((e) => e.t === 'roost')) n.models.push('nest');
+    await preload(n.models, n.tex, (f) => UI.progress(f)); return opts;
+  },
+  // graphics level picked in the settings menu: textures and materials follow on the next level load
+  setGraphics(mode) { setQuality(mode, renderer); applyQ(); prCur = prMax(); renderer.setPixelRatio(prCur); },
 
   make(id, opts) { return LEVELS[id].kind === 'flight' ? new FlightSession(App, id) : new Session(App, id, opts); },
 
   async goto(id, opts = {}) {
     if (App.busy) return;
     App.busy = true;
-    await UI.transition(() => {
-      UI.close();
+    await UI.transition(async () => {
+      UI.close(); if (App.session) { App.session.dispose(); App.session = null; }
+      UI.loading(LEVELS[id], App.worldName(LEVELS[id])); await App.ready(id, opts);
       if (App.session) { App.session.dispose(); App.session = null; }
-      App.session = App.make(id, opts);
+      App.session = App.make(id, opts); App.warm(); UI.loaded();
       hud.bind(App.session.game);
       hud.setMode(App.session.spec.kind);
       hud.setLevel(App.session.spec.name);
@@ -47,11 +67,15 @@ const App = window.SD = {
     App.busy = false;
   },
 
-  title(initial) {
+  // compile shaders and upload textures behind the loading screen, so the first steps do not stutter
+  warm() { const s = App.session; try { s.render(1 / 60, 1); resize(); renderer.compile(s.scene, camera); post.render(s.scene, camera, 0); } catch (e) { console.warn('warm-up', e); } },
+
+  async title(initial) {
+    App.busy = true; if (!initial) UI.cover(true); if (App.session) { App.session.dispose(); App.session = null; } const opts = await App.ready('m_hub'); App.busy = false;
     UI.close(); App.paused = false;
     if (App.session) { App.session.dispose(); App.session = null; }
-    App.session = App.make('m_hub');
-    App.session.attract = true;
+    App.session = App.make('m_hub', opts);
+    App.session.attract = true; UI.loaded(); setTimeout(() => UI.uncover(), 60);
     hud.bind(App.session.game);
     document.getElementById('hud').style.display = 'none';
     Snd.music('title');
@@ -89,7 +113,7 @@ const App = window.SD = {
         <p>A dragon adventure</p><p>&nbsp;</p>
         <h2>You collected</h2><p>${T.gems} gems</p><p>${T.elders} Elders rescued</p><p>${T.sunstones} Sunstones</p><p>&nbsp;</p>
         <h2>Starring</h2><p>Cinder, the little dragon</p><p>Wick, the firefly</p><p>&nbsp;</p>
-        <h2>Made with</h2><p>Three.js (MIT licence)</p><p>Every model, level, sound and tune<br>generated in code, live in your browser</p><p>&nbsp;</p>
+        <h2>Made with</h2><p>Three.js (MIT licence)</p><p>Models, paintings and music made for this game<br>with ComfyUI and Blender</p><p>&nbsp;</p>
         <h2>Made for MJ</h2><p>&nbsp;</p><p>Thanks for playing!</p>
       </div></div><p class="hint">Press A / Enter to return to the title</p>`;
       UI.custom(n, null, () => { UI.close(); App.title(false); });
@@ -182,7 +206,7 @@ function frame(now) {
   const s = App.session;
   if (inp.usingPad && inp.buttons.some((b) => b)) Snd.unlock();
   const hintEl = document.getElementById('hint'); if (hintEl) hintEl.style.display = (inp.usingPad || inp.locked) ? 'none' : '';
-  if (s && s.attract) { const t = now / 1000; s.freeCam = { pos: [100 + Math.cos(t * 0.12) * 58, 20 + Math.sin(t * 0.07) * 4, 100 + Math.sin(t * 0.12) * 58], look: [100, 5, 100] }; }
+  if (s && s.attract) { const t = now / 1000; s.freeCam = { pos: [100 + Math.cos(t * 0.06) * 46, 13 + Math.sin(t * 0.07) * 3, 100 + Math.sin(t * 0.06) * 46], look: [100, 6, 100] }; }
   if (UI.active()) UI.update(inp);
   else if (s && !App.busy && inp.pausePressed) App.pause();
   if (s) {
@@ -194,21 +218,22 @@ function frame(now) {
     s.render(dt, s.acc / STEP);
     hud.update();
     if (s.stats) hud.flight(s.stats);
-    resize();
-    renderer.render(s.scene, camera);
+    resize(); renderer.info.reset();
+    post.render(s.scene, camera, now / 1000);
   }
   if (showDbg) updateDbg();
 }
 
 // Adaptive resolution: keep roughly 60 fps on weak laptop GPUs and 4K TVs by trading pixels for frames.
 let prCur = Math.min(devicePixelRatio || 1, 1.5), emaMs = 16, slowT = 0, fastT = 0;
-function prMax() { const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720; return Math.max(0.55, Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(3.4e6 / (w * h)))); }
+function prMax() { const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720; return Math.max(0.55, Math.min(devicePixelRatio || 1, 1.5, Q.pr, Math.sqrt((Q.name === 'high' ? 3.0e6 : 2.2e6) / (w * h)))); }
 function adaptScale(rawDt) {
   if (rawDt > 0.25 || rawDt <= 0) return;
   emaMs += (rawDt * 1000 - emaMs) * 0.06;
   if (emaMs > 26) { slowT += rawDt; fastT = 0; } else if (emaMs < 15.5) { fastT += rawDt; slowT = 0; } else { slowT = fastT = 0; }
   const max = prMax();
-  if (slowT > 1.2 && prCur > 0.55) { prCur = Math.max(0.55, prCur - 0.15); slowT = 0; emaMs = 18; renderer.setPixelRatio(prCur); }
+  if (slowT > 3 && prCur <= 0.8 && stepDown()) { applyQ(); slowT = 0; emaMs = 18; }
+  else if (slowT > 1.2 && prCur > 0.55) { prCur = Math.max(0.55, prCur - 0.15); slowT = 0; emaMs = 18; renderer.setPixelRatio(prCur); }
   else if (fastT > 6 && prCur < max) { prCur = Math.min(max, prCur + 0.1); fastT = 0; renderer.setPixelRatio(prCur); }
   else if (prCur > max + 0.01) { prCur = max; renderer.setPixelRatio(prCur); }
 }
@@ -222,6 +247,7 @@ function updateDbg() {
   const s = Input.state, p = App.session && App.session.player;
   dbg.textContent =
     `pad: ${s.padName || 'none'}${s.usingPad ? ' (active)' : ''}\n` +
+    `${Q.name}/${Q.mode}  pr ${renderer.getPixelRatio().toFixed(2)}  ${emaMs.toFixed(1)} ms  calls ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n` +
     `move ${s.mx.toFixed(2)},${s.my.toFixed(2)}  cam ${s.csx.toFixed(2)},${s.csy.toFixed(2)}\n` +
     `btn ${s.buttons.join('')}\naxes ${s.axes.map((a) => a.toFixed(2)).join(' ')}\n` +
     (p ? `pos ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} spd ${p.speedH.toFixed(1)} vy ${p.vy.toFixed(1)}\n${p.onGround ? 'GROUND ' : ''}${p.gliding ? 'GLIDE ' : ''}${p.charging ? 'CHARGE ' : ''}${p.sliding ? 'SLIDE ' : ''}` : '');
@@ -236,26 +262,26 @@ App.step = (n = 1, inp = {}) => {
     Object.assign(s.pending, { jumpPressed: !!(inp.jumpPressed && i === 0), flamePressed: !!(inp.flamePressed && i === 0), chargePressed: !!(inp.chargePressed && i === 0) });
     s.simStep(Object.assign(base, inp));
   }
-  s.acc = 0; s.lastInp = Object.assign({ csx: 0, csy: 0, cdx: 0, cdy: 0 }, base, inp); s.render(STEP, 1); hud.update(); if (s.stats) hud.flight(s.stats); resize(); renderer.render(s.scene, camera);
+  s.acc = 0; s.lastInp = Object.assign({ csx: 0, csy: 0, cdx: 0, cdy: 0 }, base, inp); s.render(STEP, 1); hud.update(); if (s.stats) hud.flight(s.stats); resize(); renderer.info.reset(); post.render(s.scene, camera, s.time);
 };
 
 // ---------- boot
 const Menus = installMenus(App);
 App.Menus = Menus; App.Snd = Snd;
-function boot() {
-  applySettings();
+async function boot() {
+  applySettings(); UI.cover(false); UI.loading(null);
   for (const ev of ['keydown', 'mousedown', 'pointerdown', 'touchstart']) addEventListener(ev, () => Snd.unlock(), { passive: true });
   Input.onUnlock = () => { if (App.session && !App.paused && !UI.active() && !App.busy && !App.session.attract) App.pause(); };
   const dev = q.get('level');
   if (dev) {
     const used = Save.slots().findIndex((x) => x);
     Save.start(used >= 0 ? used : 0);
-    App.session = App.make(dev);
+    App.session = App.make(dev, await App.ready(dev)); App.warm(); UI.loaded();
     hud.bind(App.session.game); hud.setMode(App.session.spec.kind); hud.setLevel(App.session.spec.name);
     hud.banner(App.session.spec.name, App.worldName(App.session.spec));
     Snd.music(App.session.def.music || 'meadow');
   } else {
-    App.title(true);
+    await App.title(true);
   }
   UI.cover(false);
   requestAnimationFrame((n) => { last = n; frame(n); });

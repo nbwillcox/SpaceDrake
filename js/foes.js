@@ -1,7 +1,7 @@
 // Enemy behaviour. Every attack has a visible wind-up and a sound before it can hurt, nothing attacks from
 // off screen or beside a checkpoint, and distant enemies sleep.
 import { P } from './controller.js';
-import * as Props from './art/props.js';
+import { Props } from './art/all.js';
 import { hitEnemy } from './rules.js';
 
 const TAU = Math.PI * 2;

@@ -1,11 +1,13 @@
 // Flight level: Cinder flies along a ribbon path, steering inside a corridor.
 // Rings to fly through, lanterns to flame, gems to collect, rocks to dodge. No fail state.
 import * as THREE from 'three';
-import { createDragon } from './art/dragon.js';
-import { Fx } from './art/fx.js';
-import * as Props from './art/props.js';
-import { buildTerrainMesh } from './art/terrain.js';
-import { buildDecor } from './art/decor.js';
+import { Props, createDragon, buildTerrain, buildDecor } from './art/all.js';
+import { Fx, makeMotes } from './art/fx.js';
+import { Env, LightPool, U } from './gfx/env.js';
+import { makeLiquid } from './gfx/water.js';
+import { keep } from './gfx/assets.js';
+import { Q } from './gfx/quality.js';
+import { cloudMat } from './gfx/struct.js';
 import { vnoise, rng } from './levelgen.js';
 import { Input } from './input.js';
 import { Save } from './save.js';
@@ -57,16 +59,8 @@ export class FlightSession {
   _build() {
     const def = this.def, th = def.theme;
     const scene = this.scene = new THREE.Scene();
-    scene.background = new THREE.Color(th.fog); scene.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
-    scene.add(new THREE.HemisphereLight(th.hemiSky || 0xffffff, th.hemiGround || 0x7a8f6a, 0.9));
-    const sun = new THREE.DirectionalLight(th.sun || 0xfff1d0, 1.0); sun.position.set(0.6, 1, 0.4); scene.add(sun);
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 12), new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color(th.sky[0]) }, bot: { value: new THREE.Color(th.sky[1]) } },
-      vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'uniform vec3 top; uniform vec3 bot; varying float h; void main(){ gl_FragColor = vec4(mix(bot, top, smoothstep(0.0, 0.6, h)), 1.); }',
-    }));
-    scene.add(this.sky);
+    const env = this.env = new Env(this.app.renderer, scene, th, def.world, { flight: true, baseY: def.liquid ? def.liquid.y : 0 }), look = this.look = env.look;
+    this.app.post.look(look.post); this.app.post.sunDir.copy(env.sunDir);
 
     // scenery heightfield under the path
     const pts = def.path, margin = 140;
@@ -80,10 +74,9 @@ export class FlightSession {
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) H[j * W + i] = hf(x0 + i * cs, z0 + j * cs);
     this.hf = hf;
     const wd = { n, cs, H };
-    const terrain = buildTerrainMesh(wd, th); terrain.position.set(x0, 0, z0); scene.add(terrain);
+    const terrain = buildTerrain(wd, th, look, null); terrain.position.set(x0, 0, z0); scene.add(terrain);
     if (def.liquid) {
-      const wm = new THREE.Mesh(new THREE.PlaneGeometry(n * cs * 1.5, n * cs * 1.5), new THREE.MeshLambertMaterial({ color: th.water || 0x3fb8ff, transparent: true, opacity: 0.75 }));
-      wm.rotation.x = -Math.PI / 2; wm.position.set(x0 + n * cs / 2, def.liquid.y, z0 + n * cs / 2); scene.add(wm);
+      this.water = makeLiquid(wd, { y: def.liquid.y, kind: def.world === 'brightforge' ? 'lava' : 'water' }, look, { ox: x0, oz: z0, size: n * cs * 0.6 }); scene.add(this.water);
     }
     // decor: trees on low ground, clouds up high
     const r = rng(def.seed || 5), decor = [];
@@ -94,13 +87,12 @@ export class FlightSession {
       if (g > 0.4) continue;
       decor.push({ k: r() < 0.6 ? 'tree' : r() < 0.5 ? 'roundtree' : 'rock', x, y: h, z, s: 0.9 + r() * 1.1, ry: r() * 6.28, v: r() });
     }
-    scene.add(buildDecor({ decor }, th));
-    this.clouds = [];
-    const cm = new THREE.SpriteMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, map: cloudTex() });
-    for (let i = 0; i < 70; i++) {
-      const s = new THREE.Sprite(cm); const sc = 30 + r() * 50; s.scale.set(sc * 1.8, sc, 1);
-      s.position.set(x0 + r() * (x1 - x0), 70 + r() * 90, z0 + r() * (z1 - z0)); scene.add(s); this.clouds.push(s);
-    }
+    this.decor = buildDecor({ decor }, th, look); scene.add(this.decor);
+    if (look.motes) scene.add(makeMotes(look.motes, 0.7));
+    // drifting cumulus: lumpy shaded puffs, one instanced draw
+    { const g = new THREE.IcosahedronGeometry(1, 2), N = 40, P = 7, im = new THREE.InstancedMesh(g, cloudMat(), N * P), o = new THREE.Object3D(); im.frustumCulled = false; let k = 0;
+      for (let i = 0; i < N; i++) { const x = x0 + r() * (x1 - x0), y = 78 + r() * 80, z = z0 + r() * (z1 - z0), sc = 7 + r() * 11, a = r() * 6.283; for (let j = 0; j < P; j++) { const u = (j / (P - 1) - 0.5) * 2, q = 1 - u * u * 0.62; o.position.set(x + Math.cos(a) * u * sc * 1.7 + (r() - 0.5) * sc * 0.5, y + (r() - 0.3) * sc * 0.35 * q, z + Math.sin(a) * u * sc * 1.7 + (r() - 0.5) * sc * 0.6); o.scale.set(sc * q * (0.8 + r() * 0.4), sc * q * 0.62, sc * q * (0.8 + r() * 0.4)); o.rotation.y = r() * 6; o.updateMatrix(); im.setMatrixAt(k++, o.matrix); } }
+      this.cloudMesh = im; scene.add(im); }
 
     // course objects
     const frame = newFrame();
@@ -132,8 +124,8 @@ export class FlightSession {
     this.gemMesh.instanceColor.needsUpdate = true;
     this.gemTotalValue = this.gemList.reduce((a, g) => a + g.v, 0);
 
-    this.fx = new Fx(scene);
-    this.dragon = createDragon(); scene.add(this.dragon.root);
+    this.fx = new Fx(scene); this.lights = new LightPool(scene, 0); this.lights.fl = new THREE.PointLight(0xffa040, 0, 18, 1.6); scene.add(this.lights.fl);
+    this.dragon = createDragon(Save.cosmetic && Save.cosmetic().skin); this.flameTint = Save.cosmetic && Save.cosmetic().flame; scene.add(this.dragon.root);
 
     // player state
     this.s = 0; this.vo = V(0, 0, 0); this.off = V(0, 0, 0); this.speed = 16;
@@ -157,9 +149,10 @@ export class FlightSession {
   }
 
   dispose() {
+    this.env.dispose(); if (this.water && this.water.userData.free) this.water.userData.free();
     this.scene.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); }
+      if (o.geometry && !keep(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose();
+      if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (keep(m)) return; if (m.map && !keep(m.map)) m.map.dispose(); m.dispose(); }); }
     });
   }
 
@@ -269,7 +262,7 @@ export class FlightSession {
         }
       }
     }
-    if (this.flameT > 0) this.fx.flame(px + fwd.x * 1.2, py + fwd.y * 1.2 - 0.1, pz + fwd.z * 1.2, fwd.x, fwd.z);
+    if (this.flameT > 0) this.fx.flame(px + fwd.x * 1.2, py + fwd.y * 1.2 - 0.1, pz + fwd.z * 1.2, fwd.x, fwd.z, this.flameTint);
 
     // finish
     if (!this.finished && this.s >= P.length) { this.finished = true; this.app.onFlightDone(this); }
@@ -313,20 +306,14 @@ export class FlightSession {
     this.gemMesh.instanceMatrix.needsUpdate = true;
     for (const tg of this.targets) if (tg.alive) { tg.mesh.position.y = tg.pos.y + Math.sin(t * 2 + tg.t) * 0.25; tg.mesh.userData.spin && tg.mesh.userData.spin(t); }
     for (const rg of this.rings) rg.mesh.userData.tick && rg.mesh.userData.tick(t);
-    for (const c of this.clouds) { c.position.x += dt * 1.2; }
-    this.sky.position.copy(cam.position);
+    this.cloudMesh.position.x = Math.sin(t * 0.01) * 40; U.uTime.value = this.vt = (this.vt || 0) + dt; U.uPlayer.value.copy(this.pos); cam.updateMatrixWorld();
+    this.env.follow(this.pos, cam); if (this.decor.userData.view) this.decor.userData.view(cam); if (this.decor.userData.update) this.decor.userData.update(t);
+    this.lights.flame(this.pos.x + f.tan.x * 2.4, this.pos.y, this.pos.z + f.tan.z * 2.4, this.flameT > 0);
+    // vapour curls off the wingtips
+    this.glT = (this.glT || 0) - dt; if (this.glT <= 0) { this.glT = 0.03; for (const q of [1, -1]) this.fx.emit({ x: this.pos.x + f.right.x * 1.2 * q, y: this.pos.y + 0.45, z: this.pos.z + f.right.z * 1.2 * q, life: 0.55, s0: 0.06, s1: 0.01, r: 0.85, gc: 0.95, b: 1, hot: 0.8 }); if (this.dash > 0) for (let i = 0; i < 3; i++) { const a = Math.random() * 6.283; this.fx.emit({ x: this.pos.x + f.tan.x * 6 + f.right.x * Math.cos(a) * 3, y: this.pos.y + Math.sin(a) * 3, z: this.pos.z + f.tan.z * 6 + f.right.z * Math.cos(a) * 3, vx: -f.tan.x * 40, vy: 0, vz: -f.tan.z * 40, life: 0.25, s0: 0.12, s1: 0.05, r: 0.8, gc: 0.95, b: 1, hot: 1.4, k: 3 }); } }
+    { const pu = this.app.post.mFinal.uniforms; pu.speed.value += ((this.dash > 0 ? 1 : 0) - pu.speed.value) * Math.min(1, dt * 6); pu.hurt.value *= Math.exp(-dt * 3.2); }
     this.game.state.gems = this.stats.gems;
   }
 }
 
-function cloudTex() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 64;
-  const g = c.getContext('2d');
-  for (let i = 0; i < 9; i++) {
-    const x = 20 + Math.random() * 88, y = 22 + Math.random() * 22, r = 14 + Math.random() * 16;
-    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 64);
-  }
-  return new THREE.CanvasTexture(c);
-}
 export { STEP };

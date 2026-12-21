@@ -5,17 +5,19 @@ import { Save } from './save.js';
 import { Audio as Snd } from './audio.js';
 import { camSettings } from './camera.js';
 import { DRAGONS, DRAGON_WORLDS } from './dragons.js';
-import { SKINS, FLAMES, UNLOCKS } from './art/dragon.js';
+import { SKINS, FLAMES, UNLOCKS } from './art/all.js';
 import { DRAGON_MILESTONES } from './rules.js';
 import { WORLD_NAMES } from './levels/themes.js';
 
+// the painted logo, with plain text if the picture is missing
+const LOGO = `<img class="logoimg" src="assets/ui/logo.webp" alt="SpaceDrake" onerror="this.outerHTML='<h1 class=logo>SPACEDRAKE</h1>'">`;
 const pct = (v) => Math.round(v * 100) + '%';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const keyName = (c) => (c || '').replace('Key', '').replace('Arrow', '').replace('Digit', '').replace('Space', 'Space').replace('Escape', 'Esc').replace('ShiftLeft', 'L-Shift').replace('Enter', 'Enter');
 
 export function applySettings() {
   const s = Save.settings;
-  Snd.setVolumes(1, s.volume, s.music);
+  Snd.setVolumes(1, s.volume, s.music); Snd.setMusicStyle(s.musicStyle);
   camSettings.sens = s.sens; camSettings.invertY = s.invertY;
   Input.rumbleOn = s.rumble;
   document.getElementById('hud').style.setProperty('--hs', s.hudScale);
@@ -33,9 +35,9 @@ export function installMenus(App) {
     // ---- title
     splash() {
       const node = UI.el('div');
-      node.innerHTML = `<h1 class="logo">SPACEDRAKE</h1><p class="sub">A dragon platformer</p><p class="hint blink">Press A, Enter or click to start</p>`;
+      node.innerHTML = `${LOGO}<p class="sub">A little dragon. Six stolen realms. One big adventure.</p><p class="hint blink">Press A, Enter or click to start</p>`;
       node.addEventListener('click', () => { Snd.unlock(); Menus.title(); });
-      UI.custom(node, null, () => { Snd.unlock(); Snd.sfx('select'); Menus.title(); });
+      UI.custom(node, null, () => { Snd.unlock(); Snd.sfx('select'); Menus.title(); }, 'title');
     },
 
     title() {
@@ -45,7 +47,7 @@ export function installMenus(App) {
       items.push({ label: 'New Game', action: () => { sound('select'); Menus.slots(); } });
       items.push({ label: 'Settings', action: () => { sound('select'); Menus.settings(() => Menus.title()); } });
       items.push({ label: 'How to Play', action: () => { sound('select'); Menus.help(() => Menus.title()); } });
-      UI.menu({ title: 'SPACEDRAKE', subtitle: 'Collect gems. Rescue the Elders. Beat Warlord Gloam.', items, wide: false });
+      UI.menu({ title: LOGO, subtitle: 'Collect gems. Rescue the Elders. Beat Warlord Gloam.', items, wide: false, cls: 'title' });
     },
 
     slots() {
@@ -95,7 +97,9 @@ export function installMenus(App) {
       const tg = (get, set, labels) => ({ value: () => labels[get() ? 1 : 0], left: () => { set(!get()); persist(); sound('menu'); }, right: () => { set(!get()); persist(); sound('menu'); }, action: () => { set(!get()); persist(); sound('menu'); } });
       const items = [
         Object.assign({ label: 'Music volume' }, sl(() => S().music, (v) => { S().music = v; })),
+        Object.assign({ label: 'Music style' }, tg(() => S().musicStyle === 'classic', (v) => { S().musicStyle = v ? 'classic' : 'orchestra'; }, ['Orchestra', 'Classic synth'])),
         Object.assign({ label: 'Sound volume' }, sl(() => S().volume, (v) => { S().volume = v; })),
+        (() => { const L = ['auto', 'high', 'medium', 'low'], N = { auto: 'Automatic', high: 'High', medium: 'Medium', low: 'Low' }, step = (d) => { const i = L.indexOf(S().quality || 'auto'); S().quality = L[(i + d + L.length) % L.length]; App.setGraphics(S().quality); persist(); sound('menu'); }; return { label: 'Graphics', value: () => N[S().quality || 'auto'] + (S().quality && S().quality !== 'auto' ? '' : ` (${App.Q.name})`), left: () => step(-1), right: () => step(1), action: () => step(1) }; })(),
         Object.assign({ label: 'Camera speed' }, sl(() => S().sens, (v) => { S().sens = v; }, 0.1, 0.4, 2)),
         Object.assign({ label: 'Invert camera up/down' }, tg(() => S().invertY, (v) => { S().invertY = v; }, ['Off', 'On'])),
         Object.assign({ label: 'Glide button' }, tg(() => S().glideToggle, (v) => { S().glideToggle = v; }, ['Hold', 'Press once'])),

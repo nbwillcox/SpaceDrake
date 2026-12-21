@@ -267,7 +267,30 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) Audio.hush(); pump(); });
 }
 
+// ---- recorded orchestral score (assets/music/*.m4a, listed in assets/music.json with beat-matched loop points).
+// Two <audio> elements take turns: just before the loop end the next one starts at the loop start and they cross-fade.
+// The synthesized score in tunes.js stays as the fallback, and as a choice in the settings.
+let REC = null; const recReady = MUTED ? Promise.resolve() : fetch(new URL('../assets/music.json', import.meta.url)).then((r) => (r.ok ? r.json() : null)).then((j) => { REC = j; }).catch(() => {});
+class Recorded {
+  constructor(eng, name, info) {
+    this.eng = eng; this.name = name; this.i = info; this.bus = eng.G(0, eng.musIn); this.a = [this._el(), this._el()]; this.k = 0; this.dead = false; this.XF = 1.1;
+    const g = this.bus.gain, t = eng.ctx.currentTime; g.setValueAtTime(0, t); g.linearRampToValueAtTime(1, t + 1.0); this._go(0, 0, 0.02);
+    this.iv = setInterval(() => this._tick(), 90);
+  }
+  _el() { const e = new window.Audio(); e.src = new URL(`../assets/music/${this.name}.m4a`, import.meta.url).href; e.preload = 'auto'; const s = this.eng.ctx.createMediaElementSource(e), g = this.eng.ctx.createGain(); g.gain.value = 0; s.connect(g); g.connect(this.bus); return { e, g }; }
+  _go(k, at, fade) { const q = this.a[k], t = this.eng.ctx.currentTime; try { q.e.currentTime = at; } catch (x) { /* not loaded yet: starts at 0 */ } q.g.gain.cancelScheduledValues(t); q.g.gain.setValueAtTime(0, t); q.g.gain.linearRampToValueAtTime(1, t + fade); const p = q.e.play(); if (p) p.catch(() => {}); }
+  _tick() {
+    if (this.dead) return; if (document.hidden) { for (const w of this.a) w.e.pause(); return; }   // silent while the tab is in the background
+    const q = this.a[this.k], e = q.e; if (e.paused && this.eng.ctx.state === 'running' && !e.ended) { const p = e.play(); if (p) p.catch(() => {}); }
+    if (e.currentTime >= this.i.b - this.XF || e.ended) { const over = Math.max(0, e.currentTime - (this.i.b - this.XF)), t = this.eng.ctx.currentTime; q.g.gain.cancelScheduledValues(t); q.g.gain.setValueAtTime(1, t); q.g.gain.linearRampToValueAtTime(0, t + this.XF); const old = e; setTimeout(() => old.pause(), this.XF * 1000 + 120); this.k ^= 1; this._go(this.k, Math.max(0, this.i.a - this.XF + over), this.XF); }
+  }
+  stop(f = 1.2) { if (this.dead) return; this.dead = true; clearInterval(this.iv); const g = this.bus.gain, t = this.eng.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + f); setTimeout(() => { for (const q of this.a) { q.e.pause(); q.e.removeAttribute('src'); q.e.load(); } this.bus.disconnect(); }, f * 1000 + 150); }
+}
+let rec = null, style = 'orchestra';
+
 export const Audio = {
+  // 'orchestra' (recorded) or 'classic' (synthesized in the browser)
+  setMusicStyle(v) { v = v || 'orchestra'; if (v === style) return; style = v; const n = Audio.current(); if (n && E) { Audio.stopMusic(); Audio.music(n); } },
   vol, TUNES, JINGLES, SFX_NAMES: Object.keys(SFX), muted: MUTED,
   get engine() { return E; },
   unlock() { init(); if (E && Audio.pending) { const n = Audio.pending; Audio.pending = null; Audio.music(n); } },
@@ -296,11 +319,14 @@ export const Audio = {
   music(name) {
     if (!TUNES[name]) name = 'meadow';
     if (!E) { Audio.pending = name; return; }
-    if (E.seq && E.seq.name === name) return;      // already playing: never a second copy
+    if (Audio.current() === name) return;      // already playing: never a second copy
+    if (style === 'orchestra' && REC === null) { recReady.then(() => { REC = REC || {}; Audio.music(name); }); return; }
+    if (rec) { rec.stop(); rec = null; }
+    if (style === 'orchestra' && REC && REC[name]) { E.stopMusic(); rec = new Recorded(E, name, REC[name]); return; }
     E.play(name); pump();
   },
-  stopMusic() { if (E) E.stopMusic(); },
-  current() { return E && E.seq ? E.seq.name : null; },
+  stopMusic() { if (rec) { rec.stop(); rec = null; } if (E) E.stopMusic(); },
+  current() { return rec ? rec.name : E && E.seq ? E.seq.name : null; },
   lookahead() { return lookahead(gapEma, away()); },
   state() { return E ? { state: E.ctx.state, t: +E.ctx.currentTime.toFixed(2), music: E.seq && E.seq.name, pos: E.seq && E.seq.position(), played: E.seq && E.seq.played, skipped: E.seq && E.seq.skipped, voices: Audio.voices() } : null; },
   analyse() { if (!E) return null; if (!Audio._an) { Audio._an = E.ctx.createAnalyser(); Audio._an.fftSize = 512; E.master.connect(Audio._an); } const d = new Uint8Array(Audio._an.fftSize); Audio._an.getByteTimeDomainData(d); let pk = 0; for (const v of d) pk = Math.max(pk, Math.abs(v - 128)); return pk / 128; },

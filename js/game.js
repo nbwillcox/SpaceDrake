@@ -2,8 +2,7 @@
 // The rules themselves (what a verb does to a material, trigger groups, missions) live in rules.js and are unit-tested.
 import * as THREE from 'three';
 import { P } from './controller.js';
-import * as Props from './art/props.js';
-import { makeStruct } from './art/structs.js';
+import { Props, makeStruct } from './art/all.js';
 import { GolemBoss } from './boss_golem.js';
 import { Boss, BOSSES } from './boss.js';
 import { MATERIAL, BARRIER_MAT, BURN_TIME, strike, hintFor, Groups, Mission, gemRev } from './rules.js';
@@ -348,6 +347,7 @@ export class Game {
   }
   // darken a prop as it burns (props own their materials, so this never bleeds onto a neighbour)
   _char(th, k) {
+    const u = th.mesh.userData; if (u.burn) { u.burn(k); return; } if (th.bramble && th.bramble.children[0].userData.burn) { for (const c of th.bramble.children) c.userData.burn(k); return; }
     if (!th._mats) { th._mats = []; th.mesh.traverse((o) => { if (o.material && o.material.color && !o.isSprite && o.material.isMeshLambertMaterial) th._mats.push({ m: o.material, c: o.material.color.clone() }); }); }
     for (const q of th._mats) { q.m.color.copy(q.c).multiplyScalar(1 - k * 0.82); if (q.m.emissive) q.m.emissive.setRGB((1 - k) * 0.5 * Math.min(1, k * 6), (1 - k) * 0.14 * Math.min(1, k * 6), 0); }
   }
@@ -955,7 +955,9 @@ export class Game {
     }
     gm.instanceMatrix.needsUpdate = true;
     for (const tr of this.trails) tr.userData.tick(t);
+    if (this.wick.userData.anim) this.wick.userData.anim(t);
     for (const th of this.things) {
+      if (th.mesh && th.mesh.visible && !th.asleep) { const an = th.mesh.userData.anim; if (an) an(t); }
       if (th.kind === 'chest' || th.kind === 'ironchest') { const k = th.alive ? 0 : Math.min(1, (t - (th.openAt || 0)) / 0.6); th.mesh.userData.setOpen(k, t); if (th.alive) th.mesh.userData.shimmer(t); }
       else if (th.kind === 'dragon' && th.freed) {
         // a freed dragon bounces for joy, then flies off home
