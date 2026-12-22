@@ -223,6 +223,10 @@ def process(id):
     # textures
     tex = T.get('tex', c.get('tex', 1024)); col = m['col'].convert('RGB');
     ca = np.asarray(col).astype(np.float32) / 255
+    if T.get('paint'):                                        # recolour by hand: gets the texture and, per texel, where it sits on the body (x,z -1..1, y 0..1)
+        from project import raster as ras_
+        a0, a1 = P.min(0), P.max(0); fr = (P - (a0 + a1) / 2) / ((a1 - a0) / 2); fr[:, 1] = (P[:, 1] - a0[1]) / (a1[1] - a0[1]); ps, _ = ras_(uv, I, fr.astype(np.float32), col.size[0])
+        ca = np.clip(T['paint'](ca, ps), 0, 1)
     g = T.get('grade', {});
     if g.get('gamma'): ca = ca ** g['gamma']
     if g.get('sat'): l = ca.mean(2, keepdims=True); ca = l + (ca - l) * g['sat']

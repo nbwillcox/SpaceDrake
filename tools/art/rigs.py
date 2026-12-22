@@ -113,3 +113,9 @@ def baby():
 for _i in ('frill', 'crest', 'curl', 'tuft', 'club', 'antlers'): RIG['yd_' + _i] = baby()
 
 for _n in ('legL', 'legR'): RIG['giver']['joints'][_n] = ('body',) + RIG['giver']['joints'][_n][1:]      # hops as one piece
+RIG['wooly'] = dict(joints={'body': (None, 0, .22, 0), 'legFL': (None, .36, .24, .2), 'legFR': (None, -.36, .24, .2), 'legBL': (None, .36, .24, -.48), 'legBR': (None, -.36, .24, -.48)},
+    tips={'body': [(0, .5, .3), (0, .5, -.5), (0, .8, .4)], 'legFL': [(.36, .03, .22)], 'legFR': [(-.36, .03, .22)], 'legBL': [(.36, .03, -.46)], 'legBR': [(-.36, .03, -.46)]}, radius={'body': .3, 'legFL': .06, 'legFR': .06, 'legBL': .06, 'legBR': .06},
+    limits={'body': lambda x, y, z: (y > .185) + 1e-6, **{'leg' + a + b: (lambda x, y, z, s=(1 if b == 'L' else -1), f=(a == 'F'): (y < .215) * (x * s > 0) * ((z > -.14) if f else (z <= -.14)) + 1e-6) for a in 'FB' for b in 'LR'}}, smooth=3)
+RIG['rival'] = flyer(wing=(.2, .5, 0), mid=(.55, .52, 0), tip=(.96, .56, 0), head=(.6, .25), cut=.22, rb=.17, rh=.14, tail=(.2, -.42))
+for _s, _n in ((1, 'l'), (-1, 'r')):
+    for _k in ('w' + _n, 'w' + _n + '2'): RIG['rival']['limits'][_k] = lambda x, y, z, s=_s: (x * s > .21) * (z < .5) * (y > .3) + 1e-6

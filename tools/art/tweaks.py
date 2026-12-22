@@ -15,3 +15,11 @@ TWEAK['vent'] = dict(noproj=1)
 TWEAK['windmill'] = dict(extras={'axle': [0, 9.4, 3.62], 'shaft': 1.75})
 TWEAK['golem'] = dict(mirror=1, extras={'coreBone': 'chest'})
 for _i, _m in (('yd_frill', 1), ('yd_curl', 1), ('yd_tuft', -1), ('yd_club', -1)): TWEAK[_i] = dict(mirror=_m)      # the clean half: the other one grew a second tail
+def sheep(a, p):
+    """dark face and legs become warm tan (the eyes are left alone), wool a little creamy"""
+    import numpy as np
+    from scipy import ndimage as ndi
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]; eye = np.zeros(x.shape, np.float32)
+    for cx in (-.085, .205): eye = np.maximum(eye, (((x - cx) / .15) ** 2 + ((y - .728) / .045) ** 2 < 1) * (z > .25))
+    eye = ndi.gaussian_filter(eye, 1.2)[..., None]; v = a.max(2, keepdims=True); skin = ((y < .2) | ((z > .2) & (y > .36) & (y < .86)))[..., None]; d = np.clip((np.where(skin, .62, .42) - v) / 0.1, 0, 1) * (1 - eye); tan = np.array([0.86, 0.62, 0.45]) * (0.6 + 1.0 * np.minimum(v, .4)); w = np.clip((v - 0.55) / 0.2, 0, 1); return a * (1 - d) * (1 - w + w * np.array([1.0, 0.97, 0.9])) + tan * d
+TWEAK['wooly'] = dict(paint=sheep)
