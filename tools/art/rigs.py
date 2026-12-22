@@ -48,6 +48,10 @@ def man(leg=.17, hx=.36, head=.56, sh=(.6, .52), hand=(.85, .24, .1), rb=.2, rh=
         else: tips['arm' + n] = [(hand[0] * s, hand[1], hand[2])]
         a = lambda x, y, z, s=s: (x * s > cut) * ((z < armz) if armz is not None else 1.0) + 1e-6
         lim['arm' + n] = a; lim['fore' + n] = a; lim['leg' + n] = lambda x, y, z, s=s: (x * s > .02) * (y < leg * 1.7) + 1e-6
+    off = lambda x, y: (abs(x) > cut + .02) * (y < sh[1] - .1)      # hands and forearms never follow the body or the legs
+    lim['body'] = lambda x, y, z: 1.0 - off(x, y) * (1 - 1e-6)
+    if chest: lim['chest'] = lim['body']
+    for s, n in ((1, 'L'), (-1, 'R')): lim['leg' + n] = lambda x, y, z, s=s: (x * s > .02) * (y < leg * 1.7) * ((abs(x) < cut + .05) | (y < leg * .5)) + 1e-6
     lim['head'] = lambda x, y, z: (y > head - .08) + 1e-6
     if tail: tips['tail'] = [(0, tail[0] + .1, -.95)]; rad['tail'] = .03; lim['tail'] = lambda x, y, z: (z < tail[1] + .1) + 1e-6
     return dict(joints=J, tips=tips, radius=rad, limits=lim, smooth=smooth, points={'handL': tuple(hand), 'handR': (-hand[0], hand[1], hand[2])})
@@ -70,3 +74,27 @@ RIG['moth'] = flyer(wing=(.22, .52, -.15), tip=(.95, .55, -.3), head=(.55, 0), c
 RIG['hopper'] = dict(joints={'body': (None, 0, .18, -.1), 'head': ('body', 0, .56, .05), 'legL': ('body', .58, .3, -.25), 'legR': ('body', -.58, .3, -.25)},
     tips={'body': [(0, .5, 0), (.3, .1, .5), (-.3, .1, .5)], 'head': [(0, .85, .2), (.4, .9, .3), (-.4, .9, .3)], 'legL': [(.85, .08, .1), (.8, .22, -.2)], 'legR': [(-.85, .08, .1), (-.8, .22, -.2)]}, radius={'body': .24, 'head': .2, 'legL': .09, 'legR': .09},
     limits={'head': lambda x, y, z: (y > .48) + 1e-6, 'legL': lambda x, y, z: (x > .52) * (y < .46) + 1e-6, 'legR': lambda x, y, z: (x < -.52) * (y < .46) + 1e-6}, smooth=10)
+
+
+def shift(R, z0, keep=()):
+    """move a rig forward or back when the body is not in the middle of its box (big tail or sack behind)"""
+    for n, q in list(R['joints'].items()):
+        if n not in keep: R['joints'][n] = q[:3] + (q[3] + z0,)
+    R['tips'] = {n: ([(a, b, c + z0) for a, b, c in v] if n not in keep else v) for n, v in R['tips'].items()}; R['points'] = {n: (a, b, c + z0) for n, (a, b, c) in R.get('points', {}).items()}; return R
+def nohead(R):
+    for k in ('joints', 'tips', 'radius', 'limits'): R[k].pop('head', None)
+    R['tips']['body'].append((0, .85, 0)); return R
+
+RIG['spiked'] = nohead(man(leg=.15, hx=.36, head=.8, sh=(.6, .5), hand=(.84, .2, .15), rb=.24, cut=.585, rl=.08))
+RIG['brute'] = man(leg=.2, hx=.31, head=.72, sh=(.56, .72), hand=(.86, .2, .15), rb=.26, rh=.13, ra=.09, rl=.09, cut=.49, top=.95, headz=.25)
+RIG['thief'] = shift(man(leg=.17, hx=.3, head=.53, sh=(.52, .5), hand=(.86, .27, .05), rb=.17, rh=.2, cut=.5, tail=(.25, -.1)), .36, keep=('tail',))
+RIG['thief']['limits']['tail'] = lambda x, y, z: (z < -.02) * (y < .37) + 1e-6
+RIG['thief']['limits']['head'] = lambda x, y, z: (y > .47) * (z > -.12) + 1e-6
+RIG['thief']['tips']['body'] += [(0, .5, -.5), (0, .35, -.5), (0, .6, -.45)]
+RIG['spitter'] = dict(joints={'body': (None, 0, .02, .05), 'stalk1': ('body', 0, .1, .08), 'stalk2': ('stalk1', 0, .3, .08), 'head': ('stalk2', 0, .5, .08)},
+    tips={'body': [(.7, .12, 0), (-.7, .12, 0), (0, .12, .7), (0, .12, -.7)], 'head': [(0, .9, .1), (.5, .75, .1), (-.5, .75, .1)]}, radius={'body': .1, 'stalk1': .06, 'stalk2': .06, 'head': .2},
+    limits={'head': lambda x, y, z: (y > .455) + 1e-6, 'stalk1': lambda x, y, z: ((x * x + (z - .08) ** 2) < .07) * (y > .06) + 1e-6, 'stalk2': lambda x, y, z: ((x * x + (z - .08) ** 2) < .07) * (y > .2) + 1e-6, 'body': lambda x, y, z: (y < .3) + 1e-6}, smooth=8)
+RIG['golem'] = man(leg=.3, hx=.31, head=.7, sh=(.52, .76), hand=(.8, .2, .3), fore=(.68, .5, .05), chest=.48, rb=.2, rh=.14, ra=.1, rl=.11, cut=.425, top=.95, headz=.2, smooth=4)
+RIG['golem']['points']['core'] = (0, .557, .92)
+RIG['golem']['limits']['foreL'] = lambda x, y, z: (x > .42) * (y < .6) + 1e-6
+RIG['golem']['limits']['foreR'] = lambda x, y, z: (x < -.42) * (y < .6) + 1e-6
