@@ -81,7 +81,10 @@ float lumi(vec3 c){ return dot(c, vec3(0.33, 0.5, 0.17)); }`)
   float n1 = gn(uv * 0.045), n2 = gn(uv * 0.21 + 7.0), n3 = gn(uv * 1.3);
   float slope = 1.0 - wn.y;
   // the same texture at two scales, mixed, hides the tiling
+  float far = smoothstep(22.0, 90.0, length(vViewPosition));
   vec3 cA = mix(texture2D(t_a, uv * 0.24).rgb, texture2D(t_a, uv.yx * 0.085 + 0.37).rgb, 0.38), cB = texture2D(t_b, uv * 0.21 + 0.13).rgb;
+  // from far away (and from the air) only the broad patches are left
+  cA = mix(cA, texture2D(t_a, mat2(0.8, 0.6, -0.6, 0.8) * uv * 0.031).rgb, far * 0.8); cB = mix(cB, texture2D(t_b, mat2(0.6, 0.8, -0.8, 0.6) * uv * 0.027).rgb, far * 0.8);
   float wB = smoothstep(0.42, 0.68, n1 * 0.7 + n2 * 0.3 + (lumi(cB) - lumi(cA)) * 0.4);
   vec3 c = mix(cA, cB, wB);
   vec3 cP = texture2D(t_path, uv * 0.2).rgb; float wP = smoothstep(0.38, 0.58, vWt.x + (lumi(cP) - lumi(c)) * 0.35 + (n3 - 0.5) * 0.22); c = mix(c, cP, wP);
@@ -92,7 +95,7 @@ float lumi(vec3 c){ return dot(c, vec3(0.33, 0.5, 0.17)); }`)
     // a second, much larger copy takes over with distance, so far cliffs never show a grid
     vec3 cR2 = texture2D(t_rock, vW.zy * vec2(0.037, 0.045) + 0.31).rgb * bw.x + texture2D(t_rock, vW.xy * vec2(0.037, 0.045) + 0.17).rgb * bw.z + texture2D(t_rock, uv * 0.04).rgb * bw.y; cR = mix(cR, cR2, 0.3 + 0.6 * smoothstep(18.0, 60.0, length(vViewPosition)));
   #else
-    vec3 bw = abs(wn.x) > abs(wn.z) ? vec3(1., 0., 0.) : vec3(0., 0., 1.); vec3 cR = texture2D(t_rock, abs(wn.x) > abs(wn.z) ? vW.zy * 0.14 : vW.xy * 0.14).rgb;
+    vec3 bw = abs(wn.x) > abs(wn.z) ? vec3(1., 0., 0.) : vec3(0., 0., 1.); vec3 cR = texture2D(t_rock, abs(wn.x) > abs(wn.z) ? vW.zy * 0.14 : vW.xy * 0.14).rgb; cR = mix(cR, texture2D(t_rock, (abs(wn.x) > abs(wn.z) ? vW.zy : vW.xy) * vec2(0.037, 0.045) + 0.23).rgb, 0.3 + 0.6 * smoothstep(18.0, 60.0, length(vViewPosition)));
   #endif
   float wR = smoothstep(0.23, 0.36, slope + (lumi(cR) - 0.35) * 0.14 + (n2 - 0.5) * 0.1); float str = gn(vec2(vW.y * 0.55 + n1 * 3.0, n1 * 2.0)); cR *= 0.92 + 0.34 * str + 0.22 * (n1 - 0.5); cR = mix(cR, cA * 0.9, smoothstep(0.6, 0.9, n2 + (0.55 - slope) * 0.9) * 0.75); c = mix(c, cR, wR);
   c *= 0.86 + 0.3 * n1 * n2 + 0.12 * vWt.y;

@@ -32,15 +32,15 @@ M = {
 
 
 def gen(names, takes=2):
-    for n in names:
-        sec, bpm, key, mood, arr = M[n]
-        for k in range(takes):
+    for k in range(takes):                                       # one take of everything first, then the alternatives
+        for n in names:
+            sec, bpm, key, mood, arr = M[n]
             dst = os.path.join(MD, f'{n}_{k}.flac')
             if os.path.exists(dst): continue
             t = time.time(); g = G(); cap = f"Global Metadata: Orchestral adventure game soundtrack. {bpm} BPM, {key}. {mood}\n\n{COMMON}\n\nArrangement: {arr}"
-            lyr = "[Intro]\n[Instrumental]\n\n[Instrumental]\n\n[Instrumental]\n\n[Bridge]\n[Instrumental]\n\n[Instrumental]\n\n[Outro]\n[Instrumental]"
+            lyr = "\n\n".join(["[Intro]\n[Instrumental]"] + ["[Instrumental]"] * 3 + ["[Bridge]\n[Instrumental]"] + ["[Instrumental]"] * 3 + ["[Outro]\n[Instrumental]"])
             m = g.n('UNETLoader', unet_name='minimax_music3_dit_fp16.safetensors', weight_dtype='default'); c = g.n('CLIPLoader', clip_name='minimax_music3_text_encoder_pruned_int8_convrot.safetensors', type='minimax', device='default'); v = g.n('VAELoader', vae_name='minimax_music3_dav.safetensors')
-            e = g.n('MiniMaxMusic3TextEncode', clip=c[0], caption=cap, lyrics=lyr, seed=500 + k * 37, max_duration=float(sec), cfg_scale=1.7, top_k=50); z = g.n('ConditioningZeroOut', conditioning=e[0]); l = g.n('EmptyMiniMaxMusic3LatentAudio', seconds=e[1], batch_size=1)
+            e = g.n('MiniMaxMusic3TextEncodeMin', clip=c[0], caption=cap, lyrics=lyr, seed=500 + k * 37, min_duration=float(sec) - 14, max_duration=float(sec), cfg_scale=1.7, top_k=50); z = g.n('ConditioningZeroOut', conditioning=e[0]); l = g.n('EmptyMiniMaxMusic3LatentAudio', seconds=e[1], batch_size=1)
             s = g.n('KSampler', model=m[0], seed=900 + k * 11, steps=30, cfg=1.7, sampler_name='euler', scheduler='simple', positive=e[0], negative=z[0], latent_image=l[0], denoise=1.0)
             g.n('SaveAudio', audio=g.n('VAEDecodeAudioTiled', samples=s[0], vae=v[0], tile_size=1536, overlap=64)[0], filename_prefix='tmp/mus_' + n)
             try: shutil.move(run(g)[0], dst); print('music', n, k, round(time.time() - t, 1), flush=True)

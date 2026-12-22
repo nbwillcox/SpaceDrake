@@ -7,7 +7,7 @@ import { Env, LightPool, U } from './gfx/env.js';
 import { makeLiquid } from './gfx/water.js';
 import { keep } from './gfx/assets.js';
 import { Q } from './gfx/quality.js';
-import { cloudMat } from './gfx/struct.js';
+import { makeClouds } from './gfx/clouds.js';
 import { vnoise, rng } from './levelgen.js';
 import { Input } from './input.js';
 import { Save } from './save.js';
@@ -89,10 +89,8 @@ export class FlightSession {
     }
     this.decor = buildDecor({ decor }, th, look); scene.add(this.decor);
     if (look.motes) scene.add(makeMotes(look.motes, 0.7));
-    // drifting cumulus: lumpy shaded puffs, one instanced draw
-    { const g = new THREE.IcosahedronGeometry(1, 2), N = 40, P = 7, im = new THREE.InstancedMesh(g, cloudMat(), N * P), o = new THREE.Object3D(); im.frustumCulled = false; let k = 0;
-      for (let i = 0; i < N; i++) { const x = x0 + r() * (x1 - x0), y = 78 + r() * 80, z = z0 + r() * (z1 - z0), sc = 7 + r() * 11, a = r() * 6.283; for (let j = 0; j < P; j++) { const u = (j / (P - 1) - 0.5) * 2, q = 1 - u * u * 0.62; o.position.set(x + Math.cos(a) * u * sc * 1.7 + (r() - 0.5) * sc * 0.5, y + (r() - 0.3) * sc * 0.35 * q, z + Math.sin(a) * u * sc * 1.7 + (r() - 0.5) * sc * 0.6); o.scale.set(sc * q * (0.8 + r() * 0.4), sc * q * 0.62, sc * q * (0.8 + r() * 0.4)); o.rotation.y = r() * 6; o.updateMatrix(); im.setMatrixAt(k++, o.matrix); } }
-      this.cloudMesh = im; scene.add(im); }
+    // drifting cumulus
+    { const spots = []; for (let i = 0; i < 40; i++) spots.push({ x: x0 + r() * (x1 - x0), y: 74 + r() * 76, z: z0 + r() * (z1 - z0), s: 9 + r() * 13 }); this.cloudMesh = makeClouds(spots, look, r, Q.name === 'low' ? 12 : 22); scene.add(this.cloudMesh); }
 
     // course objects
     const frame = newFrame();
@@ -306,7 +304,7 @@ export class FlightSession {
     this.gemMesh.instanceMatrix.needsUpdate = true;
     for (const tg of this.targets) if (tg.alive) { tg.mesh.position.y = tg.pos.y + Math.sin(t * 2 + tg.t) * 0.25; tg.mesh.userData.spin && tg.mesh.userData.spin(t); }
     for (const rg of this.rings) rg.mesh.userData.tick && rg.mesh.userData.tick(t);
-    this.cloudMesh.position.x = Math.sin(t * 0.01) * 40; U.uTime.value = this.vt = (this.vt || 0) + dt; U.uPlayer.value.copy(this.pos); cam.updateMatrixWorld();
+    this.cloudMesh.position.x = Math.sin(t * 0.01) * 40; this.cloudMesh.userData.sort(cam); U.uTime.value = this.vt = (this.vt || 0) + dt; U.uPlayer.value.copy(this.pos); cam.updateMatrixWorld();
     this.env.follow(this.pos, cam); if (this.decor.userData.view) this.decor.userData.view(cam); if (this.decor.userData.update) this.decor.userData.update(t);
     this.lights.flame(this.pos.x + f.tan.x * 2.4, this.pos.y, this.pos.z + f.tan.z * 2.4, this.flameT > 0);
     // vapour curls off the wingtips
