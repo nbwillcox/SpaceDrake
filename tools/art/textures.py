@@ -115,7 +115,39 @@ def gen(ids):
     print('DONE tex', flush=True)
 
 
-GRADE = {'g_dirt': (0.5, (0.98, 0.94, 0.86)), 's_plates': (0.5, (1.3, 1.25, 1.2)), 's_slates': (0.75, 1.1), 's_blocks': (1.0, (1.18, 1.14, 1.12)), 's_brick': (0.82, 0.95), 'g_grass': (0.85, (0.95, 0.95, 0.95)), 'g_meadow': (0.8, (0.8, 0.97, 0.8)), 'g_cliff': (1.1, (1.28, 1.2, 1.12)), 'sky_mossgate': (1.55, (1.02, 1.12, 1.3)), 's_planks': (0.95, (1.3, 1.25, 1.2)), 's_rooftiles': (0.9, 1.05)}
+GRADE = {'g_dirt': (0.5, (0.98, 0.94, 0.86)), 's_plates': (0.5, (1.3, 1.25, 1.2)), 's_slates': (0.75, 1.1), 's_blocks': (1.0, (1.18, 1.14, 1.12)), 's_brick': (0.82, 0.95), 'g_grass': (0.8, (0.74, 0.79, 0.7)), 'g_meadow': (0.74, (0.6, 0.74, 0.58)), 'g_cliff': (1.1, (1.28, 1.2, 1.12)), 'sky_mossgate': (1.55, (1.02, 1.12, 1.3)), 's_planks': (0.95, (1.3, 1.25, 1.2)), 's_rooftiles': (0.9, 1.05)}
+
+
+GRADE.update({'g_ash': (0.5, (1.35, 1.35, 1.35)), 'g_redearth': (0.7, (1.0, 0.92, 0.88)), 'g_cobbleforge': (0.8, 1.4), 'g_basalt': (0.5, (1.95, 1.8, 1.85)), 'g_cinder': (0.8, 1.75), 'g_skygrass': (0.8, (0.66, 0.7, 0.44)), 'g_marble': (0.65, (0.93, 0.92, 0.94)), 'g_limestone': (0.35, (0.9, 0.88, 0.85)),
+    'g_cavemoss': (0.68, (0.95, 0.92, 0.95)), 'g_cavefloor': (0.42, (1.75, 1.75, 1.4)), 'g_amethyst': (0.68, (1.75, 1.5, 1.45)), 'g_nightgrass': (0.68, (1.3, 1.35, 1.35)), 'g_cobblenight': (0.72, 1.05), 'g_slatecliff': (0.65, 1.2), 'g_blightgrass': (0.4, (1.55, 1.5, 1.55)), 'g_darkcobble': (0.7, 1.85), 'g_blackcliff': (0.8, 2.1),
+    's_cloth': (0.85, 1.0), 's_darkblocks': (0.5, (1.5, 1.55, 1.45)), 's_crystalface': (1.0, (0.7, 0.84, 0.94))})
+ORGANIC = ['g_amethyst', 'g_basalt', 'g_blackcliff', 'g_cavefloor', 'g_cliff', 'g_slatecliff', 'g_limestone', 'g_nightgrass', 'g_cavemoss', 's_crystalface', 's_straw', 'g_ash', 'g_cinder']      # no regular joints, so a patch can go anywhere
+
+
+def cut(E):
+    """cheapest path along axis 0 -> column per row, closed around the wrap"""
+    n = len(E); C = np.vstack([E, E, E]).copy(); w = C.shape[1]
+    for r in range(1, 3 * n): p = C[r - 1]; C[r] += np.minimum(np.minimum(np.concatenate([[1e9], p[:-1]]), p), np.concatenate([p[1:], [1e9]]))
+    k = int(C[-1].argmin()); out = np.zeros(3 * n, int); out[-1] = k
+    for r in range(3 * n - 2, -1, -1): lo = max(0, k - 1); k = lo + int(C[r, lo:min(w, k + 2)].argmin()); out[r] = k
+    return out[n:2 * n]
+
+
+def heal(a, half=88, ov=56):
+    """hide straight seams (middle and border, both ways) under strips from elsewhere in the picture, joined along the least visible path"""
+    for ax in (0, 1):
+        b = np.moveaxis(a, ax, 1).copy(); n = b.shape[1]                     # seams now run down the columns 0 and n/2
+        for c in (n // 2, 0):
+            b = np.roll(b, n // 2 - c, 1); x0, x1 = n // 2 - half, n // 2 + half; dst = b[:, x0:x1]; best = None
+            for off in range(half + 20, n // 2 - half - 20, 24):
+                for sg in (1, -1):
+                    for ry in range(0, n, n // 8):
+                        src = np.roll(np.roll(b, sg * off, 1), ry, 0)[:, x0:x1]; e = ((src[::4, :ov:4] - dst[::4, :ov:4]) ** 2).mean() + ((src[::4, -ov::4] - dst[::4, -ov::4]) ** 2).mean()
+                        if best is None or e < best[0]: best = (e, src)
+            src = best[1]; L = cut(ndi.gaussian_filter(((src[:, :ov] - dst[:, :ov]) ** 2).sum(2), 1)); Rr = cut(ndi.gaussian_filter(((src[:, -ov:] - dst[:, -ov:]) ** 2).sum(2), 1)) + 2 * half - ov
+            X = np.arange(2 * half)[None]; m = ((X >= L[:, None]) & (X <= Rr[:, None])).astype(np.float32); m = ndi.gaussian_filter(m, (1.6, 1.6), mode=('wrap', 'nearest'))[..., None]; b[:, x0:x1] = dst * (1 - m) + src * m; b = np.roll(b, c - n // 2, 1)
+        a = np.moveaxis(b, 1, ax)
+    return a
 
 
 def normal_from(im, k):
@@ -133,7 +165,7 @@ def post(ids):
         if not os.path.exists(src): continue
         im = Image.open(src).convert('RGB')
         if i in T:
-            a = np.asarray(im).astype(np.float32) / 255; low = np.dstack([ndi.gaussian_filter(a[..., c], 150, mode='wrap') for c in range(3)]); a = np.clip(a - (low - low.mean((0, 1))) * 0.75, 0, 1)   # even out blotches that would show the repeat
+            a = np.asarray(im).astype(np.float32) / 255; a = heal(a) if i in ORGANIC else a; low = np.dstack([ndi.gaussian_filter(a[..., c], 150, mode='wrap') for c in range(3)]); a = np.clip(a - (low - low.mean((0, 1))) * 0.75, 0, 1)   # even out blotches that would show the repeat
             n = 28                                          # spread any leftover step at the borders over a few pixels
             for ax in (0, 1):
                 b = np.moveaxis(a, ax, 0); d = ndi.gaussian_filter1d(b[0] - b[-1], 3, axis=0, mode='wrap') / 2; r = np.linspace(1, 0, n)[:, None, None]; b[:n] -= d[None] * r; b[-n:] += d[None] * r[::-1]

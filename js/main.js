@@ -40,7 +40,7 @@ const App = window.SD = {
   async ready(id, opts = {}) {
     const def = LEVELS[id]; await manifest(); const spec = def.kind === 'flight' ? null : (opts.spec = buildSpec(def)), n = needs(def, spec, (d) => DRAGON[d]);
     if (spec && Save.cur && spec.entities.some((e) => e.t === 'roost')) n.models.push('nest');
-    await preload(n.models, n.tex, (f) => UI.progress(f)); return opts;
+    const t = performance.now(); await preload(n.models, n.tex, (f) => UI.progress(f)); if (showDbg) console.info('load files', Math.round(performance.now() - t), 'of', Math.round(performance.now())); return opts;
   },
   // graphics level picked in the settings menu: textures and materials follow on the next level load
   setGraphics(mode) { setQuality(mode, renderer); applyQ(); prCur = prMax(); renderer.setPixelRatio(prCur); },
@@ -54,7 +54,7 @@ const App = window.SD = {
       UI.close(); if (App.session) { App.session.dispose(); App.session = null; }
       UI.loading(LEVELS[id], App.worldName(LEVELS[id])); await App.ready(id, opts);
       if (App.session) { App.session.dispose(); App.session = null; }
-      document.body.classList.remove('at-title'); App.session = App.make(id, opts); App.warm(); UI.loaded();
+      document.body.classList.remove('at-title'); App.session = App.make(id, opts); UI.progress(1); await App.warm(); UI.loaded();
       hud.bind(App.session.game);
       hud.setMode(App.session.spec.kind);
       hud.setLevel(App.session.spec.name);
@@ -68,7 +68,11 @@ const App = window.SD = {
   },
 
   // compile shaders and upload textures behind the loading screen, so the first steps do not stutter
-  warm() { const s = App.session; try { s.render(1 / 60, 1); resize(); renderer.compile(s.scene, camera); post.render(s.scene, camera, 0); } catch (e) { console.warn('warm-up', e); } },
+  // (compiled for the off-screen target they are drawn to, on the driver's own threads where the browser can)
+  async warm() {
+    const s = App.session, t = performance.now(), mark = (n) => { if (showDbg) console.info('load', n, Math.round(performance.now() - t)); }; App.warming = true; await new Promise((r) => setTimeout(r, 30)); try { s.render(1 / 60, 1); resize(); post._size(canvas.width, canvas.height); mark('update'); renderer.setRenderTarget(post.main); const p = renderer.compileAsync(s.scene, camera); renderer.setRenderTarget(null); await Promise.race([p, new Promise((r) => setTimeout(r, 15000))]); mark('shaders'); if (App.session === s) post.render(s.scene, camera, 0); } catch (e) { console.warn('warm-up', e); }
+    mark('first frame'); App.warming = false; last = performance.now(); App.warmMs = Math.round(performance.now() - t);
+  },
 
   // the title is a painting, so it is on screen at once; nothing heavy is loaded until a game starts
   title(initial) {
@@ -204,7 +208,7 @@ function frame(now) {
   const hintEl = document.getElementById('hint'); if (hintEl) hintEl.style.display = (inp.usingPad || inp.locked) ? 'none' : '';
   if (UI.active()) UI.update(inp);
   else if (s && !App.busy && inp.pausePressed) App.pause();
-  if (s) {
+  if (s && !App.warming) {
     const live = !App.paused && !UI.active() && !App.busy && !s.attract;
     if (live) s.advance(dt, inp);
     else s.acc = 0;
@@ -271,7 +275,7 @@ async function boot() {
   if (dev) {
     const used = Save.slots().findIndex((x) => x);
     Save.start(used >= 0 ? used : 0);
-    App.session = App.make(dev, await App.ready(dev)); App.warm(); UI.loaded();
+    const o = await App.ready(dev), t0 = performance.now(); App.session = App.make(dev, o); if (showDbg) console.info('load build', Math.round(performance.now() - t0)); await App.warm(); UI.loaded();
     hud.bind(App.session.game); hud.setMode(App.session.spec.kind); hud.setLevel(App.session.spec.name);
     hud.banner(App.session.spec.name, App.worldName(App.session.spec));
     Snd.music(App.session.def.music || 'meadow');

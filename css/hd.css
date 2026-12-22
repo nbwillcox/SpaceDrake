@@ -40,7 +40,7 @@ html, body { font-family: var(--f); }
 /* the title: painting behind, logo on the left */
 #ui.title { background: linear-gradient(90deg, rgba(20, 10, 44, .62), rgba(20, 10, 44, .12) 55%, transparent); justify-content: flex-start; padding-left: 5vw; box-sizing: border-box; }
 #ui.title .screen { background: none; border: 0; box-shadow: none; text-align: left; min-width: min(460px, 86vw); } #ui.title .sub { text-shadow: 0 2px 8px rgba(10, 4, 30, .9); opacity: .95; } #ui.title .logo, #ui.title h1 { font-size: clamp(48px, 7.4vw, 104px) !important; line-height: .95; letter-spacing: .01em; }
-#ui.title .logoimg { display: block; width: min(620px, 82vw); margin: 0 0 6px -10px; filter: drop-shadow(0 10px 22px rgba(10, 4, 30, .6)); }
+#ui.title .logoimg { display: block; width: min(620px, 46vw, 78vh); min-width: min(300px, 80vw); margin: 0 0 6px -10px; filter: drop-shadow(0 10px 22px rgba(10, 4, 30, .6)); }
 
 /* ---- loading */
 #load { position: fixed; inset: 0; z-index: 28; background: #140c28; opacity: 0; pointer-events: none; transition: opacity .45s; overflow: hidden; }

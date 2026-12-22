@@ -51,9 +51,9 @@ export function makeLiquid(world, liquid, look, opts = {}) {
         float edge = smoothstep(1.3, 0.0, dep), hot = clamp(veins * 1.15 + edge * 0.85 + smoothstep(0.6, 0.85, f) * 0.5, 0.0, 1.0);
         vec3 crust = vec3(0.045, 0.02, 0.018) * (0.6 + f);
         #ifdef LTEX
-          crust = texture2D(tLava, P * 0.07 + warp * 0.22).rgb * vec3(0.5, 0.3, 0.26); hot = max(hot * 0.8, smoothstep(0.35, 0.8, texture2D(tLava, P * 0.07 + warp * 0.22).r));
+          vec3 lt = texture2D(tLava, P * 0.07 + warp * 0.12).rgb; crust = lt * vec3(0.75, 0.6, 0.6); hot = clamp(smoothstep(0.42, 1.0, lt.r) * (0.62 + 0.5 * smoothstep(0.35, 0.7, f)) + edge * 0.45 + veins * 0.16, 0.0, 1.0);   // glowing cracks between dark plates
         #endif
-        diffuseColor.rgb = crust; lqE = mix(vec3(0.5, 0.03, 0.0), mix(vec3(2.6, 0.55, 0.04), vec3(4.2, 2.1, 0.5), smoothstep(0.65, 1.0, hot)), hot) * smoothstep(0.12, 0.6, hot) * (0.9 + 0.12 * sin(uTime * 1.3 + f * 9.0));
+        diffuseColor.rgb = crust; lqE = mix(vec3(0.5, 0.03, 0.0), mix(vec3(2.0, 0.36, 0.03), vec3(3.1, 1.25, 0.2), smoothstep(0.6, 1.0, hot)), hot) * smoothstep(0.12, 0.6, hot) * (0.9 + 0.12 * sin(uTime * 1.3 + f * 9.0));
         lqN = (ripple(P * 0.8 + warp * 2.0)) * 0.5;
       #elif defined(CLOUD)
         float cl = fbm(P * 0.035 + uTime * 0.012), c2 = fbm(P * 0.11 - uTime * 0.02 + cl); diffuseColor.rgb = mix(deep * 0.35 + 0.5, vec3(1.0), smoothstep(0.25, 0.7, cl * 0.6 + c2 * 0.4)); lqN = ripple(P * 0.09 + cl) * 0.7 + ripple(P * 0.3) * 0.25; lqA = 0.97; lqE = diffuseColor.rgb * 0.16;
