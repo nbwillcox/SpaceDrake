@@ -31,24 +31,31 @@ def fg_mask(a):
     return m
 
 
+def count_views(sheet):
+    """how many separate subjects stand side by side"""
+    im = Image.open(sheet).convert('RGB'); a = np.asarray(im.resize((im.width // 2, im.height // 2))); m = fg_mask(a); col = m.sum(0) > a.shape[0] * 0.012; lab, n = ndi.label(col)
+    if not n: return 0
+    w = ndi.sum(col, lab, range(1, n + 1)); return int((w > a.shape[1] * 0.02).sum())
+
+
 def split(sheet, outdir, id, mask=None, size=1024, pad=1.12):
     im = Image.open(sheet).convert('RGB'); a = np.asarray(im)
     m = fg_mask(a) if mask is None else (np.asarray(Image.open(mask).convert('L').resize(im.size)) > 110)
     H, W = m.shape
-    # four column ranges: cut where the column occupancy is lowest near each quarter
-    col = m.sum(0).astype(np.float32)
-    lab, n = ndi.label(col > H * 0.004)
-    cuts = [0]
-    for q in (1, 2, 3):
-        c0 = int(W * q / 4); r = int(W * 0.09)
-        seg = col[c0 - r:c0 + r] + np.abs(np.arange(-r, r)) * 0.02
-        cuts.append(c0 - r + int(np.argmin(seg)))
-    cuts.append(W)
+    # column ranges: cut where the occupancy is lowest near each boundary. Three-view sheets are front, back, side.
+    col = m.sum(0).astype(np.float32); nv = 3 if count_views(sheet) == 3 else 4; names = NAMES if nv == 4 else ['front', 'back', 'left']
+    if nv == 3:                                             # uneven spacing is common here: cut in the widest empty gaps
+        lab, n = ndi.label(col <= H * 0.004); g = sorted(((lab == k).sum(), int(np.where(lab == k)[0].mean())) for k in range(1, n + 1) if np.where(lab == k)[0].min() > 0 and np.where(lab == k)[0].max() < W - 1)[-2:]; cuts = [0] + sorted(x for _, x in g) + [W]
+    else:
+        cuts = [0]
+        for q in (1, 2, 3):
+            c0 = int(W * q / 4); r = int(W * 0.09); seg = col[c0 - r:c0 + r] + np.abs(np.arange(-r, r)) * 0.02; cuts.append(c0 - r + int(np.argmin(seg)))
+        cuts.append(W)
     parts = []
-    for i in range(4):
+    for i in range(nv):
         mm = np.zeros_like(m); mm[:, cuts[i]:cuts[i + 1]] = m[:, cuts[i]:cuts[i + 1]]
         lb, k = ndi.label(mm)
-        if not k: raise ValueError('empty view ' + NAMES[i])
+        if not k: raise ValueError('empty view ' + names[i])
         sz = ndi.sum(mm, lb, range(1, k + 1)); keep = [j + 1 for j in range(k) if sz[j] > sz.max() * 0.012]
         mm = np.isin(lb, keep)
         ys, xs = np.where(mm)
@@ -58,7 +65,10 @@ def split(sheet, outdir, id, mask=None, size=1024, pad=1.12):
     # views are resized so that every one has the same height, then share one square frame
     side = max(max(w * hmed / h for w, h in zip(ws, hs)), hmed) * pad
     out = {}
-    for nm, (mm, x0, x1, y0, y1), h in zip(NAMES, parts, hs):
+    for nm in NAMES:
+        p = os.path.join(outdir, '%s_%s.png' % (id, nm))
+        if os.path.exists(p): os.remove(p)
+    for nm, (mm, x0, x1, y0, y1), h in zip(names, parts, hs):
         s = (hmed / h) if 0.86 < h / hmed < 1.16 else 1.0
         rgba = np.dstack([a, (ndi.gaussian_filter(mm.astype(np.float32), 0.8) * 255).astype(np.uint8)])
         crop = Image.fromarray(rgba).crop((x0 - 2, y0 - 2, x1 + 3, y1 + 3))

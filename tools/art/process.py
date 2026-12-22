@@ -172,7 +172,7 @@ def rot_y(P, deg): a = np.radians(deg); c, s = np.cos(a), np.sin(a); return P @ 
 
 def process(id):
     c = BY.get(id) or {}; T = TWEAK.get(id, {}); src = os.path.join(RAW, id + '.glb')
-    if not os.path.exists(src): return None
+    if not os.path.exists(src) or os.path.getsize(src) < 999: return None
     m = load(src); P, uv, I = m['P'], m['uv'], m['I']
     if not T.get('noproj') and os.path.exists(os.path.join(ROOT, 'in', f'v_{id}_front.png')):
         from project import project

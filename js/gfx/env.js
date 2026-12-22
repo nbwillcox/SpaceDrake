@@ -38,21 +38,21 @@ export function shareUniforms(sh) { for (const k in U) sh.uniforms[k] = U[k]; }
 
 // ---- sky dome: a painted panorama (upper half of the sphere) over a gradient, with a sun and drifting cloud wisps
 const SKY_V = 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }';
-const SKY_F = `varying vec3 d; uniform sampler2D pano; uniform float hasPano, panoGain, sunSize, sunGlow, stars, uTime, drift; uniform vec3 top, bot, fog, sunCol, sunDir;
+const SKY_F = `varying vec3 d; uniform sampler2D pano; uniform float hasPano, panoGain, cut, sunSize, sunGlow, stars, uTime, drift; uniform vec3 top, bot, fog, sunCol, sunDir;
 float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 void main(){
   vec3 v = normalize(d); float h = v.y;
   vec3 c = mix(bot, top, smoothstep(0.0, 0.7, h));
   if (hasPano > 0.5) {
     float el = asin(clamp(h, -1.0, 1.0)) / 1.5707963;                       // 0 horizon .. 1 zenith
-    vec2 uv = vec2(atan(v.x, v.z) / 6.2831853 + 0.5 + uTime * drift, clamp(el, 0.004, 0.996));
+    vec2 uv = vec2(atan(v.x, v.z) / 6.2831853 + 0.5 + uTime * drift, mix(cut, 0.996, pow(max(el, 0.0), 0.86)));
     vec2 dx = dFdx(uv), dy = dFdy(uv); if (abs(dx.x) > 0.5) dx.x = 0.0; if (abs(dy.x) > 0.5) dy.x = 0.0;
     vec3 p = textureGrad(pano, uv, dx, dy).rgb * panoGain; c = mix(p, c * 1.0, smoothstep(0.8, 0.97, el));
   }
   if (stars > 0.0) { vec3 g = floor(v * 210.0); float s = hash(g); float tw = 0.6 + 0.4 * sin(uTime * 2.0 + s * 90.0); c += vec3(0.8, 0.9, 1.2) * step(0.9975, s) * tw * stars * smoothstep(0.05, 0.4, h); }
   float sd = max(dot(v, sunDir), 0.0);
   c += sunCol * (pow(sd, 900.0 / sunSize) * 9.0 + pow(sd, 60.0) * 0.35 * sunGlow + pow(sd, 7.0) * 0.16 * sunGlow);
-  c = mix(fog, c, smoothstep(-0.03, 0.13, h));                              // the horizon melts into the fog
+  c = mix(fog, c, smoothstep(-0.02, 0.1, h));                              // the horizon melts into the fog
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -61,7 +61,7 @@ export class Env {
   constructor(renderer, scene, theme, world, opts = {}) {
     this.r = renderer; this.scene = scene; const L = this.look = lookFor(world);
     const col = (c) => new THREE.Color(c);
-    scene.background = col(L.fog); scene.fog = new THREE.Fog(L.fog, opts.flight ? theme.fogNear * 1.6 : theme.fogNear * (L.fogN || 1), (opts.flight ? theme.fogFar * 2.2 : theme.fogFar * (L.fogF || 1)));
+    scene.background = col(L.fog); scene.fog = new THREE.Fog(L.fog, opts.flight ? theme.fogNear * 1.6 : theme.fogNear * (L.fogN || 1), (opts.flight ? theme.fogFar * 2.2 : theme.fogFar * (L.fogF || 1.5)));
     const dir = this.sunDir = new THREE.Vector3(...L.sunDir).normalize();
     U.uSunDir.value.copy(dir); U.uFogSun.value.set(L.fogSun || L.sun); U.uFogSunAmt.value = L.fogSunAmt === undefined ? 0.5 : L.fogSunAmt; U.uRim.value.set(L.rim || 0x5a7a9a);
     U.uFogH.value.set(opts.baseY || 0, L.fogLow || 0, L.fogLowH || 12);
@@ -76,7 +76,7 @@ export class Env {
     // sky
     const pano = tex('sky_' + (LOOK_OF[world] || 'mossgate'));
     this.skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false, toneMapped: false, vertexShader: SKY_V, fragmentShader: SKY_F,
-      uniforms: { pano: { value: pano }, hasPano: { value: pano ? 1 : 0 }, panoGain: { value: L.skyGain || 1 }, top: { value: col(L.skyTop) }, bot: { value: col(L.skyBot) }, fog: { value: scene.fog.color }, sunCol: { value: col(L.sunDisc || L.sun) }, sunDir: { value: dir }, sunSize: { value: L.sunSize || 1 }, sunGlow: { value: L.sunGlow === undefined ? 1 : L.sunGlow }, stars: { value: L.stars || 0 }, uTime: U.uTime, drift: { value: L.drift === undefined ? 0.0006 : L.drift } } });
+      uniforms: { pano: { value: pano }, hasPano: { value: pano ? 1 : 0 }, panoGain: { value: L.skyGain || 1 }, cut: { value: L.skyCut === undefined ? 0.2 : L.skyCut }, top: { value: col(L.skyTop) }, bot: { value: col(L.skyBot) }, fog: { value: scene.fog.color }, sunCol: { value: col(L.sunDisc || L.sun) }, sunDir: { value: dir }, sunSize: { value: L.sunSize || 1 }, sunGlow: { value: L.sunGlow === undefined ? 1 : L.sunGlow }, stars: { value: L.stars || 0 }, uTime: U.uTime, drift: { value: L.drift === undefined ? 0.0006 : L.drift } } });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(300, 48, 24), this.skyMat); this.sky.frustumCulled = false; this.sky.renderOrder = 900; scene.add(this.sky);   // drawn after the solid world: only the visible part costs anything
     // reflections and ambient colour baked from this very sky
     const es = new THREE.Scene(), em = this.skyMat.clone(); em.uniforms = Object.assign({}, this.skyMat.uniforms, { sunSize: { value: 40 }, sunGlow: { value: 0.6 }, stars: { value: 0 } });

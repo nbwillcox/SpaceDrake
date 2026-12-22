@@ -115,6 +115,9 @@ def gen(ids):
     print('DONE tex', flush=True)
 
 
+GRADE = {'g_dirt': (0.5, (0.98, 0.94, 0.86)), 's_plates': (0.5, (1.3, 1.25, 1.2)), 's_slates': (0.75, 1.1), 's_blocks': (1.0, (1.18, 1.14, 1.12)), 's_brick': (0.82, 0.95), 'g_grass': (0.85, (0.95, 0.95, 0.95)), 'g_meadow': (0.8, (0.8, 0.97, 0.8)), 'g_cliff': (1.1, (1.28, 1.2, 1.12)), 'sky_mossgate': (1.55, (1.02, 1.12, 1.3)), 's_planks': (0.95, (1.3, 1.25, 1.2)), 's_rooftiles': (0.9, 1.05)}
+
+
 def normal_from(im, k):
     a = np.asarray(im.convert('RGB')).astype(np.float32) / 255; l = a @ np.array([0.35, 0.5, 0.15], np.float32); H = np.zeros_like(l)
     for s, w in ((1.2, 0.5), (3, 0.9), (8, 1.4)): H += w * (ndi.gaussian_filter(l, s * 0.5, mode='wrap') - ndi.gaussian_filter(l, s * 6, mode='wrap'))
@@ -131,10 +134,14 @@ def post(ids):
         im = Image.open(src).convert('RGB')
         if i in T:
             a = np.asarray(im).astype(np.float32) / 255; low = np.dstack([ndi.gaussian_filter(a[..., c], 150, mode='wrap') for c in range(3)]); a = np.clip(a - (low - low.mean((0, 1))) * 0.75, 0, 1)   # even out blotches that would show the repeat
+            n = 28                                          # spread any leftover step at the borders over a few pixels
+            for ax in (0, 1):
+                b = np.moveaxis(a, ax, 0); d = ndi.gaussian_filter1d(b[0] - b[-1], 3, axis=0, mode='wrap') / 2; r = np.linspace(1, 0, n)[:, None, None]; b[:n] -= d[None] * r; b[-n:] += d[None] * r[::-1]
+            gsat, gmul = GRADE.get(i, (1, 1)); l = a.mean(2, keepdims=True); a = np.clip((l + (a - l) * gsat) * np.array(gmul), 0, 1)
             im = Image.fromarray((a * 255).astype(np.uint8)); open(os.path.join(AS, 'tex', i + '_c.webp'), 'wb').write(webp(im, 80)); open(os.path.join(AS, 'tex', i + '_n.webp'), 'wb').write(webp(normal_from(im, T[i][2]).resize((512, 512), Image.LANCZOS), 82))
             up[i + '_c'] = {'f': f'tex/{i}_c.webp'}; up[i + '_n'] = {'f': f'tex/{i}_n.webp', 'srgb': 0}
         elif i in SKIES:
-            a = np.asarray(im).astype(np.float32); h, w = a.shape[:2]; b = int(w * 0.12); ov = a[:, :b] * np.linspace(0, 1, b)[None, :, None] + a[:, -b:] * np.linspace(1, 0, b)[None, :, None]; a = np.concatenate([ov, a[:, b:-b]], 1); im = Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize((2048, 768), Image.LANCZOS)
+            a = np.asarray(im).astype(np.float32); h, w = a.shape[:2]; b = int(w * 0.12); gs, gm = GRADE.get(i, (1.15, 1.0)); l = a.mean(2, keepdims=True); a = (l + (a - l) * gs) * np.array(gm); ov = a[:, :b] * np.linspace(0, 1, b)[None, :, None] + a[:, -b:] * np.linspace(1, 0, b)[None, :, None]; a = np.concatenate([ov, a[:, b:-b]], 1); im = Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize((2048, 768), Image.LANCZOS)
             open(os.path.join(AS, 'tex', i + '.webp'), 'wb').write(webp(im.transpose(Image.FLIP_TOP_BOTTOM), 84)); up[i] = {'f': f'tex/{i}.webp', 'clampY': 1}
         elif i == 'logo':
             m = mask(put_in(src, 'logo.png'), 'tmp/mi'); al = Image.open(m[0]).convert('L').resize(im.size); os.remove(m[0]); q = im.convert('RGBA'); q.putalpha(al); q = q.crop(al.point(lambda v: 255 if v > 40 else 0).getbbox()); q.thumbnail((1100, 700), Image.LANCZOS); open(os.path.join(AS, 'ui', 'logo.webp'), 'wb').write(webp(q, 88))

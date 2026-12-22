@@ -10,7 +10,7 @@ const pass = (frag, uniforms, defines) => new THREE.ShaderMaterial({ vertexShade
 
 const DOWN = `varying vec2 vUv; uniform sampler2D tex; uniform vec2 px; uniform float first; uniform float knee;
 vec3 s(vec2 o){ return texture2D(tex, vUv + o * px).rgb; }
-vec3 tame(vec3 c){ return c / (1.0 + max(c.r, max(c.g, c.b)) * 0.12 * first); }
+vec3 tame(vec3 c){ c = min(c, 14.0); return c / (1.0 + max(c.r, max(c.g, c.b)) * 0.12 * first); }
 void main(){
   vec3 a = tame(s(vec2(-1.,-1.))) + tame(s(vec2(1.,-1.))) + tame(s(vec2(-1.,1.))) + tame(s(vec2(1.,1.)));
   vec3 b = tame(s(vec2(0.))) * 4.0 + (tame(s(vec2(-2.,0.))) + tame(s(vec2(2.,0.))) + tame(s(vec2(0.,-2.))) + tame(s(vec2(0.,2.)))) ;
@@ -58,13 +58,8 @@ void main(){ vec2 st = (sun - vUv) / 22.0 * 0.75, uv = vUv + st * h(gl_FragCoord
   gl_FragColor = vec4(c / tw * fall * amt, 1.0); }`;
 const FINAL = `varying vec2 vUv; uniform sampler2D tex; uniform sampler2D bloom; uniform sampler2D ao; uniform sampler2D rays;
 uniform float exposure, bloomAmt, vig, sat, con, time, aoAmt, hurt, speed; uniform vec3 lift, gain, rayCol; uniform vec2 px;
-vec3 agx(vec3 c){
-  const mat3 mi = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
-  c = mi * max(c, 1e-6); c = clamp((log2(c) + 10.2) / 13.6, 0.0, 1.0);
-  vec3 x2 = c * c, x4 = x2 * x2;
-  return 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
-}
-vec3 agxOut(vec3 c){ const mat3 mo = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116); return mo * c; }
+// Khronos PBR Neutral: keeps the painted colours saturated and only rolls off the highlights, with a soft shoulder of our own
+vec3 tone(vec3 c){ float x = min(c.r, min(c.g, c.b)), off = x < 0.08 ? x - 6.25 * x * x : 0.04; c -= off; float p = max(c.r, max(c.g, c.b)); if (p < 0.62) return c; float d = 1.0 - 0.62, np = 1.0 - d * d / (p + d - 0.62); c *= np / p; return mix(c, vec3(np), 1.0 - 1.0 / (0.12 * (p - np) + 1.0)); }
 vec3 get(vec2 uv){
 #ifdef USE_FXAA
   vec3 m = texture2D(tex, uv).rgb, a = texture2D(tex, uv + vec2(-px.x, -px.y)).rgb, b = texture2D(tex, uv + vec2(px.x, -px.y)).rgb, c = texture2D(tex, uv + vec2(-px.x, px.y)).rgb, d = texture2D(tex, uv + px).rgb;
@@ -81,7 +76,7 @@ vec3 get(vec2 uv){
 }
 void main(){
   vec2 c = vUv - 0.5; float r2 = dot(c, c);
-  vec3 col = get(vUv);
+  vec3 col = min(get(vUv), 30.0);
   // a trace of colour separation toward the edges while charging
   if (speed > 0.01) { vec2 o = c * r2 * 0.035 * speed; col.r = mix(col.r, texture2D(tex, vUv + o).r, 0.8); col.b = mix(col.b, texture2D(tex, vUv - o).b, 0.8); }
 #ifdef USE_AO
@@ -94,12 +89,11 @@ void main(){
   col += texture2D(bloom, vUv).rgb * bloomAmt;
 #endif
   col *= exposure;
-  col = agx(col);
+  col = pow(max(tone(max(col, 0.0)), 0.0), vec3(1.0 / 2.2));
   // look: lift / gain per world, then contrast around middle grey and saturation
   col = col * gain + lift * (1.0 - col);
   col = (col - 0.46) * con + 0.46;
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722)); col = mix(vec3(l), col, sat);
-  col = agxOut(col);
   col *= 1.0 - vig * smoothstep(0.12, 0.62, r2);
   col = mix(col, vec3(0.75, 0.06, 0.05), hurt * smoothstep(0.08, 0.5, r2));
   col += (fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;

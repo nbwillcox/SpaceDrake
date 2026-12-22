@@ -9,6 +9,12 @@ SEED = {}   # id -> retry seed, from seeds.json
 sf = os.path.join(ROOT, 'seeds.json')
 if os.path.exists(sf): SEED = json.load(open(sf))
 
+EDIT = {
+    'wick': 'Remove all four wings completely. Keep the round purple head, eyes, antennae, arms, feet and the glowing yellow belly exactly the same.',
+    'windmill': 'Remove the four sail blades and their wooden axle completely from the windmill, leaving only the tower house. Show the clean red roof and white wall where they were.',
+    'sails': 'Show only the four-bladed sail wheel with its round hub, exact flat front view, blades in an X shape. Remove the wooden tower and base below it completely.',
+}
+
 def move(f, dst):
     if os.path.exists(dst): os.remove(dst)
     shutil.move(f, dst)
@@ -23,6 +29,10 @@ def sheet(c):
     dst = os.path.join(D['sheet'], c['id'] + '.png'); src = os.path.join(D['concept'], c['id'] + '.png')
     if os.path.exists(dst) or not os.path.exists(src): return False
     n = put_in(src, 'c_' + c['id'] + '.png')
+    if c['id'] in EDIT:                                    # tidy the concept first (take away parts that are separate models)
+        e = os.path.join(D['concept'], c['id'] + '_edit.png')
+        if not os.path.exists(e): move(q21(EDIT[c['id']] + ' Keep everything else identical. Plain solid light grey background, soft even studio lighting, no text.', 'tmp/e_' + c['id'], [n], seed=3 + SEED.get(c['id'], 0))[0], e)
+        n = put_in(e, 'c_' + c['id'] + '.png')
     if c['id'] == 'cinder':   # approved turnaround, minus the wings (they are a separate model)
         s0 = put_in(os.path.join(OUT, 't4', 'sheet_00001_.png'), 'cinder_sheet.png')
         move(q21('Remove the wings completely from the dragon in all four views. Where the wings were, show the smooth teal scaled shoulders and back. Keep everything else exactly identical: pose, position, size, colours, horns, mane, tail, four views in one row, plain light grey background.', 'tmp/s_cinder', [s0], seed=11 + SEED.get('cinder', 0), w=2048, h=640)[0], dst); return True
@@ -33,8 +43,14 @@ def sheet(c):
     p = (f"Turnaround model sheet of the exact same 3D {what} from the reference image: four complete views side by side in one row, equal size, aligned on the same ground line, clearly separated by empty space. "
          f"First: front view. Second: {side}. Third: back view from directly behind. Fourth: {rside}. Identical design, colours and proportions in every view, orthographic camera at mid height.{wings} "
          "Plain solid light grey background, soft even studio lighting, no shadows, no text, no labels.")
-    w, h = (2304, 640) if c['size'][0] in ('w', 'm', 'd') else (2048, 704)
-    move(q21(p, 'tmp/s_' + c['id'], [n], seed=7 + SEED.get(c['id'], 0) * 13, w=w, h=h)[0], dst); return True
+    w, h = (2560, 640) if c['size'][0] in ('w', 'm', 'd') else (2048, 704)
+    from split import count_views
+    best = None
+    for k in range(2):                                      # prefer four views; three (front, back, side) also work
+        f = q21(p, 'tmp/s_' + c['id'], [n], seed=7 + SEED.get(c['id'], 0) * 13 + k * 101, w=w, h=h)[0]; nv = count_views(f)
+        if nv == 4: best = f; break
+        print('  ', c['id'], 'try', k, 'gave', nv, 'views', flush=True); best = best or f
+    move(best, dst); return True
 
 def views(c):
     from split import split
@@ -47,7 +63,7 @@ def views(c):
 def mesh(c):
     from mesh3d import views_to_glb
     dst = os.path.join(D['raw'], c['id'] + '.glb')
-    if os.path.exists(dst): return False
+    if os.path.exists(dst) or c['id'].startswith('gem'): return False      # gems are cut exactly in gems.py
     v = views(c)
     if not v: return False
     k = c['kind']; res = c.get('res') or (1536 if c['id'] in ('cinder', 'cinderwing') else 1024 if k in ('char', 'enemy', 'boss', 'land') else 512)
@@ -55,7 +71,8 @@ def mesh(c):
     move(f[0], dst); return True
 
 if __name__ == '__main__':
-    st = sys.argv[1]; ids = sys.argv[2:] or IDS; fn = dict(concept=concept, sheet=sheet, mesh=mesh)[st]
+    st = sys.argv[1]; ids = sys.argv[2:] or IDS; xf = os.path.join(ROOT, 'extra.txt'); ids = ids + ([] if st == "mesh" and "cinder" in ids else open(xf).read().split() if os.path.exists(xf) else [])   # redo list joins the next wave
+    fn = None; fn = dict(concept=concept, sheet=sheet, mesh=mesh)[st]
     for i in ids:
         if i not in BY: print('?', i); continue
         t = time.time()

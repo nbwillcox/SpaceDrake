@@ -53,12 +53,12 @@ const gemMats = {};
 const GEM_COL = { 1: [0xff1838, 0xff8090], 2: [0x10d860, 0xa0ffb8], 5: [0x1a78ff, 0x9fd8ff], 10: [0xffa808, 0xfff0a0], 25: [0xa028ff, 0xe8b0ff] };
 function gemMat(v) {
   if (gemMats[v]) return gemMats[v]; const [a, b] = GEM_COL[v];
-  const m = new THREE.MeshPhysicalMaterial({ color: a, roughness: 0.07, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.7, flatShading: true, ior: 2.0, specularIntensity: 1 }); m.userData.keep = true;
+  const m = new THREE.MeshPhysicalMaterial({ color: a, roughness: 0.07, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.05, flatShading: true, ior: 2.0, specularIntensity: 1 }); m.userData.keep = true;
   m.onBeforeCompile = (sh) => { shareUniforms(sh); sh.uniforms.gA = { value: new THREE.Color(a) }; sh.uniforms.gB = { value: new THREE.Color(b) };
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 gA, gB; uniform float uTime;')
       // light bouncing about inside: facets flash as the stone turns
       .replace('#include <emissivemap_fragment>', `{ vec3 V = normalize(vViewPosition), rf = refract(-V, normal, 0.62), r2 = reflect(rf, -normal); float fa = pow(max(dot(normalize(r2 + vec3(0.2, 0.5, 0.3)), vec3(0.3, 0.8, 0.52)), 0.0), 3.0), fr = 1.0 - max(dot(normal, V), 0.0);
-        float tw = pow(abs(sin(dot(normal, vec3(7.0, 11.0, 5.0)) + uTime * 1.4)), 26.0); totalEmissiveRadiance += gA * (0.22 + 0.75 * fa) + gB * (pow(fr, 3.0) * 0.5 + tw * 1.5); }`); };
+        float tw = pow(abs(sin(dot(normal, vec3(7.0, 11.0, 5.0)) + uTime * 1.4)), 26.0); totalEmissiveRadiance += gA * (0.16 + 0.8 * fa) + gB * (pow(fr, 4.0) * 0.22 + tw * 1.3); }`); };
   m.customProgramCacheKey = () => 'gem'; return (gemMats[v] = m);
 }
 
@@ -342,9 +342,19 @@ export function makeFlightTarget(heavy) {
 export function makeFlightRock(r) { const s = still('skyisland'); if (!s) return null; const S = sizeOf('skyisland'), k = r * 2.3 / Math.max(S.x, S.z); s.scale.setScalar(k); s.position.y = -S.y * k * 0.55; const g = G(s); g.rotation.y = R() * TAU; return g; }
 
 // ---------------------------------------------------------------- little lights and creatures
+// a clear insect wing: veined, iridescent at the rim, drawn on a leaf-shaped card
+let _iw = null;
+function insectWing(w, h, c = 0xdff4ff) {
+  _iw = _iw || new THREE.PlaneGeometry(1, 1, 6, 2).translate(0.5, 0, 0);
+  const m = new THREE.Mesh(_iw, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(c) } }, vertexShader: 'varying vec2 v; varying vec3 n; void main(){ v = uv; vec3 p = position; p.z += sin(uv.x * 2.6) * 0.06; vec4 m = modelViewMatrix * vec4(p, 1.0); n = m.xyz; gl_Position = projectionMatrix * m; }',
+    fragmentShader: 'varying vec2 v; varying vec3 n; uniform vec3 c; void main(){ float x = v.x, y = (v.y - 0.5) * 2.0; float w = pow(x, 0.45) * pow(max(1.0 - x, 0.0), 0.32) * 1.22; float d = w - abs(y); if (d < 0.0) discard; float vein = smoothstep(0.05, 0.0, abs(fract((y / max(w, 0.05)) * 2.5 + 0.5) - 0.5)) * 0.5 + smoothstep(0.03, 0.0, abs(fract(x * 5.0 + y * 0.6) - 0.5)) * 0.25; float rim = smoothstep(0.14, 0.0, d); vec3 ir = 0.5 + 0.5 * cos(6.2831 * (vec3(0.0, 0.33, 0.67) + x * 1.2 + y * 0.4)); gl_FragColor = vec4(mix(c, ir * 1.3, 0.3) * (1.0 + rim), 0.26 + vein * 0.35 + rim * 0.5); }' }));
+  m.scale.set(w, h, w); return m;
+}
 export function makeWick() {
-  const c = rigged('wick', { glow: 1 }); if (!c) return null; const g = new THREE.Group(), b = c.bones, k = 0.42 / 0.55; c.root.scale.setScalar(k); c.root.position.y = -0.16; g.add(c.root); const core = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffe27a })); core.position.set(0, -0.05, -0.05); const halo = glow(0xffd860, 0.9, 1); halo.position.z = -0.05; g.add(core, halo);
-  const wl = new THREE.Group(), wr = new THREE.Group(); g.userData = { core, halo, wl, wr }; g.userData.light = { color: 0xffd070, i: 5, d: 6, y: 0 }; g.userData.anim = (t) => { const f = Math.sin(t * 42) * 0.55; if (b.wl) { b.wl.rotation.z = f; b.wr.rotation.z = -f; } }; return g;
+  const b = still('wick', { glow: 1.6, rim: 0.6 }); if (!b) return null; const S = sizeOf('wick'), g = new THREE.Group(), k = 0.5 / S.y, body = G(b); b.position.y = -S.y * 0.42; body.scale.setScalar(k); g.add(body);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); core.position.set(0, -0.08, 0.02); core.scale.set(1.05, 1, 0.95); const halo = glow(0xffd860, 0.9, 1); halo.position.z = -0.05; g.add(core, halo);
+  const wl = at(new THREE.Group(), 0.03, 0.04, -0.07), wr = at(new THREE.Group(), -0.03, 0.04, -0.07); for (const [q, s] of [[wl, 1], [wr, -1]]) { const up = insectWing(0.34, 0.17), lo = insectWing(0.24, 0.13); up.rotation.z = 0.32; lo.rotation.z = -0.42; const f = new THREE.Group(); f.scale.x = s; f.add(up, lo); q.add(f); } g.add(wl, wr);
+  g.userData = { core, halo, wl, wr }; g.userData.light = { color: 0xffd070, i: 5, d: 6, y: 0 }; g.userData.anim = (t) => { body.rotation.z = Math.sin(t * 2.3) * 0.09; body.position.y = Math.sin(t * 5) * 0.012; }; return g;
 }
 export function makeMoth() {
   const c = rigged('moth', { glow: 1.4, rim: 0.8 }); if (!c) return null; const g = G(c.root, glow(0x9fe8ff, 0.8, 0.2)), b = c.bones; c.root.position.y = -sizeOf('moth').y / 2; g.userData.wl = b.wl || new THREE.Group(); g.userData.wr = b.wr || new THREE.Group(); return g;

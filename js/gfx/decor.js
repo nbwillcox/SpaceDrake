@@ -5,13 +5,11 @@ import { model, has, tex } from './assets.js';
 import { pbr } from './mat.js';
 import { Q } from './quality.js';
 import { still } from './rig.js';
-import { STRUCTURES } from './looks.js';
+import { STRUCTURES, plantFor } from './looks.js';
 import { glow } from '../art/props2.js';
 
 const FOLIAGE = { pine: { wind: 0.16, windH: 5.4, trans: 0.35 }, oak: { wind: 0.13, windH: 4.3, trans: 0.4 }, blossom: { wind: 0.14, windH: 4.5, trans: 0.5 }, charred: { wind: 0.05, windH: 4.6, glow: 3 }, gnarled: { wind: 0.06, windH: 4.8 }, glowtree: { wind: 0.12, windH: 4.8, glow: 2.6, trans: 0.3 }, fern: { wind: 0.09, windH: 0.8, trans: 0.4 }, flowers: { wind: 0.08, windH: 0.6, trans: 0.4 }, mushroom: { wind: 0.02, windH: 1.1 }, lavarock: { glow: 3 }, embercrystals: { glow: 2.6, rough: 0.35 }, crystals: { glow: 2.0, rough: 0.3 }, lamppost: { glow: 5 } };
 const FAR = { fern: 38, flowers: 42, mushroom: 60 };   // small things vanish early
-
-export function plantFor(k, look) { return STRUCTURES[k] || (k in look.plants ? look.plants[k] : null); }
 
 export function hdDecor(spec, theme, look) {
   if (!tex('s_blocks_c')) return null;

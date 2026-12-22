@@ -18,3 +18,14 @@ def biped(leg=0.2, hx=0.4, head=0.62, ax=0.55, ay=0.5, az=0.0, tail=None, fore=N
     if tail: J['tail'] = ('body', 0) + tail
     return J
 RIG = {}
+
+RIG['cinder'] = dict(
+    joints={'body': (None, 0, .375, .28), 'chest': ('body', 0, .37, .42), 'neck': ('chest', 0, .49, .53), 'head': ('neck', 0, .67, .58), 'jaw': ('head', 0, .655, .74),
+            'legFL': ('chest', .5, .325, .57), 'shinFL': ('legFL', .5, .16, .58), 'legFR': ('chest', -.5, .325, .57), 'shinFR': ('legFR', -.5, .16, .58),
+            'legBL': ('body', .72, .31, .13), 'shinBL': ('legBL', .74, .15, .04), 'legBR': ('body', -.72, .31, .13), 'shinBR': ('legBR', -.74, .15, .04),
+            'tail1': ('body', 0, .31, -.07), 'tail2': ('tail1', 0, .195, -.26), 'tail3': ('tail2', 0, .115, -.455), 'tail4': ('tail3', 0, .085, -.64), 'tail5': ('tail4', 0, .11, -.81)},
+    tips={'head': [(0, .74, .82), (0, .86, .45), (.4, .95, .3), (-.4, .95, .3)], 'jaw': [(0, .625, .93)], 'neck': [(0, .67, .58)], 'shinFL': [(.5, .03, .62)], 'shinFR': [(-.5, .03, .62)], 'shinBL': [(.74, .03, .12)], 'shinBR': [(-.74, .03, .12)], 'tail5': [(0, .2, -.95)], 'body': [(0, .37, .42), (0, .34, .1)], 'chest': [(0, .5, .53), (0, .3, .5)]},
+    radius={'body': .11, 'chest': .12, 'neck': .07, 'head': .1, 'jaw': .015, 'legFL': .055, 'legFR': .055, 'shinFL': .045, 'shinFR': .045, 'legBL': .085, 'legBR': .085, 'shinBL': .045, 'shinBR': .045, 'tail1': .07, 'tail2': .05, 'tail3': .035, 'tail4': .025, 'tail5': .04},
+    limits={'jaw': lambda x, y, z: ((y < .652) & (z > .66)).astype(float) * 3 + 1e-9, 'legFL': lambda x, y, z: (x > 0) + 1e-6, 'legFR': lambda x, y, z: (x < 0) + 1e-6, 'shinFL': lambda x, y, z: (x > 0) + 1e-6, 'shinFR': lambda x, y, z: (x < 0) + 1e-6, 'legBL': lambda x, y, z: (x > .12) + 1e-6, 'legBR': lambda x, y, z: (x < -.12) + 1e-6, 'shinBL': lambda x, y, z: (x > .12) + 1e-6, 'shinBR': lambda x, y, z: (x < -.12) + 1e-6,
+            'tail1': lambda x, y, z: (z < .1) + 1e-6, 'tail2': lambda x, y, z: (z < -.05) + 1e-6, 'head': lambda x, y, z: (y > .55) + 1e-6, 'neck': lambda x, y, z: (y > .38) + 1e-6},
+    smooth=14, points={'shoulder': (.42, .5, .36)})

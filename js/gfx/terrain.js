@@ -89,10 +89,12 @@ float lumi(vec3 c){ return dot(c, vec3(0.33, 0.5, 0.17)); }`)
   #ifdef GTRI
     vec3 bw = pow(abs(wn), vec3(4.0)); bw.y *= 0.4; bw /= bw.x + bw.y + bw.z;
     vec3 cR = texture2D(t_rock, vW.zy * 0.14).rgb * bw.x + texture2D(t_rock, vW.xy * 0.14).rgb * bw.z + texture2D(t_rock, uv * 0.14).rgb * bw.y;
+    // a second, much larger copy takes over with distance, so far cliffs never show a grid
+    vec3 cR2 = texture2D(t_rock, vW.zy * vec2(0.037, 0.045) + 0.31).rgb * bw.x + texture2D(t_rock, vW.xy * vec2(0.037, 0.045) + 0.17).rgb * bw.z + texture2D(t_rock, uv * 0.04).rgb * bw.y; cR = mix(cR, cR2, 0.3 + 0.6 * smoothstep(18.0, 60.0, length(vViewPosition)));
   #else
     vec3 bw = abs(wn.x) > abs(wn.z) ? vec3(1., 0., 0.) : vec3(0., 0., 1.); vec3 cR = texture2D(t_rock, abs(wn.x) > abs(wn.z) ? vW.zy * 0.14 : vW.xy * 0.14).rgb;
   #endif
-  float wR = smoothstep(0.2, 0.32, slope + (lumi(cR) - 0.35) * 0.14 + (n2 - 0.5) * 0.1); c = mix(c, cR * (0.86 + 0.28 * n1), wR);
+  float wR = smoothstep(0.23, 0.36, slope + (lumi(cR) - 0.35) * 0.14 + (n2 - 0.5) * 0.1); float str = gn(vec2(vW.y * 0.55 + n1 * 3.0, n1 * 2.0)); cR *= 0.92 + 0.34 * str + 0.22 * (n1 - 0.5); cR = mix(cR, cA * 0.9, smoothstep(0.6, 0.9, n2 + (0.55 - slope) * 0.9) * 0.75); c = mix(c, cR, wR);
   c *= 0.86 + 0.3 * n1 * n2 + 0.12 * vWt.y;
   #ifdef GN
     vec3 q; vec2 nA = texture2D(n_a, uv * 0.24).xy * 2.0 - 1.0, nB = texture2D(n_b, uv * 0.21 + 0.13).xy * 2.0 - 1.0, nP = texture2D(n_path, uv * 0.2).xy * 2.0 - 1.0, nS = texture2D(n_sand, uv * 0.23).xy * 2.0 - 1.0;
@@ -142,8 +144,8 @@ export class Grass {
     const near = this.boxes.filter((b) => b.max[0] > tx * S - 1 && b.min[0] < tx * S + S + 1 && b.max[2] > tz * S - 1 && b.min[2] < tz * S + S + 1);
     let cx = 0, cz = 0;
     for (let i = 0; i < this.per; i++) {
-      if (i % 7 === 0) { cx = r() * S; cz = r() * S; }                     // blades grow in clumps
-      const x = tx * S + cx + (r() - 0.5) * 0.9, z = tz * S + cz + (r() - 0.5) * 0.9, h = this._ok(x, z), a = r() * 6.283, sc = 0.65 + r() * 0.75; if (h < -90 || h === -1) continue;
+      if (i % 5 === 0) { cx = r() * S; cz = r() * S; }                     // blades grow in clumps
+      const x = tx * S + cx + (r() - 0.5) * 1.5, z = tz * S + cz + (r() - 0.5) * 1.5, h = this._ok(x, z), a = r() * 6.283, sc = 0.65 + r() * 0.75; if (h < -90 || h === -1) continue;
       let bad = false; for (const b of near) if (x > b.min[0] - 0.1 && x < b.max[0] + 0.1 && z > b.min[2] - 0.1 && z < b.max[2] + 0.1 && b.max[1] > h + 0.05 && b.min[1] < h + 0.6) { bad = true; break; } if (bad) continue;
       const c = Math.cos(a) * sc, s = Math.sin(a) * sc, hh = this.L.h * sc * (0.8 + r() * 0.5) / 0.42;
       e[0] = c; e[1] = 0; e[2] = -s; e[3] = 0; e[4] = 0; e[5] = hh; e[6] = 0; e[7] = 0; e[8] = s; e[9] = 0; e[10] = c; e[11] = 0; e[12] = x; e[13] = h - 0.03; e[14] = z; e[15] = 1;
@@ -164,7 +166,7 @@ export class Grass {
 function blade(seg) {
   // three crossed tufts of tapering blades, in one small mesh
   const P = [], I = [], add = (ox, oz, a, h, w, bend) => { const b = P.length / 3, c = Math.cos(a), s = Math.sin(a); for (let i = 0; i <= seg; i++) { const t = i / seg, ww = w * (1 - t * t * 0.92), y = h * t, off = bend * t * t; for (const q of i === seg ? [0] : [-1, 1]) P.push(ox + c * ww * q + s * off, y, oz - s * ww * q + c * off); } for (let i = 0; i < seg - 1; i++) { const k = b + i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } const k = b + (seg - 1) * 2; I.push(k, k + 1, k + 2); };
-  add(0, 0, 0.2, 0.42, 0.028, 0.12); add(0.09, 0.05, 2.1, 0.34, 0.025, 0.15); add(-0.08, 0.06, 4.0, 0.38, 0.026, 0.1); add(0.02, -0.09, 5.4, 0.3, 0.024, 0.16);
+  add(0, 0, 0.2, 0.42, 0.02, 0.14); add(0.1, 0.05, 2.1, 0.33, 0.018, 0.17); add(-0.09, 0.07, 4.0, 0.38, 0.019, 0.12); add(0.03, -0.11, 5.4, 0.29, 0.017, 0.18); add(-0.12, -0.06, 1.1, 0.25, 0.017, 0.13);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const N = new Float32Array(P.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); return g;
 }
 function grassMat(L) {
@@ -184,7 +186,7 @@ function grassMat(L) {
       .replace('#include <map_fragment>', 'diffuseColor.rgb = mix(g0, mix(g1, g2, clamp(vV, 0.0, 1.0) * 0.55), vT * 0.85 + 0.1);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * gGlow * vT * vT;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);')
-      .replace('#include <opaque_fragment>', `{ float back = pow(clamp(dot(normalize(vViewPosition), -(viewMatrix * vec4(uSunDir, 0.0)).xyz) * 0.5 + 0.5, 0.0, 1.0), 3.0); outgoingLight += diffuseColor.rgb * uFogSun * back * vT * 0.55; outgoingLight *= 0.55 + 0.45 * vT; }
+      .replace('#include <opaque_fragment>', `{ float back = pow(clamp(dot(normalize(vViewPosition), -(viewMatrix * vec4(uSunDir, 0.0)).xyz) * 0.5 + 0.5, 0.0, 1.0), 3.0); outgoingLight += diffuseColor.rgb * uFogSun * back * vT * 0.55; outgoingLight *= 0.78 + 0.32 * vT; }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'grass'; return m;

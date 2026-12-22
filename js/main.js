@@ -54,7 +54,7 @@ const App = window.SD = {
       UI.close(); if (App.session) { App.session.dispose(); App.session = null; }
       UI.loading(LEVELS[id], App.worldName(LEVELS[id])); await App.ready(id, opts);
       if (App.session) { App.session.dispose(); App.session = null; }
-      App.session = App.make(id, opts); App.warm(); UI.loaded();
+      document.body.classList.remove('at-title'); App.session = App.make(id, opts); App.warm(); UI.loaded();
       hud.bind(App.session.game);
       hud.setMode(App.session.spec.kind);
       hud.setLevel(App.session.spec.name);
@@ -70,16 +70,12 @@ const App = window.SD = {
   // compile shaders and upload textures behind the loading screen, so the first steps do not stutter
   warm() { const s = App.session; try { s.render(1 / 60, 1); resize(); renderer.compile(s.scene, camera); post.render(s.scene, camera, 0); } catch (e) { console.warn('warm-up', e); } },
 
-  async title(initial) {
-    App.busy = true; if (!initial) UI.cover(true); if (App.session) { App.session.dispose(); App.session = null; } const opts = await App.ready('m_hub'); App.busy = false;
-    UI.close(); App.paused = false;
-    if (App.session) { App.session.dispose(); App.session = null; }
-    App.session = App.make('m_hub', opts);
-    App.session.attract = true; UI.loaded(); setTimeout(() => UI.uncover(), 60);
-    hud.bind(App.session.game);
-    document.getElementById('hud').style.display = 'none';
-    Snd.music('title');
-    if (initial) Menus.splash(); else Menus.title();
+  // the title is a painting, so it is on screen at once; nothing heavy is loaded until a game starts
+  title(initial) {
+    UI.close(); UI.loaded(); App.paused = false; if (App.session) { App.session.dispose(); App.session = null; }
+    document.body.classList.add('at-title'); document.getElementById('hud').style.display = 'none';
+    Snd.music('title'); if (initial) Menus.splash(); else Menus.title();
+    manifest().then(() => preload(['cinder', 'cinderwing'], []));   // a head start while the menu is up
   },
 
   beginSlot() {
@@ -206,7 +202,6 @@ function frame(now) {
   const s = App.session;
   if (inp.usingPad && inp.buttons.some((b) => b)) Snd.unlock();
   const hintEl = document.getElementById('hint'); if (hintEl) hintEl.style.display = (inp.usingPad || inp.locked) ? 'none' : '';
-  if (s && s.attract) { const t = now / 1000; s.freeCam = { pos: [100 + Math.cos(t * 0.06) * 46, 13 + Math.sin(t * 0.07) * 3, 100 + Math.sin(t * 0.06) * 46], look: [100, 6, 100] }; }
   if (UI.active()) UI.update(inp);
   else if (s && !App.busy && inp.pausePressed) App.pause();
   if (s) {
@@ -269,7 +264,7 @@ App.step = (n = 1, inp = {}) => {
 const Menus = installMenus(App);
 App.Menus = Menus; App.Snd = Snd;
 async function boot() {
-  applySettings(); UI.cover(false); UI.loading(null);
+  applySettings(); if (q.get('level')) { UI.cover(false); UI.loading(null); }
   for (const ev of ['keydown', 'mousedown', 'pointerdown', 'touchstart']) addEventListener(ev, () => Snd.unlock(), { passive: true });
   Input.onUnlock = () => { if (App.session && !App.paused && !UI.active() && !App.busy && !App.session.attract) App.pause(); };
   const dev = q.get('level');
@@ -281,7 +276,7 @@ async function boot() {
     hud.banner(App.session.spec.name, App.worldName(App.session.spec));
     Snd.music(App.session.def.music || 'meadow');
   } else {
-    await App.title(true);
+    App.title(true);
   }
   UI.cover(false);
   requestAnimationFrame((n) => { last = n; frame(n); });

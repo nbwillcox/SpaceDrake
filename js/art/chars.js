@@ -24,7 +24,7 @@ export function hdDragon(skin = 'teal') {
   }
   const tail = ['tail1', 'tail2', 'tail3', 'tail4', 'tail5'].map((n) => b[n]).filter(Boolean), legs = [['legFL', 'shinFL', 0, 1], ['legFR', 'shinFR', PI, 1], ['legBL', 'shinBL', PI, 0], ['legBR', 'shinBR', 0, 0]];
   const mouth = at(glow(0xffa040, 0.5, 0), 0, 0, 0.32); b.head.add(mouth);
-  const st = { ph: 0, t: 0, sq: 0, sqv: 0, lean: 0, roll: 0, spread: 0, flap: 0, flapA: 0, run: 0, gal: 0, look: 0, lift: 0, tw: tail.map(() => [0, 0]), idle: 0, hy: 0, breath: 0 };
+  const st = { ph: 0, t: 0, sq: 0, sqv: 0, lean: 0, roll: 0, flap: 0, flapA: 0, run: 0, gal: 0, look: 0, lift: 0, tw: tail.map(() => [0, 0]), idle: 0, hy: 0, breath: 0 };
 
   function update(dt, p) {
     dt = min(dt, 0.05); st.t += dt; const t = st.t, sp = Math.hypot(p.vx, p.vz), g = p.onGround && !p.sliding, yr = max(-8, min(8, p.yawRate || 0));
@@ -55,12 +55,14 @@ export function hdDragon(skin = 'teal') {
     // ---- tail: each joint chases the one before it, so turns ripple down it
     let ty = -yr * 0.05 + sin(t * 1.7) * 0.13 * (1 - run * 0.5) + sin(ph) * 0.1 * run * (1 - gal), tx = -st.lean * 0.6 + (g ? 0.02 + sin(ph + 1.5) * 0.12 * gal * run : p.gliding ? 0.03 : -p.vy * 0.018);
     tail.forEach((s, i) => { const q = st.tw[i]; q[0] = ease(q[0], ty, 11 - i * 1.4, dt); q[1] = ease(q[1], tx, 11 - i * 1.4, dt); s.rotation.y = q[0]; s.rotation.x = q[1] + sin(t * 1.9 - i * 0.7) * 0.035; ty = q[0] * 1.08 + sin(t * 1.7 - (i + 1) * 0.8) * 0.05; tx = q[1] * 0.9; });
-    // ---- wings: folded along the flanks, beating in the air, locked wide in a glide
-    const want = p.gliding ? 1 : !g ? 0.82 : p.charging ? 0.0 : 0.05 + 0.05 * br * idle + run * 0.03; st.spread = ease(st.spread, want, p.gliding ? 12 : 9, dt); const S = st.spread;
-    st.flapA = ease(st.flapA, p.gliding ? 0.09 : !g ? (p.vy > 0 ? 1 : 0.5) : 0, 12, dt); st.flap += dt * (p.gliding ? 5 : p.vy > 0 ? 19 : 12); const f = sin(st.flap), f2 = sin(st.flap - 0.8), f3 = sin(st.flap - 1.5), A = st.flapA;
+    // ---- wings: [sweep back, lift, twist (leading edge up), wrist fold, finger fold]
+    const pose = p.gliding ? [0.04, 0.12, 0.02, 0, 0] : !g ? [0.16, 0.2, -0.05, 0.12, 0.08] : p.charging ? [1.32, 0.16, -0.72, 0.62, 0.4]
+      : [0.78 + run * 0.32, 0.62 - run * 0.22 + br * 0.05 * idle + abs(sin(ph)) * 0.07 * run, -0.98 + run * 0.12, 0.42 + run * 0.12, 0.26 + run * 0.1];
+    st.wp = st.wp || pose.slice(); pose.forEach((v, i) => { st.wp[i] = ease(st.wp[i], v, p.gliding ? 13 : 10, dt); }); const [wy, wz, wx, f2y, f3y] = st.wp;
+    st.flapA = ease(st.flapA, p.gliding ? 0.07 : !g ? (p.vy > 0 ? 1 : 0.5) : 0, 12, dt); st.flap += dt * (p.gliding ? 5 : p.vy > 0 ? 19 : 12); const f = sin(st.flap), f2 = sin(st.flap - 0.8), f3 = sin(st.flap - 1.5), A = st.flapA;
     for (const w of wings) {
-      const s = w.s, fold = 1 - S; w.p.rotation.set(-0.15 * fold, s * (1.12 * fold + 0.08 - (p.gliding ? 0.08 : 0)), s * (0.12 + fold * 0.42 + f * 0.75 * A + (p.gliding ? sin(t * 1.3) * 0.03 : 0)), 'YZX');
-      const B = w.b; if (B.w2) { B.w2.rotation.y = fold * -1.75; B.w2.rotation.z = f2 * 0.42 * A - fold * 0.1; } if (B.w3) { B.w3.rotation.y = fold * 2.1; B.w3.rotation.z = f3 * 0.5 * A; }
+      const s = w.s, B = w.b; w.p.rotation.set(wx + cos(st.flap) * 0.22 * A, s * wy, s * (wz + f * 0.75 * A + (p.gliding ? sin(t * 1.3 + s) * 0.025 - st.roll * s * 0.25 : 0)), 'YZX');
+      if (B.w2) { B.w2.rotation.y = f2y; B.w2.rotation.z = f2 * 0.42 * A; } if (B.w3) { B.w3.rotation.y = f3y; B.w3.rotation.z = f3 * 0.5 * A; }
     }
   }
   update(0.016, { vx: 0, vy: 0, vz: 0, onGround: true });

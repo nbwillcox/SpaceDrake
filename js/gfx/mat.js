@@ -88,7 +88,8 @@ ${opts.remap ? REMAP.replace('REMAP_BODY', opts.remap === 'hero' ? KEY_HERO : KE
         #if NUM_DIR_LIGHTS > 0
           vec3 Ld = directionalLights[0].direction; float tr = pow(clamp(dot(V, -Ld) * 0.5 + 0.5, 0.0, 1.0), 2.0) * 0.6 + clamp(-dot(normal, Ld), 0.0, 1.0) * 0.55;
           outgoingLight += diffuseColor.rgb * diffuseColor.rgb * directionalLights[0].color * tr * ${opts.trans.toFixed(3)};
-        #endif` : ''} }
+        #endif` : ''}
+      }
       #include <opaque_fragment>`);
     sh.vertexShader = v; sh.fragmentShader = f;
     m.userData.shader = sh;

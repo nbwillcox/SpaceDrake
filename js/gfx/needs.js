@@ -1,6 +1,5 @@
 // Which models and textures a level uses, so only those are downloaded before it opens.
-import { lookFor, LOOK_OF } from './looks.js';
-import { plantFor } from './decor.js';
+import { lookFor, LOOK_OF, plantFor } from './looks.js';
 
 const CORE = ['cinder', 'cinderwing', 'wick', 'gem1', 'gem2', 'gem5', 'gem10', 'gem25', 'crate'];
 const STRUCT = ['blocks', 'planks', 'plates', 'straw'], EXTRA = { mossgate: ['mossblocks', 'brick', 'rooftiles', 'sandstone'], brightforge: ['brick', 'darkblocks', 'slates'], mistral: ['sandstone', 'slates', 'mossblocks', 'crystalface', 'rooftiles'], glimmerdeep: ['darkblocks', 'mossblocks', 'crystalface', 'slates'], duskmarket: ['slates', 'rooftiles', 'brick', 'cloth', 'darkblocks'], keep: ['darkblocks', 'slates', 'brick'] };

@@ -61,7 +61,7 @@ add('gem2', ('h', 0.72), 1200, 512, "Single emerald green gemstone standing upri
 add('gem5', ('h', 0.76), 1400, 512, "Single sapphire blue brilliant cut diamond-shaped gemstone standing on its point, crisp large facets, polished crystal")
 add('gem10', ('h', 0.8), 1400, 512, "Single golden topaz gemstone standing upright, octagonal cut with stepped facets, crisp large facets, polished crystal")
 add('gem25', ('h', 0.9), 1800, 512, "Single royal purple amethyst gemstone standing upright, star shaped cut with many crisp large facets, polished crystal")
-add('crate', ('h', 1.0), 3500, 1024, "Sturdy wooden supply crate, cube shaped, warm brown planks, dark brown wooden corner posts and wooden corner blocks with wooden pegs, thick rope tied around the middle, painted orange flame symbol on the front face, made entirely of wood and rope")
+add('crate', ('h', 1.0), 3500, 1024, "Closed sturdy wooden supply crate with a flat plank lid nailed shut on top, solid cube shaped, warm brown planks, dark brown wooden corner posts and wooden corner blocks with wooden pegs, thick rope tied around the middle, painted orange flame symbol on the front face, made entirely of wood and rope")
 add('barrel', ('h', 1.05), 3500, 1024, "Fat wooden barrel standing upright, warm brown staves, two thick braided rope hoops, painted orange flame symbol on the front, made entirely of wood and rope")
 add('hay', ('w', 1.15), 3000, 1024, "Round golden straw hay bale lying on its side bound with two brown ropes, loose straw sticking out")
 add('keg', ('h', 0.95), 3000, 1024, "Small red painted wooden gunpowder keg standing upright with rope hoops, yellow burst symbol painted on the front, short rope fuse sticking out of the top")
