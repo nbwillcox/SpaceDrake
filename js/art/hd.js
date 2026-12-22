@@ -274,7 +274,7 @@ export function makeCage(r = 1.1, h = 1.9) {
   g.userData.open = (t) => { open = t; }; g.userData.tick = (t) => { if (open < 0) return; const k = Math.min(1, (t - open) / 0.55); if (!u) { u = own(g); g.traverse((o) => { if (o.isMesh) { o.material.transparent = true; o.castShadow = false; } }); } c.position.y = Math.sin(k * Math.PI * 0.5) * 2.4; c.rotation.set(k * 0.9, k * 2, k * 0.5); g.traverse((o) => { if (o.isMesh) o.material.opacity = 1 - k * k; }); if (k >= 1) c.visible = false; }; return g;
 }
 export function makeWeight(h = 5) {
-  const p = still('gallows'), a = still('anvilweight'); if (!p || !a) return null; const P = sizeOf('gallows'), bb = box('gallows'), k = (h + 1.2) / P.y; p.scale.setScalar(k); p.position.x = -1.6 - bb.min.x * k - 0.25; const g = G(p), A = sizeOf('anvilweight'), w = at(new THREE.Group(), 0.5, h - 0.2, 0); a.position.y = -A.y * 0.7; w.add(a); g.add(w);
+  const p = still('gallows'), a = still('anvilweight'); if (!p || !a) return null; const P = sizeOf('gallows'), bb = box('gallows'), hk = model('gallows').extras.hook || [bb.max.x - 0.5, P.y * 0.82], k = (h + 0.75) / hk[1]; p.scale.setScalar(k); p.position.x = 0.5 - hk[0] * k; const g = G(p), A = sizeOf('anvilweight'), w = at(new THREE.Group(), 0.5, h - 0.2, 0); a.position.y = -A.y * 0.7; w.add(a); g.add(w);
   const line = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.3, 7), new THREE.MeshStandardMaterial({ color: 0xcdb480, roughness: 0.95 })); at(line, 0.5, h + 0.45, 0); g.add(line); g.userData.drop = (q) => { w.position.y = (h - 0.2) * (1 - q * q) + A.y * 0.7 * q * q; line.visible = q <= 0; }; return g;
 }
 export function makeCatapult() {

@@ -369,6 +369,20 @@ def nest():
 
 
 
+
+def anvilweight():
+    S, D = bsteel(), dsteel()
+    def frus(w0, d0, w1, d1, z0, z1, m, b=.03):
+        bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
+        for v in bm.verts: t = v.co.z + .5; v.co = Vector((v.co.x * (w0 + (w1 - w0) * t), v.co.y * (d0 + (d1 - d0) * t), z0 + (z1 - z0) * t))
+        return obj(bm, m, b, 2)
+    frus(1.04, .68, 1.0, .64, 0, .16, D); frus(.92, .56, .52, .36, .15, .34, S); frus(.5, .34, .5, .34, .32, .5, S, .02); frus(.52, .36, .96, .5, .48, .66, S); box(1.0, .52, .24, D, .035, loc=(0, 0, .76)); box(.94, .47, .05, steel(), .018, loc=(0, 0, .885))
+    lathe([(0, 0), (.215, 0), (.2, .16), (.15, .36), (.075, .53), (0, .6)], D, 16, .01, loc=(.48, 0, .755), rot=(0, pi / 2, 0)); box(.26, .4, .13, S, .03, loc=(-.6, 0, .81)); [box(.07, .07, .012, D, .004, loc=(x, 0, .912)) for x in (-.36,)]
+    [rivet((x, y * .335, .08), (0, y, 0), .04, S) for x in (-.4, 0, .4) for y in (-1, 1)]; [ring(.02, .045, 0, .012, S, 10, 0, loc=(x, y, .16)) for x in (-.43, .43) for y in (-.25, .25)]
+    box(.2, .22, .1, D, .02, loc=(0, 0, .95)); [box(.05, .2, .16, S, .014, loc=(x, 0, 1.03)) for x in (-.09, .09)]; cyl((-.13, 0, 1.06), (.13, 0, 1.06), .032, steel(), 10); tube([(0, .175 * math.cos(2 * pi * k / 20), 1.235 + .175 * math.sin(2 * pi * k / 20)) for k in range(20)], .036, S, 8, closed=True)
+    chev(.24, (0, -.262, .76), UPR, .02)
+
+
 # ---- held things: the grip is at the origin, the shaft points up, the front is -y
 def w_hammer():
     S, D = bsteel(), mat('blackiron', 0x26262c, 0x45454e, 0x9a9aa6, rough=.5, metal=.75, scale=2.2, cells=3, bump=.3, wear=.85, bev=.04); B = wood(); HOT = mat('hot', 0xff5a10, 0xffb040, 0xfff0a0, rough=.6, scale=2, bump=.1, wear=0, ao=.1); C = 2.75
