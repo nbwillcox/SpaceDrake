@@ -398,6 +398,46 @@ def broodpot():
     chev(.32, (0, -.655, .58), (pi / 2 + .02, 0, 0), .035); chev(.32, (0, .655, .58), (pi / 2 - .02, 0, pi), .035)
 
 
+
+def gemmat(name, dark, light, edge):
+    """facets: each one a slightly different shade, brighter towards the edges"""
+    return mat(name, dark, light, edge, rough=.14, metal=0., scale=1.1, cells=2.6, bump=.05, wear=.95, ao=.3, bev=.02)
+def crystal(p, d, L, r, m, seed):
+    """six-sided pointed crystal growing from p along d"""
+    rn = random.Random(seed); bm = bmesh.new(); t0 = rn.uniform(0, 1); an = [2 * pi * k / 6 + rn.uniform(-.16, .16) for k in range(6)]; R_ = [r * rn.uniform(.86, 1.1) for _ in range(6)]; rings = []
+    for z, k in ((0, .78), (L * .16, .95), (L * rn.uniform(.68, .76), 1.0)): rings.append([bm.verts.new((R_[j] * k * math.cos(an[j] + t0), R_[j] * k * math.sin(an[j] + t0), z + (rn.uniform(-.05, .05) * L if z > L * .5 else 0))) for j in range(6)])
+    tip = bm.verts.new((rn.uniform(-.2, .2) * r, rn.uniform(-.2, .2) * r, L))
+    for A, B in zip(rings, rings[1:]): [bm.faces.new([A[j], A[(j + 1) % 6], B[(j + 1) % 6], B[j]]) for j in range(6)]
+    [bm.faces.new([rings[-1][j], rings[-1][(j + 1) % 6], tip]) for j in range(6)]; bm.faces.new(rings[0][::-1]); return obj(bm, m, r * .07, 1, loc=p, rot=Vector(d).to_track_quat('Z', 'Y').to_euler())
+def rock(p, r, m, sq=.62, seed=0):
+    rn = random.Random(seed); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r)
+    for v in bm.verts: v.co *= rn.uniform(.8, 1.16); v.co.z *= sq
+    return obj(bm, m, r * .1, 1, loc=p, rot=(0, 0, rn.uniform(0, 6)))
+def leaf(p, a_, L, w, m, up=.75):
+    c, s_ = math.cos(a_), math.sin(a_); n = Vector((-s_, c, 0)); bm = bmesh.new(); P = [Vector((0, 0, 0)), Vector((c * L * .35, s_ * L * .35, L * up * .5)), Vector((c * L * .75, s_ * L * .75, L * up * .62)), Vector((c * L, s_ * L, L * up * .42))]; W_ = [w * .35, w, w * .75, 0]; V = []
+    for q, ww in zip(P, W_): V.append([bm.verts.new(q + n * ww * k + Vector((0, 0, -abs(k) * ww * -.35))) for k in ((-1, 0, 1) if ww else (0,))])
+    for A, B in zip(V, V[1:]):
+        for j in range(2): bm.faces.new([A[j], A[j + 1], B[j + 1], B[j]] if len(B) > 1 else [A[j], A[j + 1], B[0]])
+    g = bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=.012); return obj(bm, m, 0, loc=p)
+def cluster(mains, small, rockm, leafm, n_leaf, base):
+    for k, (x, y, dx, dy, L, r, m) in enumerate(mains): crystal((x, y, .05), (dx, dy, 1), L, r, m, k + 1)
+    rn = random.Random(5)
+    for k in range(small[0]): a_ = 2 * pi * k / small[0] + rn.uniform(-.2, .2); q = rn.uniform(.62, .95) * base; L = rn.uniform(.2, .42) * small[1]; crystal((q * math.cos(a_), q * math.sin(a_), .03), (.55 * math.cos(a_), .55 * math.sin(a_), 1), L, L * .2, small[2][k % len(small[2])], 40 + k)
+    for k in range(11): a_ = 2 * pi * k / 11 + rn.uniform(-.12, .12); q = base * rn.uniform(.92, 1.12); rock((q * math.cos(a_), q * math.sin(a_), .05), base * rn.uniform(.24, .36), rockm, .62, k)
+    rock((0, 0, .02), base * .95, rockm, .22, 77)
+    for k in range(n_leaf): a_ = 2 * pi * k / n_leaf + rn.uniform(-.2, .2); q = base * rn.uniform(.86, 1.1); leaf((q * math.cos(a_), q * math.sin(a_), .06), a_ + rn.uniform(-.4, .4), base * rn.uniform(.42, .66), base * .11, leafm)
+
+
+def crystals():
+    A, B = gemmat('aqua', 0x1f9fc0, 0x6fe6ec, 0xe6ffff), gemmat('violet', 0x7038c8, 0xb07af0, 0xf0dcff); R0 = mat('crock', 0x444c62, 0x6a7490, 0xb8c4dc, rough=.85, scale=3, cells=4, bump=.4, wear=.7, bev=.03); LF = mat('leaf', 0x1f7a50, 0x4cb878, 0xb8f0c0, rough=.7, scale=6, bump=.1, wear=.4, ao=.5)
+    cluster([(0, 0, .02, .03, 1.42, .2, A), (-.22, .02, -.34, .08, .98, .145, A), (.24, .05, .36, .1, .84, .13, B), (.03, .22, .06, .4, .9, .13, A), (.07, -.23, .1, -.42, .7, .115, B), (-.13, -.2, -.26, -.4, .58, .1, A)], (9, 1.0, (A, B, A)), R0, LF, 9, .42)
+
+
+def embercrystals():
+    A, B = gemmat('ember', 0xd8480c, 0xff9c2c, 0xffecb0), gemmat('flame', 0xb82410, 0xf46a20, 0xffd890); R0 = mat('erock', 0x2e2628, 0x53464a, 0xa08c90, rough=.88, scale=3, cells=4, bump=.45, wear=.7, bev=.03); LF = mat('eleaf', 0x5a3018, 0x9a5c2a, 0xe0a868, rough=.8, scale=6, bump=.15, wear=.4, ao=.5)
+    cluster([(0, 0, -.03, .02, 1.3, .19, A), (.22, .03, .4, .05, .95, .14, A), (-.23, -.02, -.42, .02, .78, .125, B), (-.04, .22, -.1, .42, .86, .125, B), (.08, -.22, .16, -.4, .66, .11, A), (-.13, -.19, -.3, -.42, .52, .095, B)], (9, .95, (A, B)), R0, LF, 7, .42)
+
+
 # ---- held things: the grip is at the origin, the shaft points up, the front is -y
 def w_hammer():
     S, D = bsteel(), mat('blackiron', 0x26262c, 0x45454e, 0x9a9aa6, rough=.5, metal=.75, scale=2.2, cells=3, bump=.3, wear=.85, bev=.04); B = wood(); HOT = mat('hot', 0xff5a10, 0xffb040, 0xfff0a0, rough=.6, scale=2, bump=.1, wear=0, ao=.1); C = 2.75
