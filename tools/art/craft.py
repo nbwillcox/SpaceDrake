@@ -556,6 +556,24 @@ def anvilhall():
     EX['chimney'] = [cx, H + .5, -cy]
 
 
+
+def mushroompad():
+    """bounce surface at 1.2 m, cap 2.1 m wide"""
+    C = mat('cap', 0x5a2cb4, 0x8a56e4, 0xd0b0ff, rough=.38, scale=1.6, bump=.1, wear=.5, ao=.45, bev=.05); L = mat('gill', 0xa88ad0, 0xd8c2f4, 0xffffff, rough=.7, scale=5, bump=.15, wear=.4, ao=.7); ST = mat('stem', 0xd8c8c0, 0xf6ece2, 0xffffff, rough=.7, scale=2.5, bump=.18, wear=.35, ao=.6, streak=.25); SP = mat('spot', 0x1fc8d8, 0x68f2f0, 0xe0ffff, rough=.3, scale=4, bump=0, wear=.1, ao=.12); M = mat('moss', 0x3d7a34, 0x74b850, 0xc8f090, rough=.85, scale=7, bump=.5, wear=.4, ao=.5)
+    prof = [(0, 1.2), (.2, 1.195), (.42, 1.165), (.63, 1.105), (.8, 1.01), (.93, .89), (1.015, .75), (1.045, .64), (1.03, .565), (.97, .53), (.88, .545)]; lathe(prof + [(.45, .6), (0, .6)], C, 40)
+    for k in range(30): a_ = 2 * pi * k / 30; c, s_ = math.cos(a_), math.sin(a_); poly([(.3, .52), (.92, .535), (.86, .6), (.3, .66)], .022, L, 0, (0, 0, 0), (pi / 2, 0, a_))
+    lathe([(0, 0), (.36, 0), (.385, .06), (.355, .2), (.31, .36), (.29, .5), (.31, .62), (0, .62)], ST, 24)
+    bm = bmesh.new(); n = 48; V = []                             # ruffled skirt ring
+    for r0, z0, w in ((.3, .5, 0), (.37, .455, .02), (.45, .375, .05), (.44, .355, .05), (.35, .43, .02), (.29, .47, 0)): V.append([bm.verts.new(((r0 + w * math.sin(9 * 2 * pi * j / n)) * math.cos(2 * pi * j / n), (r0 + w * math.sin(9 * 2 * pi * j / n)) * math.sin(2 * pi * j / n), z0 + w * .7 * math.cos(9 * 2 * pi * j / n))) for j in range(n)])
+    for A, B in zip(V, V[1:] + V[:1]): [bm.faces.new([A[j], A[(j + 1) % n], B[(j + 1) % n], B[j]]) for j in range(n)]
+    obj(bm, ST)
+    def on(a_, t):                                               # point and normal on the cap, t along the profile
+        k = min(int(t), len(prof) - 2); f = t - k; (r0, z0), (r1, z1) = prof[k], prof[k + 1]; r, z = r0 + (r1 - r0) * f, z0 + (z1 - z0) * f; nr, nz = -(z1 - z0), (r1 - r0); return Vector((r * math.cos(a_), r * math.sin(a_), z)), Vector((nr * math.cos(a_), nr * math.sin(a_), nz)).normalized()
+    for a_, t, r in [(.3, 1.2, .15)] + [(2 * pi * k / 6 + .5, 3.0 + .3 * (k % 2), .135 + .03 * ((k * 7) % 3) / 2) for k in range(6)] + [(2 * pi * k / 9 + .15, 4.9 + .35 * (k % 2), .085 + .03 * ((k * 5) % 3) / 2) for k in range(9)]:
+        q, nn = on(a_, t); lathe([(0, .05), (r * .55, .043), (r * .88, .022), (r, -.02), (0, -.03)], SP, 14, loc=q, rot=nn.to_track_quat('Z', 'Y').to_euler())
+    for k in range(8): a_ = 2 * pi * k / 8 + .2; rock((.4 * math.cos(a_), .4 * math.sin(a_), .015), random.uniform(.1, .15), M, .5, k); leaf((.42 * math.cos(a_ + .3), .42 * math.sin(a_ + .3), .02), a_ + .3, random.uniform(.2, .3), .055, M, .9)
+
+
 # ---- held things: the grip is at the origin, the shaft points up, the front is -y
 def w_hammer():
     S, D = bsteel(), mat('blackiron', 0x26262c, 0x45454e, 0x9a9aa6, rough=.5, metal=.75, scale=2.2, cells=3, bump=.3, wear=.85, bev=.04); B = wood(); HOT = mat('hot', 0xff5a10, 0xffb040, 0xfff0a0, rough=.6, scale=2, bump=.1, wear=0, ao=.1); C = 2.75
