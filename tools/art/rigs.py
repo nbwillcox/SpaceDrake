@@ -139,3 +139,15 @@ nohead(RIG['roller'])
 RIG['totem'] = dict(joints={'body': (None, 0, .12, 0), 'head2': ('body', 0, .42, 0), 'head3': ('head2', 0, .665, 0), 'armL': ('body', .32, .4, 0), 'armR': ('body', -.32, .4, 0)},
     tips={'body': [(0, .3, 0), (.3, .05, 0), (-.3, .05, 0)], 'head2': [(0, .6, 0)], 'head3': [(0, .95, 0)], 'armL': [(.95, .53, .1)], 'armR': [(-.95, .53, .1)]}, radius={'body': .15, 'head2': .15, 'head3': .16, 'armL': .05, 'armR': .05},
     limits={'body': lambda x, y, z: (y < .425) * (abs(x) < .4) + 1e-6, 'head2': lambda x, y, z: (y > .405) * (y < .675) * (abs(x) < .43) + 1e-6, 'head3': lambda x, y, z: (y > .655) + 1e-6, 'armL': lambda x, y, z: (x > .33) * (y > .3) * (y < .62) + 1e-6, 'armR': lambda x, y, z: (x < -.33) * (y > .3) * (y < .62) + 1e-6}, smooth=2)
+
+RIG['diver'] = flyer(wing=(.2, .48, 0), mid=(.58, .49, 0), tip=(.97, .51, 0), head=(.6, .1), cut=.22, rb=.18, rh=.15, tail=(.16, -.3))
+for _s, _n in ((1, 'l'), (-1, 'r')):
+    for _k in ('w' + _n, 'w' + _n + '2'): RIG['diver']['limits'][_k] = lambda x, y, z, s=_s: (x * s > .22) * (y > .3) * (y < .72) + 1e-6
+RIG['burrower'] = sleeves(man(leg=.12, hx=.33, head=.56, sh=(.56, .5), hand=(.88, .2, .15), rb=.27, rh=.26, ra=.08, rl=.07, top=.9), lambda y: _np.where(y > .44, .555, .6), .6, .12)
+RIG['smith'] = sleeves(man(leg=.3, hx=.3, head=.745, sh=(.5, .74), hand=(.82, .27, .12), fore=(.68, .5, 0), chest=.46, rb=.18, rh=.1, ra=.09, rl=.1, top=.93, headz=.1, smooth=5), lambda y: .40 + _np.clip((.62 - y) * 1.2, 0, .1), .93, .3)
+for _s, _n in ((1, 'L'), (-1, 'R')):
+    RIG['smith']['limits']['arm' + _n] = lambda x, y, z, s=_s: (x * s > .40 + _np.clip((.62 - y) * 1.2, 0, .1)) * (y < .93) * ~((z < -.3) & (y > .74) & (abs(x) < .56)) + 1e-6
+    RIG['smith']['limits']['fore' + _n] = lambda x, y, z, s=_s: (x * s > .5) * (y < .56) + 1e-6
+RIG['smith']['limits']['head'] = lambda x, y, z: (y > .7) * (abs(x) < .36) * (z > -.3) + 1e-6
+RIG['smith']['tips']['chest'] += [(.38, .92, -.6), (.3, .75, -.5)]
+RIG['smith']['points']['core'] = (0, .455, .72)
