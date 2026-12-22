@@ -26,7 +26,7 @@ add('yd_antlers', ('h', 1.0), 9000, 1024, _yd + "small branching golden yellow d
 add('wick', ('w', 0.55), 5000, 512, "Cute tiny firefly fairy insect companion, round glowing golden yellow lantern abdomen, small purple-blue furry body and round head with big friendly eyes, two curled antennae, four translucent pale rounded wings spread open to the sides", 'char')
 add('moth', ('w', 0.75), 4000, 512, "Cute fluffy white moth with large glowing cyan and violet patterned wings spread fully open to the sides, feathery antennae, round fuzzy body, seen from the front", 'char')
 add('giver', ('h', 1.35), 9000, 1024, "Cute round fuzzy forest villager creature like a hedgehog and a teddy bear, orange-tan fur, cream belly, big friendly eyes, small button nose, wearing a green leaf cap with a stem, short arms and stubby feet", 'char')
-add('wooly', ('h', 0.9), 7000, 1024, "Cute round fluffy cartoon sheep like a small white cloud of curly wool, dark face, floppy ears, sleepy friendly eyes, four short dark legs, standing", 'char')
+add('wooly', ('h', 0.9), 7000, 1024, "Cute fluffy cartoon farm sheep, four-legged animal standing on all four short black legs, long horizontal round body covered in curly white wool, dark face looking at the viewer, floppy ears, both big friendly eyes wide open, small tail", 'char')
 add('rival', ('w', 1.5), 7000, 1024, "Cheeky cartoon swift bird in flight with long blue wings spread fully open to the sides, cream belly, small orange beak, confident smirk, wearing a flowing red scarf, seen from the front", 'char')
 
 # ---------------------------------------------------------------- monsters

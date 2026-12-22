@@ -12,6 +12,7 @@ if os.path.exists(sf): SEED = json.load(open(sf))
 # thin or intricate things get the double-detail pass
 FINE = 'portal lantern grate gatepillar portcullis thicket cage bellframe stall catapultbase waterwheel raft nest flightring gallows fence spikes archgate ruin plankwall logdam wooddoor metaldoor crackedwall broodpot sunstone lever vane mirror marketlantern crystallamp skylantern heavylantern skyisland lamppost sails spring'.split()
 EDIT = {
+    'skylantern': 'Remove the thin red string above the top gold cap, so that nothing is above the small ring on the cap. Keep the round paper lantern, both gold caps and the red tassel at the bottom exactly the same.',
     'wick': 'Remove all four wings completely. Keep the round purple head, eyes, antennae, arms, feet and the glowing yellow belly exactly the same.',
     'windmill': 'Remove the four sail blades and their wooden axle completely from the windmill, leaving only the tower house. Show the clean red roof and white wall where they were.',
     'sails': 'Show only the four-bladed sail wheel with its round hub, exact flat front view, blades in an X shape. Remove the wooden tower and base below it completely.',
@@ -30,6 +31,7 @@ def concept(c):
 def sheet(c):
     dst = os.path.join(D['sheet'], c['id'] + '.png'); src = os.path.join(D['concept'], c['id'] + '.png')
     if os.path.exists(dst) or not os.path.exists(src): return False
+    if os.path.exists(os.path.join(D['raw'], c['id'] + '.glb')): return False      # already modelled (for example in Blender)
     n = put_in(src, 'c_' + c['id'] + '.png')
     if c['id'] in EDIT:                                    # tidy the concept first (take away parts that are separate models)
         e = os.path.join(D['concept'], c['id'] + '_edit.png')

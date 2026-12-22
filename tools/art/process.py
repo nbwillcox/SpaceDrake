@@ -178,19 +178,23 @@ def process(id):
     if os.path.exists(lf) and os.path.getmtime(lf) > os.path.getmtime(src):   # rebuilt light version with everything baked across (lowpoly.py)
         z = np.load(lf); g_ = lambda k: Image.open(os.path.join(ROOT, 'low', f'{id}_{k}.png')).convert('RGB') if os.path.exists(os.path.join(ROOT, 'low', f'{id}_{k}.png')) else None
         m = dict(P=z['P'].astype(np.float64), uv=z['uv'].astype(np.float64), I=z['I'].astype(np.int64), col=g_('col'), orm=g_('orm') or Image.new('RGB', (8, 8), (255, 200, 0)), nrm=g_('nrm'), occ=g_('ao'))
-    P, uv, I = m['P'], m['uv'], m['I']
-    if not T.get('noproj') and os.path.exists(os.path.join(ROOT, 'in', f'v_{id}_front.png')):
+    P, uv, I = m['P'], m['uv'], m['I']; cj = os.path.join(ROOT, 'craft', id + '.json'); CR = json.load(open(cj)) if os.path.exists(cj) else None     # built in Blender by craft.py: true size, parts laid out 10 m apart
+    if not CR and not T.get('noproj') and os.path.exists(os.path.join(ROOT, 'in', f'v_{id}_front.png')):
         from project import project
         m['col'] = project(P, uv, I, normals(P, I), m['col'], os.path.join(ROOT, 'in'), id, T.get('proj', 1.0), T.get('views', ('front', 'left', 'back', 'right')))
     if T.get('yaw'): P = rot_y(P, T['yaw'])
     if T.get('mirror'):  # keep the cleaner half (+1: keeps x>0) and mirror it
         s = T['mirror']; P -= [(P[:, 0].min() + P[:, 0].max()) / 2 + T.get('mx', 0) * np.ptp(P[:, 0]), 0, 0]; P1, U1, I1 = clip(P, uv, I, (s, 0, 0), 0.0); P2 = P1 * [-1, 1, 1]; k = len(P1); P = np.vstack([P1, P2]); uv = np.vstack([U1, U1]); I = np.vstack([I1, I1[:, ::-1] + k])
-    ax, mt = c.get('size', ('h', 1)); ext = np.ptp(P, axis=0); k = mt / {'h': ext[1], 'w': ext[0], 'd': ext[2], 'm': ext.max()}[ax]; P = P * k
+    ax, mt = c.get('size', ('h', 1)); ext = np.ptp(P, axis=0); k = mt / {'h': ext[1], 'w': ext[0], 'd': ext[2], 'm': ext.max()}[ax]; P = P * (1 if CR else k)
     if T.get('stretch'): P = P * np.array(T['stretch'])
     if T.get('crop'): n, d = T['crop']; P, uv, I = clip(P, uv, I, n, d)
-    lo, hi = P.min(0), P.max(0); cx, cz = T.get('center', ((lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2)); P = P - [cx, lo[1] + T.get('sink', 0), cz]
+    lo, hi = P.min(0), P.max(0); cx, cz = T.get('center', ((lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2)); P = P - ([0, 0, 0] if CR else [cx, lo[1] + T.get('sink', 0), cz])
     N = normals(P, I); extras = dict(T.get('extras', {})); parts = []
-    if T.get('cut'):                                         # [(name, [planes])...]: each part = intersection of half spaces (n, d) in metres
+    if CR:
+        extras.update(CR['extras']); own = np.round(P[I[:, 0], 0] / 10).astype(int)
+        for k, nm in enumerate(CR['parts']): t = I[own == k]; u, j = np.unique(t, return_inverse=True); parts.append(dict(name=nm, P=P[u] - [10. * k, 0, 0], N=N[u], uv=uv[u], I=j.reshape(-1, 3)))
+        P = np.vstack([q['P'] for q in parts])
+    elif T.get('cut'):                                         # [(name, [planes])...]: each part = intersection of half spaces (n, d) in metres
         for nm, planes in T['cut']:
             p, u, i = P, uv, I
             for n, d in planes: p, u, i = clip(p, u, i, n, d)

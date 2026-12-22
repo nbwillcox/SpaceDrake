@@ -1,10 +1,10 @@
 """blender -b --python craft.py -- id [tex]     exact hard-surface props built and baked in Blender -> raw/<id>.glb  (metres, Blender z up, front = -y)"""
-import bpy, bmesh, sys, os, math, random, time, numpy as np
+import bpy, bmesh, sys, os, math, random, time, json, numpy as np
 from mathutils import Vector, Matrix
 a = sys.argv[sys.argv.index('--') + 1:]; ID = a[0]; TEX = int(a[1]) if len(a) > 1 else 1024
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); W = os.path.join(R, 'craft'); os.makedirs(W, exist_ok=True); t0 = time.time(); random.seed(7)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.render.threads_mode = 'FIXED'; sc.render.threads = 6; sc.cycles.use_denoising = False
-MATS = {}; OBJ = []; pi = math.pi
+MATS = {}; OBJ = []; pi = math.pi; PARTS = ['main']; EX = {}   # moving parts are baked 10 m apart and put back together by process.py
 
 
 def srgb(h): c = [(h >> s & 255) / 255 for s in (16, 8, 0)]; return [x / 12.92 if x < .04045 else ((x + .055) / 1.055) ** 2.4 for x in c] + [1]
@@ -24,7 +24,7 @@ def mat(name, dark, light, edge, rough=.7, metal=0., scale=3., cells=0., bump=.2
         n = N('ShaderNodeMapRange'); n.clamp = True; L(v, n.inputs[0])
         for i, x in enumerate((a0, a1, b0, b1)): n.inputs[i + 1].default_value = x
         return n.outputs[0]
-    co = N('ShaderNodeTexCoord').outputs['Object']
+    at = N('ShaderNodeAttribute', attribute_name='gc'); co = at.outputs['Vector']      # own coordinates per piece, long side = z, so wood grain follows every beam
     if streak: mp = N('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1, 1, streak); L(co, mp.inputs[0]); co = mp.outputs[0]
     n1 = N('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = scale; n1.inputs['Detail'].default_value = 5; L(co, n1.inputs['Vector'])
     n2 = N('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = scale * 9; n2.inputs['Detail'].default_value = 4; L(co, n2.inputs['Vector'])
@@ -43,7 +43,7 @@ def mat(name, dark, light, edge, rough=.7, metal=0., scale=3., cells=0., bump=.2
 
 
 def obj(bm, m, bevel=0., seg=1, loc=(0, 0, 0), rot=(0, 0, 0)):
-    me = bpy.data.meshes.new('o'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('o', me); sc.collection.objects.link(o); me.materials.append(m); o.location = loc; o.rotation_euler = rot
+    me = bpy.data.meshes.new('o'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('o', me); sc.collection.objects.link(o); me.materials.append(m); o.location = loc; o.rotation_euler = rot; o['pi'] = len(PARTS) - 1
     if bevel: b = o.modifiers.new('b', 'BEVEL'); b.width = bevel; b.segments = seg; b.limit_method = 'ANGLE'; b.angle_limit = .6
     OBJ.append(o); return o
 
@@ -94,7 +94,8 @@ def wedge(r0, r1, z0, z1, a0, a1, m, n=3, bevel=.03, seg=1, jit=0., top=0.):
 def finish(ao_dist=.35):
     dg = bpy.context.evaluated_depsgraph_get(); bpy.ops.object.select_all(action='DESELECT')
     for o in OBJ:
-        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); o.modifiers.clear(); o.data = me; o.select_set(True)
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); o.modifiers.clear(); o.data = me; o.select_set(True); q = np.array([v.co[:] for v in me.vertices]); e = np.ptp(q, axis=0); k = int(np.argmax(e)); q = q[:, [(k + 1) % 3, (k + 2) % 3, k]] + [random.uniform(-9, 9) for _ in range(3)]
+        at = me.attributes.new('gc', 'FLOAT_VECTOR', 'POINT'); at.data.foreach_set('vector', q.astype(np.float32).ravel()); o.location.x += 10 * o['pi']
     bpy.context.view_layer.objects.active = OBJ[0]; bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); me = o.data
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.003, area_weight=.3); bpy.ops.uv.pack_islands(margin=.004); bpy.ops.object.mode_set(mode='OBJECT')
     # same area-weighted normals as process.py so the baked bumps fit
@@ -116,7 +117,7 @@ def finish(ao_dist=.35):
     for k in ('col', 'orm', 'nrm'): T_[k] = nt.nodes.new('ShaderNodeTexImage'); T_[k].image = ims[k]
     nt.links.new(T_['col'].outputs[0], b.inputs['Base Color']); s = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(T_['orm'].outputs[0], s.inputs[0]); nt.links.new(s.outputs[1], b.inputs['Roughness']); nt.links.new(s.outputs[2], b.inputs['Metallic']); nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(T_['nrm'].outputs[0], nm.inputs['Color']); nt.links.new(nm.outputs[0], b.inputs['Normal'])
     g = bpy.data.node_groups.new('glTF Material Output', 'ShaderNodeTree'); g.interface.new_socket('Occlusion', in_out='INPUT', socket_type='NodeSocketFloat'); gn = nt.nodes.new('ShaderNodeGroup'); gn.node_tree = g; nt.links.new(s.outputs[0], gn.inputs['Occlusion'])
-    me.materials.append(m); me.polygons.foreach_set('material_index', [0] * len(me.polygons)); bpy.ops.export_scene.gltf(filepath=os.path.join(R, 'raw', ID + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_animations=False, export_apply=False); print('CRAFT', ID, 'tris', len(me.polygons), [round(x, 3) for x in o.dimensions], round(time.time() - t0), 's')
+    me.materials.append(m); me.polygons.foreach_set('material_index', [0] * len(me.polygons)); bpy.ops.export_scene.gltf(filepath=os.path.join(R, 'raw', ID + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_animations=False, export_apply=False); json.dump(dict(parts=PARTS, extras=EX), open(os.path.join(W, ID + '.json'), 'w')); print('CRAFT', ID, 'tris', len(me.polygons), [round(x, 3) for x in o.dimensions], round(time.time() - t0), 's')
 
 
 # ---------------------------------------------------------------- shared materials
@@ -125,6 +126,146 @@ dstone = lambda: mat('dstone', 0x46454c, 0x6b6a72, 0xa9a8b2, rough=.85, scale=4,
 iron = lambda: mat('iron', 0x4a4a54, 0x6e6e78, 0xc4c4cc, rough=.42, metal=.9, scale=5, bump=.12, wear=.8, bev=.01)
 steel = lambda: mat('steel', 0x8a8e98, 0xb6bac4, 0xf0f2f8, rough=.24, metal=1., scale=6, bump=.04, wear=.3, ao=.5)
 gold = lambda: mat('gold', 0xd9982a, 0xf2c14e, 0xffe9a8, rough=.27, metal=1., scale=4, bump=.05, wear=.7, ao=.4, bev=.012)
+
+bsteel = lambda: mat('bsteel', 0x5a6e90, 0x8298bc, 0xd4e2f6, rough=.42, metal=.8, scale=3, bump=.14, wear=.85, bev=.016)
+dsteel = lambda: mat('dsteel', 0x40495f, 0x606d88, 0xb4c2da, rough=.48, metal=.8, scale=4, bump=.16, wear=.75, bev=.014)
+wood = lambda: mat('wood', 0x6b3f20, 0xa46c3c, 0xe6b87e, rough=.8, scale=7, bump=.55, wear=.75, ao=.6, bev=.022, streak=.1)
+rope = lambda: mat('rope', 0xa8824a, 0xdcbc7e, 0xf6e6b8, rough=.95, scale=26, bump=.5, wear=.3, ao=.6)
+cyan = lambda: mat('cyan', 0x22c8e6, 0x62eeff, 0xd8ffff, rough=.3, scale=5, bump=0, wear=.1, ao=.12)
+
+
+def part(name): PARTS.append(name)
+def poly(pts, th, m, bevel=0., loc=(0, 0, 0), rot=(pi / 2, 0, 0), seg=1):
+    """flat shape in x,y pushed out by th; the default turn makes it face the front"""
+    bm = bmesh.new(); f = bm.faces.new([bm.verts.new((x, y, -th / 2)) for x, y in pts]); e = bmesh.ops.extrude_face_region(bm, geom=[f]); [setattr(v.co, 'z', th / 2) for v in e['geom'] if isinstance(v, bmesh.types.BMVert)]; return obj(bm, m, bevel, seg, loc=loc, rot=rot)
+def chev(k, loc, rot=(pi / 2, 0, 0), th=.03):
+    for dy in (.17, -.17): poly([(-.5 * k, (.3 + dy) * k), (0, (-.02 + dy) * k), (.5 * k, (.3 + dy) * k), (.5 * k, (.08 + dy) * k), (0, (-.24 + dy) * k), (-.5 * k, (.08 + dy) * k)], th, cyan(), .006, loc, rot)
+def beam(p0, p1, w, d, m, bevel=.02, jit=0.):
+    a, b = Vector(p0), Vector(p1); q = (b - a).to_track_quat('Z', 'Y'); return box(w, d, (b - a).length, m, bevel, loc=(a + b) / 2, rot=q.to_euler(), jit=jit)
+def cyl(p0, p1, r, m, n=16, bevel=.01, r1=None):
+    a, b = Vector(p0), Vector(p1); L = (b - a).length; return lathe([(0, 0), (r, 0), (r if r1 is None else r1, L), (0, L)], m, n, bevel, loc=a, rot=(b - a).to_track_quat('Z', 'Y').to_euler())
+def rivet(p, d, r=.03, m=None):
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=7, radius1=r, radius2=r * .55, depth=r * .8); return obj(bm, m or bsteel(), 0, loc=Vector(p) + Vector(d).normalized() * r * .3, rot=Vector(d).to_track_quat('Z', 'Y').to_euler())
+def wrap(c, R, r, n, axis='z', sq=None, m=None):
+    """n turns of rope round a post; sq = (half x, half y) for square posts"""
+    for i in range(n):
+        o = (i - (n - 1) / 2) * r * 1.9; P = []
+        for j in range(16):
+            t = 2 * pi * j / 16; x, y = R * math.cos(t), R * math.sin(t)
+            if sq: k = 1 / (abs(math.cos(t)) ** 5 + abs(math.sin(t)) ** 5) ** .2; x, y = sq[0] * math.cos(t) * k, sq[1] * math.sin(t) * k
+            P.append(Vector(c) + Vector({'z': (x, y, o), 'x': (o, x, y), 'y': (x, o, y)}[axis]))
+        tube(P, r, m or rope(), 6, closed=True)
+def ring(r0, r1, z0, z1, m, n=32, b=.01, **k): return lathe([(r0, z0), (r1, z0), (r1, z1), (r0, z1)], m, n, b, **k)
+UPR = (pi / 2, 0, 0)
+
+
+def part_gear():
+    G = gold(); n = 12; prof = []
+    for i in range(n):
+        for f, r in ((-.3, .295), (-.17, .372), (.17, .372), (.3, .295)): a_ = 2 * pi * (i + f) / n; prof.append((r * math.cos(a_), r * math.sin(a_)))
+    bm = bmesh.new(); th = .055; V = [[bm.verts.new((x * (1 if k < 2 else .17 / math.hypot(x, y)), y * (1 if k < 2 else .17 / math.hypot(x, y)), (-th, th, th, -th)[k])) for x, y in prof] for k in range(4)]; N = len(prof)
+    for A, B in ((0, 1), (1, 2), (2, 3), (3, 0)):
+        for i in range(N): j = (i + 1) % N; bm.faces.new([V[A][i], V[A][j], V[B][j], V[B][i]])
+    obj(bm, G, .012, loc=(0, 0, .375), rot=UPR)
+    for s in (1, -1):
+        r_ = UPR if s > 0 else (-pi / 2, 0, 0); ring(.165, .205, .05, .078, G, 28, .008, loc=(0, 0, .375), rot=r_); ring(.262, .284, .05, .068, G, 32, .006, loc=(0, 0, .375), rot=r_)
+        for i in range(6): a_ = 2 * pi * (i + .5) / 6; rivet((.234 * math.cos(a_), -s * .056, .375 + .234 * math.sin(a_)), (0, -s, 0), .02, steel())
+
+
+def cage():
+    S, D = bsteel(), dsteel(); lathe([(0, 0), (.68, 0), (.7, .03), (.7, .13), (.67, .16), (0, .16)], D, 32); ring(.6, .665, .15, .2, S, 32); ring(.55, .665, 1.7, 1.77, S, 32); ring(.54, .7, 1.76, 1.88, D, 32, .012)
+    for i in range(14):
+        a_ = 2 * pi * i / 14; c, s = math.cos(a_), math.sin(a_); cyl((.605 * c, .605 * s, .15), (.605 * c, .605 * s, 1.75), .028, S, 8, 0); rivet((.7 * c, .7 * s, .08), (c, s, 0), .026, S); rivet((.7 * c, .7 * s, 1.82), (c, s, 0), .026, S)
+    ring(.575, .64, .92, .97, S, 32); lathe([(.66, 1.86), (.6, 2.0), (.46, 2.14), (.26, 2.235), (.1, 2.27), (0, 2.27), (0, 2.2), (.24, 2.17), (.43, 2.08), (.56, 1.95), (.6, 1.86)][:5] + [(0, 2.28)], D, 28)
+    for i in range(7): a_ = 2 * pi * i / 7; tube([(r * math.cos(a_), r * math.sin(a_), z + .006) for r, z in ((.665, 1.87), (.605, 2.0), (.465, 2.14), (.265, 2.235), (.09, 2.275))], .02, S, 6); [rivet((r * math.cos(a_ + .22), r * math.sin(a_ + .22), z), (math.cos(a_), math.sin(a_), 1.2), .02, S) for r, z in ((.64, 1.92), (.54, 2.07))]
+    cyl((0, 0, 2.24), (0, 0, 2.33), .085, S, 14); tube([(.085 * math.cos(2 * pi * i / 18), 0, 2.405 + .085 * math.sin(2 * pi * i / 18)) for i in range(18)], .022, S, 8, closed=True)
+
+
+def lever():
+    PARTS[0] = 'base'; S, D = bsteel(), dsteel(); EX['pivot'] = .56; box(1.0, .8, .1, D, .025, loc=(0, 0, .05)); box(.82, .64, .07, S, .02, loc=(0, 0, .13)); box(.6, .5, .36, S, .035, loc=(0, 0, .33))
+    for x in (-.43, .43): [rivet((x, y, .1), (0, 0, 1), .038, S) for y in (-.33, .33)]
+    for x in (-.29, .29): box(.07, .54, .4, D, .014, loc=(x, 0, .33))
+    for y in (-.255, .255): chev(.26, (0, y, .335), UPR if y < 0 else (pi / 2, 0, pi)); [rivet((x, y * 1.06, z), (0, y, 0), .02, S) for x in (-.29, .29) for z in (.2, .46)]
+    for y in (-.155, .155): lathe([(0, -.035), (.21, -.035), (.21, .035), (0, .035)], D, 24, .012, loc=(0, y, .56), rot=UPR); ring(.12, .16, .03, .055, S, 20, .006, loc=(0, y, .56), rot=UPR if y < 0 else (-pi / 2, 0, 0))
+    cyl((0, -.24, .56), (0, .24, .56), .065, steel(), 14)
+    part('arm'); cyl((0, -.105, .56), (0, .105, .56), .15, S, 20, .014); beam((0, 0, .6), (0, 0, 1.58), .13, .11, S, .018); [box(.17, .15, .06, D, .012, loc=(0, 0, z)) for z in (.78, 1.18)]; cyl((0, 0, 1.52), (0, 0, 1.62), .12, D, 16, .012, .09)
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=18, v_segments=12, radius=.155); obj(bm, cyan(), loc=(0, 0, 1.745))
+
+
+def vane():
+    PARTS[0] = 'base'; S, D = bsteel(), dsteel(); EX['pivot'] = 2.2; lathe([(0, 0), (.66, 0), (.66, .1), (.6, .15), (.42, .17), (.36, .22), (.3, .5), (.2, .58), (0, .58)], D, 28, .008); [rivet((.52 * math.cos(2 * pi * i / 8), .52 * math.sin(2 * pi * i / 8), .155), (0, 0, 1), .04, S) for i in range(8)]
+    ring(.3, .39, .24, .32, S, 24); lathe([(.12, .5), (.1, .9), (.075, 1.3), (.075, 2.12), (0, 2.12), (0, .5)][:4] + [(0, 2.12), (0, .5)], S, 14)
+    for z in (.72, 1.5): ring(.07, .125, z, z + .08, D, 18)
+    for i in range(4): a_ = i * pi / 2; chev(.2, (.335 * math.sin(a_), -.335 * math.cos(a_), .42), (pi / 2 - .22, 0, a_), .03)
+    ring(.05, .13, 2.08, 2.17, D, 18)
+    part('arm'); cyl((0, 0, 2.17), (0, 0, 2.78), .1, D, 16, .012); ring(.09, .14, 2.24, 2.3, S, 18); poly([(-1.15, .075), (.85, .075), (.85, .3), (1.5, 0), (.85, -.3), (.85, -.075), (-1.15, -.075)], .1, S, .018, (0, 0, 2.5))
+    poly([(-1.5, .36), (-.95, .36), (-.68, .07), (-.68, -.07), (-.95, -.36), (-1.5, -.36), (-1.28, 0)], .085, D, .016, (0, 0, 2.5))
+    for s in (1, -1): poly([(.94, .15), (1.28, 0), (.94, -.15)], .02, cyan(), .004, (0, -s * .055, 2.5)); [poly([(x, .24), (x + .2, 0), (x, -.24), (x - .1, -.24), (x + .1, 0), (x - .1, .24)], .02, cyan(), .004, (0, -s * .048, 2.5)) for x in (-1.2,)]; [rivet((x, -s * .05, 2.5), (0, -s, 0), .026, D) for x in (-.5, -.25, .3, .6)]
+    lathe([(0, 2.76), (.07, 2.78), (.05, 2.86), (.04, 2.94), (0, 2.94)], S, 14); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=10, radius=.13); obj(bm, gold(), loc=(0, 0, 3.07))
+
+
+def mirror():
+    PARTS[0] = 'base'; S, D = bsteel(), dsteel(); EX['pivot'] = .9; lathe([(0, 0), (.62, 0), (.62, .1), (.56, .15), (.38, .17), (.3, .24), (.2, .5), (.13, .6), (.12, .86), (0, .86)], D, 28, .008); [rivet((.48 * math.cos(2 * pi * i / 8), .48 * math.sin(2 * pi * i / 8), .16), (0, 0, 1), .038, S) for i in range(8)]; ring(.11, .17, .72, .8, S, 18)
+    part('arm'); cyl((0, 0, .85), (0, 0, 1.0), .16, S, 18); box(.5, .16, .14, D, .02, loc=(0, 0, 1.03)); c, h = 1.9, .8
+    for z in (-1, 1): box(1.6, .2, .17, S, .025, loc=(0, 0, c + z * (h - .085)))
+    for x in (-1, 1): box(.17, .19, 1.3, S, .025, loc=(x * (h - .085), 0, c))
+    for x in (-1, 1): [(box(.3, .235, .3, D, .02, loc=(x * (h - .12), 0, c + z * (h - .12))), [rivet((x * (h - .12) + i * .08, y, c + z * (h - .12) + i * z * x * -.08), (0, y, 0), .028, S) for i in (-1, 1) for y in (-.118, .118)]) for z in (-1, 1)]
+    box(1.32, .06, 1.32, D, .01, loc=(0, .05, c)); M = mat('silver', 0xcfe2f4, 0xffffff, 0xffffff, rough=.1, metal=1., scale=1.2, bump=0, wear=0, ao=.25); box(1.28, .05, 1.28, M, .035, loc=(0, -.03, c)); chev(.3, (0, .085, c), (pi / 2, 0, pi), .03)
+
+
+def bellframe():
+    S, D = bsteel(), dsteel()
+    for x in (-1.06, 1.06):
+        s = 1 if x > 0 else -1; box(.56, .72, .12, D, .025, loc=(x, 0, .06)); box(.44, .54, .1, S, .02, loc=(x, 0, .16)); [rivet((x + i * .21, j * .28, .12), (0, 0, 1), .034, S) for i in (-1, 1) for j in (-1, 1)]
+        bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
+        for v in bm.verts: k = .5 - v.co.z; v.co = Vector((v.co.x * (.24 + .09 * k), v.co.y * (.28 + .12 * k), v.co.z * 2.2))
+        obj(bm, D, .025, loc=(x, 0, 1.3)); [box(.32, .37, .09, S, .016, loc=(x, 0, z)) for z in (.62, 1.5)]; box(.46, .46, .5, S, .035, loc=(x, 0, 2.52)); [rivet((x + i * .13, y, 2.52 + j * .15), (0, y, 0), .03, D) for i in (-1, 1) for j in (-1, 1) for y in (-.23, .23)]
+        beam((x - s * .1, 0, 1.86), (x - s * .5, 0, 2.4), .13, .16, S, .018); lathe([(0, 2.76), (.12, 2.76), (.1, 2.8), (0, 2.8)], gold(), 16)
+    box(2.0, .3, .3, D, .03, loc=(0, 0, 2.54)); box(2.0, .36, .06, S, .014, loc=(0, 0, 2.7)); box(.42, .38, .42, S, .03, loc=(0, 0, 2.54)); chev(.24, (0, -.2, 2.54)); chev(.24, (0, .2, 2.54), (pi / 2, 0, pi)); cyl((0, 0, 2.28), (0, 0, 2.4), .09, D, 14)
+
+
+def catapultbase():
+    PARTS[0] = 'base'; B, S, D, Z = wood(), bsteel(), dsteel(), 2.3; EX['pivot'] = Z
+    for y in (-.8, .8):
+        s = 1 if y > 0 else -1; beam((-2.3, y, .66), (2.3, y, .66), .3, .3, B, .03, .012); beam((.6, y, .7), (.6, y, 2.62), .34, .26, B, .03, .01); beam((-.95, y, .74), (.5, y, 2.12), .22, .2, B, .025, .008); beam((2.1, y, .74), (.7, y, 2.12), .22, .2, B, .025, .008); box(.46, .33, .44, D, .02, loc=(.6, y, Z)); ring(.1, .19, 0, .06, S, 20, .01, loc=(.6, y + s * .16, Z), rot=(-s * pi / 2, 0, 0)); [rivet((.6 + i * .17, y + s * .165, Z + j * .16), (0, s, 0), .03, S) for i in (-1, 1) for j in (-1, 1)]
+        for x in (-.95, 2.1, .6): wrap((x if x == .6 else x + (.1 if x < 0 else -.1), y, .78 if x == .6 else .72), .2, .032, 3, 'x', (.19, .22))
+        for x in (-1.65, 1.65):
+            yy = y + s * .42; q = lambda a0, a1, m, r, n=24, b=.014: lathe([(0, a0), (r, a0), (r, a1), (0, a1)], m, n, b, loc=(x, yy, .56), rot=(-s * pi / 2, 0, 0)); q(-.08, .08, B, .5); ring(.47, .56, -.1, .1, D, 28, .014, loc=(x, yy, .56), rot=UPR); q(-.13, .14, S, .15, 16); q(.13, .19, gold(), .07, 12)
+            for i in range(6): a_ = pi * i / 3 + .3; c, z = math.cos(a_), math.sin(a_); beam((x + .13 * c, yy + s * .085, .56 + .13 * z), (x + .47 * c, yy + s * .085, .56 + .47 * z), .09, .04, D, .008); rivet((x + .36 * c, yy + s * .108, .56 + .36 * z), (0, s, 0), .022, S)
+    for x in (-2.1, -.1, 2.05): beam((x, -.98, .66), (x, .98, .66), .26, .26, B, .03, .01)
+    for i in range(6): beam((-1.85 + i * .29, -.7, .84), (-1.85 + i * .29, .7, .84), .26, .07, B, .014, .012)
+    for x in (-1.65, 1.65): cyl((x, -1.25, .56), (x, 1.25, .56), .075, D, 12)
+    beam((-.62, -.9, 1.06), (-.62, .9, 1.06), .2, .2, B, .025, .01); cyl((.6, -1.0, Z), (.6, 1.0, Z), .095, S, 16)
+    part('arm'); beam((-3.35, 0, 0), (1.05, 0, 0), .3, .34, B, .04, .01); cyl((0, -.42, 0), (0, .42, 0), .15, D, 18); [box(.16, .4, .37, D, .014, loc=(x, 0, 0)) for x in (-3.0, -2.1, -1.1, -.3, .3)]; [rivet((x, y, 0), (0, y, 0), .03, S) for x in (-3.0, -2.1, -1.1) for y in (-.2, .2)]; [wrap((x, 0, 0), .2, .035, 4, 'x', (.18, .195)) for x in (-1.6, -2.55)]
+    lathe([(0, -.2), (.4, -.2), (.6, .12), (.64, .24), (.57, .24), (.5, .12), (.33, -.08), (0, -.1)], D, 24, .01, loc=(-3.65, 0, .1)); ring(.58, .68, .28, .36, S, 24, .012, loc=(-3.65, 0, 0))
+    box(.95, 1.0, .85, D, .05, loc=(.95, 0, -.12)); [box(.12, 1.06, .91, S, .016, loc=(.95 + x, 0, -.12)) for x in (-.27, .27)]; [rivet((.95 + x, y, -.12 + z), (0, y, 0), .034, D) for x in (-.27, .27) for z in (-.3, 0, .3) for y in (-.53, .53)]
+
+
+
+def waterwheel():
+    B, D, S, C = wood(), dsteel(), bsteel(), 5.0; F = (-pi / 2, 0, 0); at_ = lambda r, a_, y=0: (r * math.cos(a_), y, C + r * math.sin(a_))
+    for y in (-.82, .82):
+        n = 12
+        for i in range(n): a0 = 2 * pi * i / n; wedge(3.85, 4.5, -.13, .13, a0 + .006, a0 + 2 * pi / n - .006, B, n=3, bevel=.03, jit=.008).matrix_world = Matrix.Translation((0, y, C)) @ Matrix.Rotation(pi / 2, 4, 'X')
+        s = 1 if y > 0 else -1; ring(4.42, 4.53, -.16, .16, D, 48, .012, loc=(0, y, C), rot=UPR)
+        for i in range(n): a_ = 2 * pi * i / n; beam(at_(3.9, a_ - .06, y + s * .14), at_(3.9, a_ + .06, y + s * .14), .5, .05, D, .01) if 0 else box(.5, .05, .34, D, .012, loc=at_(4.17, a_, y + s * .14), rot=(0, -a_, 0)); [rivet(at_(4.17, a_ + q, y + s * .165), (0, s, 0), .05, S) for q in (-.028, .028)]
+        for i in range(8): a_ = 2 * pi * (i + .5) / 8; beam(at_(.55, a_, y * .82), at_(3.98, a_, y * .97), .34, .24, B, .03, .012)
+    ring(3.92, 4.02, -.72, .72, B, 36, 0, loc=(0, 0, C), rot=UPR)
+    for i in range(20): a_ = 2 * pi * i / 20; box(.98, 1.92, .1, B, .018, loc=at_(4.5, a_), rot=(0, -a_ - .22, 0), jit=.01)
+    lathe([(0, -1.05), (.72, -1.05), (.8, -.9), (.8, .9), (.72, 1.05), (0, 1.05)], B, 20, .03, loc=(0, 0, C), rot=UPR)
+    for y in (-.95, 0, .95): ring(.76, .86, y - .1, y + .1, D, 24, .014, loc=(0, 0, C), rot=UPR)
+    for s in (1, -1): cyl((0, s * 1.0, C), (0, s * 1.22, C), .34, S, 18, .02); cyl((0, s * 1.2, C), (0, s * 1.3, C), .16, gold(), 14, .014)
+
+
+def flightring():
+    G, C = gold(), 4.94; EX['r'] = 4.3; E = mat('enamel', 0x0b767e, 0x17a49c, 0x7fe0d0, rough=.22, metal=.2, scale=2.5, bump=.04, wear=.5, ao=.4, bev=.03); RU = mat('ruby', 0xc01838, 0xf0405c, 0xffb0b8, rough=.12, scale=2, bump=0, wear=.2, ao=.2)
+    lathe([(3.62, -.22), (3.86, -.34), (4.14, -.22), (4.14, .22), (3.86, .34), (3.62, .22)], E, 44, loc=(0, 0, C), rot=UPR); lathe([(3.48, -.3), (3.57, -.38), (3.68, -.3), (3.68, .3), (3.57, .38), (3.48, .3)], G, 44, loc=(0, 0, C), rot=UPR); lathe([(4.08, -.24), (4.2, -.3), (4.3, -.18), (4.3, .18), (4.2, .3), (4.08, .24)], G, 44, loc=(0, 0, C), rot=UPR)
+    for i in range(12):
+        a_ = 2 * pi * i / 12 + pi / 2; big = i % 3 == 0; k = 1.6 if big else .95; c, z = math.cos(a_), math.sin(a_)
+        for s in (1, -1):
+            o = dict(loc=(3.88 * c, s * .3, C + 3.88 * z), rot=(-s * pi / 2, 0, 0)); lathe([(.13 * k, 0), (.215 * k, 0), (.19 * k, .11 * k), (.14 * k, .11 * k)], G, 12, **o); lathe([(0, .19 * k), (.09 * k, .165 * k), (.15 * k, .08 * k), (0, .08 * k)], RU if big else cyan(), 10, **o)
+        for q in ((-.17, 0, .17) if big else (0,)):                # leaf crests on the outer rim
+            h = (.64 if q == 0 else .4) if big else .3; w = .17 if big else .13; t = a_ + q; poly([(-w, 0), (-w * .8, h * .4), (0, h), (w * .8, h * .4), (w, 0)], .12, G, .03, (4.26 * math.cos(t), 0, C + 4.26 * math.sin(t)), (pi / 2, pi / 2 - t, 0))
 
 
 def spring():
