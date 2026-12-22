@@ -14,13 +14,13 @@ html, body { font-family: var(--f); }
 #hud .drgico { background-image: url(../assets/ui/ico_dragon.webp); background-color: transparent; }
 #hud .heart { background-image: url(../assets/ui/ico_heart.webp); background-color: transparent; }
 #hud .foeico { background-image: url(../assets/ui/ico_foe.webp); background-color: transparent; }
-#hud .gems { left: 26px; top: 18px; } #hud .elders { left: 26px; top: 82px; } #hud .suns { left: 26px; top: 146px; } #hud .drg { left: 26px; top: 210px; } #hud[data-mode=hub] .drg { top: 146px; }
+#hud .gems { left: 60px; top: 18px; } #hud .elders { left: 60px; top: 82px; } #hud .suns { left: 60px; top: 146px; } #hud .drg { left: 60px; top: 210px; } #hud[data-mode=hub] .drg { top: 146px; }
 #hud .kills { left: 26px; bottom: 18px; padding: 4px 14px 4px 40px; min-height: 32px; } #hud .kills .ico { width: 42px; height: 42px; }
 #hud .lives { right: 22px; bottom: 18px; }
 #hud .wick { padding: 12px 20px 12px 56px; gap: 10px; right: 22px; top: 18px; } #hud .wick::before { content: ''; position: absolute; left: -8px; top: 50%; width: 60px; height: 60px; transform: translateY(-50%); background: url(../assets/ui/ico_firefly.webp) center/contain no-repeat; filter: drop-shadow(0 3px 6px rgba(10, 6, 30, .55)); }
 #hud .pip { width: 20px; height: 20px; border: 2px solid rgba(255, 217, 138, .5); }
 #hud small { opacity: .75; }
-#levelname { top: 78px; right: 26px; color: var(--gold); opacity: .85; }
+#levelname { top: 94px; right: 26px; color: var(--gold); opacity: .85; }
 #banner { font-family: var(--f); font-weight: 900; letter-spacing: .02em; background: linear-gradient(180deg, #fffbe8 10%, #ffd98a 48%, #f09a34 86%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 3px 0 #4a2414) drop-shadow(0 8px 18px rgba(10, 6, 30, .6)); }
 #banner small { color: #fff; -webkit-text-fill-color: #fff; letter-spacing: .18em; font-weight: 700; }
 #toast { background: linear-gradient(180deg, rgba(255, 249, 230, .97), rgba(250, 230, 190, .97)); color: #3a2418; text-shadow: none; border: 3px solid var(--gold2); border-radius: 20px; box-shadow: 0 10px 30px rgba(10, 6, 30, .5), inset 0 0 0 2px rgba(255, 255, 255, .6); }

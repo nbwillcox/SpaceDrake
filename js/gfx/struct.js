@@ -48,7 +48,7 @@ export class Geo {
 // ---------------------------------------------------------------- surfaces
 // texture, metres per repeat, tint, roughness, metalness
 const SURF = {
-  stone: ['blocks', 2.6], brick: ['brick', 2.2], wood: ['planks', 2.0], beam: ['planks', 1.6, 0x9a7a60], roof: ['rooftiles', 2.4], metal: ['plates', 2.4, 0xffffff, 0.55, 0.75], metaldark: ['plates', 2.0, 0x7a8294, 0.5, 0.8], dark: ['darkblocks', 2.8], hay: ['straw', 1.8], ingot: ['plates', 2.0, 0xffa040, 0.4, 0.9], slate: ['slates', 2.4], moss: ['mossblocks', 2.6], sand: ['sandstone', 2.8], crystal: ['crystalface', 2.4, 0xa8eaff, 0.18, 0.1], awning: ['cloth', 1.6], rope: ['straw', 0.7, 0xd8c090], cloud: [null, 1], plain: [null, 1],
+  stone: ['blocks', 2.6], brick: ['brick', 2.2], wood: ['planks', 2.0], beam: ['planks', 1.6, 0x9a7a60], roof: ['rooftiles', 2.4], metal: ['plates', 2.4, 0xffffff, 0.55, 0.75], metaldark: ['plates', 2.0, 0x7a8294, 0.5, 0.8], dark: ['darkblocks', 2.8], hay: ['straw', 1.8], ingot: ['plates', 2.0, 0xffa040, 0.4, 0.9], slate: ['slates', 2.4], moss: ['mossblocks', 2.6], sand: ['sandstone', 2.8], crystal: ['crystalface', 2.4, 0xa8eaff, 0.18, 0.1], awning: ['cloth', 1.6], books: ['books', 3, 0xffffff, 0.62], rope: ['straw', 0.7, 0xd8c090], cloud: [null, 1], plain: [null, 1],
 };
 const mats = new Map();
 export function surf(name, o = {}) {
@@ -83,6 +83,15 @@ export function addStruct(B, x, y, z, w, h, d, skin = 'stone', seed = 1) {
     const bh = Math.min(0.26, h * 0.7); for (const s of [-1, 1]) { beam.box(x, top - th - bh / 2, z + s * (d / 2 - 0.14), w + 0.1, bh, 0.22, 0.03, 0.8); beam.box(x + s * (w / 2 - 0.14), top - th - bh / 2, z, 0.22, bh, d + 0.1, 0.03, 0.75); }
     if (h > 1.2) { for (const sx of [-1, 1]) for (const sz of [-1, 1]) beam.cyl(x + sx * (w / 2 - 0.24), y - th, z + sz * (d / 2 - 0.24), 0.17, 0.21, h, 10, 0.85); const M = new THREE.Matrix4(); if (h > 2 && w > 1.6) for (const s of [-1, 1]) { const a = Math.atan2(h * 0.7, w * 0.8); M.makeRotationZ(a * s); beam.box(x, y - 0.1, z + s * (d / 2 - 0.24), Math.hypot(w * 0.8, h * 0.7), 0.13, 0.1, 0.02, 0.7, M); } if (skin === 'hay' || h > 3.2) S(skin === 'hay' ? 'hay' : 'wood').box(x, y - 0.2, z, w - 0.5, h - 0.4, d - 0.5, 0.06, 0.62); }
     else if (h > 0.5) deck.box(x, y - th, z, w - 0.2, h - th, d - 0.2, 0.05, 0.6);
+    return;
+  }
+  if (skin === 'books') {                                        // a giant bookcase: books set back between boards every 1.5 m, posts, plinth and cornice
+    const bk = S('books'), wd = S('beam'), deck = S('wood'), th = 0.14, n = Math.max(2, Math.round(w / 0.6)); bk.box(x, y - 0.1, z, w - 0.44, h - 0.2, d - 0.44, 0.02, 1);
+    for (let i = 0; i < n; i++) deck.box(x + (i + 0.5) / n * w - w / 2, top - th / 2, z, w / n - 0.02, th, d, 0.02, 0.86 + r(i + 40) * 0.26);
+    wd.box(x, top - th - 0.16, z, w + 0.2, 0.32, d + 0.2, 0.06, 1.05); wd.box(x, top - th - 0.4, z, w + 0.06, 0.18, d + 0.06, 0.05, 0.85);
+    for (let yy = Math.ceil((bot + 0.2) / 1.5) * 1.5; yy < top - 0.9; yy += 1.5) wd.box(x, yy, z, w - 0.06, 0.13, d - 0.06, 0.025, 0.95);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) wd.box(x + sx * (w / 2 - 0.22), y - 0.15, z + sz * (d / 2 - 0.22), 0.46, h - 0.3, 0.46, 0.05, 0.9);
+    for (const [L, ax] of [[w, 0], [d, 1]]) { const c = Math.max(1, Math.round(L / 3.4)); for (let i = 1; i < c; i++) for (const s of [-1, 1]) { const u = i / c * L - L / 2; wd.box(ax ? x + s * (w / 2 - 0.17) : x + u, y - 0.15, ax ? z + u : z + s * (d / 2 - 0.17), ax ? 0.3 : 0.24, h - 0.3, ax ? 0.24 : 0.3, 0.035, 0.88); } }
     return;
   }
   if (skin === 'roof') {

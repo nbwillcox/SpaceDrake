@@ -124,7 +124,7 @@ export const c3_library = level({
   k.teach(27, 104);
   k.add(H.lantern(...k.P('atrium', 180, 9), Math.PI / 2), H.elder(64, 92, 'Warm air rises between the shelves. Stand in it, hold jump at the top, and drift to the next.'), H.giver('pages', 66, 108), H.giver('lamps', 74, 92), H.brazier(...k.P('atrium', 60, 8), null, { m: 'lamps', skin: 'lantern' }), ...H.camp(78, 106, [['hopper', 2]], { r: 3 }));
   // the bookcases: four tall cases, each higher than the last, an updraft on every one
-  k.box(H.block(100, 102, 10, 8, -1, 6, 'wood'), H.block(112, 102, 10, 8, -1, 12, 'wood'), H.block(124, 102, 10, 8, -1, 18, 'wood'), H.block(127, 112, 8, 8, -1, 24, 'wood'));
+  k.box(H.block(100, 102, 10, 8, -1, 6, 'books'), H.block(112, 102, 10, 8, -1, 12, 'books'), H.block(124, 102, 10, 8, -1, 18, 'books'), H.block(127, 112, 8, 8, -1, 24, 'books'));
   k.add(H.vent(92, 102, 8, { r: 2.2 }), H.vent(102.6, 102, 10.5, { r: 2, y: 6 }), H.vent(114.6, 102, 10.5, { r: 2, y: 12 }), H.vent(124, 104.4, 10.5, { r: 2, y: 18 }));
   k.add(H.part('pages', 98, 100, 'goods', { y: 6 }), H.part('pages', 110, 104.6, 'goods', { y: 12 }), H.part('pages', 121, 99.6, 'goods', { y: 18 }), H.gem(96.5, 104.5, 5, 6.65), H.gem(108.6, 99.6, 5, 12.65), H.gem(127.4, 100, 10, 18.65));
   k.add(H.dragon('c3', 128.6, 113.6, 'cage', { y: 24 }), H.ironchest(125.4, 110.4, [10, 25, 25], 0.8, { y: 24 }), H.secret('topshelf', 127, 112, 3.4, { y: 24 }), ...H.arc(131, 24, 112, 146, 3, 78, 4, 2, 1));
