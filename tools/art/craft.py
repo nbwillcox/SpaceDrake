@@ -383,6 +383,21 @@ def anvilweight():
     chev(.24, (0, -.262, .76), UPR, .02)
 
 
+
+def broodpot():
+    I = mat('potiron', 0x343a50, 0x525c7a, 0xaab6d4, rough=.45, metal=.7, scale=2.6, cells=0, bump=.22, wear=.85, bev=.03); S, D = bsteel(), dsteel(); MG = mat('magenta', 0xd01ed8, 0xff62f4, 0xffd0ff, rough=.3, scale=4, bump=0, wear=0, ao=.12)
+    lathe([(0, .16), (.3, .17), (.5, .27), (.62, .44), (.655, .62), (.62, .8), (.55, .92), (.52, .92), (.55, .8), (0, .74)], I, 36)
+    ring(.53, .665, .9, .985, S, 36, .02); lathe([(0, .96), (.66, .96), (.68, .99), (.665, 1.03), (.56, 1.1), (.38, 1.18), (.16, 1.225), (0, 1.23)], I, 36); ring(.6, .69, .975, 1.03, D, 36, .012); [rivet((.645 * math.cos(2 * pi * k / 16), .645 * math.sin(2 * pi * k / 16), 1.032), (.3 * math.cos(2 * pi * k / 16), .3 * math.sin(2 * pi * k / 16), 1), .026, S) for k in range(16)]
+    cyl((0, 0, 1.2), (0, 0, 1.3), .07, D, 14); lathe([(0, 1.28), (.1, 1.28), (.14, 1.32), (.15, 1.37), (.12, 1.42), (.05, 1.445), (0, 1.45)], S, 18)
+    for k in range(5):                                          # star-shaped cut in the lid, light shining through
+        a_ = 2 * pi * k / 5 - pi / 2; c, s_ = math.cos(a_), math.sin(a_); poly([(-.11, -.02), (0, .24), (.11, -.02), (0, -.07)], .03, MG, .006, (.33 * c, .33 * s_, 1.188), (-.42, 0, a_ - pi / 2))
+    for k in range(4):
+        a_ = 2 * pi * k / 4 + pi / 4; c, s_ = math.cos(a_), math.sin(a_); lathe([(0, 0), (.075, 0), (.085, .04), (.1, .2), (.13, .3), (0, .34)], D, 12, .008, loc=(.4 * c, .4 * s_, 0))
+        t = Vector((c, s_, .02)).normalized(); r_ = t.to_track_quat('Z', 'Y').to_euler(); q = Vector((c * .625, s_ * .625, .6)); lathe([(0, .055), (.08, .045), (.115, 0), (0, -.03)], MG, 18, loc=q, rot=r_); lathe([(.105, -.05), (.165, -.05), (.155, .045), (.115, .055)], S, 20, .008, loc=q, rot=r_); [rivet(q + r_.to_matrix() @ Vector((.137 * math.cos(pi * j / 3), .137 * math.sin(pi * j / 3), .048)), t, .016, D) for j in range(6)]
+    for x in (-1, 1): box(.09, .2, .2, D, .025, loc=(x * .665, 0, .74)); tube([(x * .725, .13 * math.cos(2 * pi * j / 16), .7 + .13 * math.sin(2 * pi * j / 16)) for j in range(16)], .028, S, 8, closed=True)
+    chev(.32, (0, -.655, .58), (pi / 2 + .02, 0, 0), .035); chev(.32, (0, .655, .58), (pi / 2 - .02, 0, pi), .035)
+
+
 # ---- held things: the grip is at the origin, the shaft points up, the front is -y
 def w_hammer():
     S, D = bsteel(), mat('blackiron', 0x26262c, 0x45454e, 0x9a9aa6, rough=.5, metal=.75, scale=2.2, cells=3, bump=.3, wear=.85, bev=.04); B = wood(); HOT = mat('hot', 0xff5a10, 0xffb040, 0xfff0a0, rough=.6, scale=2, bump=.1, wear=0, ao=.1); C = 2.75

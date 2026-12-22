@@ -146,7 +146,7 @@ export function hdBoxes(world, group) {
 }
 
 export function hdRaft(w, d, h) {
-  if (has('raft')) { const m = still('raft'), g = new THREE.Group(); m.geometry.computeBoundingBox(); const S = m.geometry.boundingBox.getSize(new THREE.Vector3()), deck = 0.38; m.scale.set(w * 1.04 / S.x, Math.min(w / S.x, d / S.z) * 1.0, d * 1.04 / S.z); m.position.y = h / 2 - S.y * m.scale.y * deck; void deck; g.add(m); g.userData.raft = m; return g; }
+  if (has('raft')) { const m = still('raft'), g = new THREE.Group(); m.geometry.computeBoundingBox(); const S = m.geometry.boundingBox.getSize(new THREE.Vector3()), deck = 0.559; m.scale.set(w * 1.04 / S.x, Math.min(w / S.x, d / S.z) * 1.0, d * 1.04 / S.z); m.position.y = h / 2 - S.y * m.scale.y * deck; void deck; g.add(m); g.userData.raft = m; return g; }
   return null;
 }
 
