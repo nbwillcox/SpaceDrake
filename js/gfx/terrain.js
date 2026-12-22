@@ -125,7 +125,9 @@ export class Grass {
   constructor(scene, world, terrain, look, theme, spec) {
     this.on = false; const L = look.grass; if (!L || !Q.grass || !terrain) return;
     this.w = world; this.wt = terrain.userData.wt; this.W = terrain.userData.W; this.theme = theme; this.L = L; this.spec = spec; this.size = 9; this.tiles = new Map(); this.free = []; this.group = new THREE.Group(); scene.add(this.group); this.on = true;
-    this.per = Math.round(620 * Q.grass * L.n); this.geo = blade(Q.name === 'high' ? 3 : 2); this.mat = grassMat(L);
+    this.per = Math.round(860 * Q.grass * L.n);
+    this.geos = [blade(Q.name === 'high' ? 3 : 2, 5, 1), blade(2, 4, 1.25), blade(1, 3, 1.9)];   // close, middle, far: the eye cannot tell, the graphics card can
+    this.keep = [1, 0.78, 0.6]; this.geo = this.geos[2]; this.mat = grassMat(L);
     this.boxes = (spec && spec.boxes ? spec.boxes : []).filter((b) => !b.move && !b.plank && b.min[1] < 60);
     this.t = 0;
   }
@@ -151,7 +153,7 @@ export class Grass {
       e[0] = c; e[1] = 0; e[2] = -s; e[3] = 0; e[4] = 0; e[5] = hh; e[6] = 0; e[7] = 0; e[8] = s; e[9] = 0; e[10] = c; e[11] = 0; e[12] = x; e[13] = h - 0.03; e[14] = z; e[15] = 1;
       im.setMatrixAt(k++, m); if (h < y0) y0 = h; if (h > y1) y1 = h;
     }
-    im.count = k; im.visible = k > 0; im.instanceMatrix.needsUpdate = true;
+    im.count = k; im.userData.n = k; im.userData.lod = -1; im.visible = k > 0; im.instanceMatrix.needsUpdate = true;
     im.boundingSphere = new THREE.Sphere(new THREE.Vector3((tx + 0.5) * S, (y0 + y1) / 2 || 0, (tz + 0.5) * S), S * 0.75 + (y1 - y0 || 0) / 2 + 1); return im;
   }
   update(p) {
@@ -161,11 +163,12 @@ export class Grass {
     const want = []; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const x = a + i, z = b + j, d = Math.hypot((x + 0.5) * S - p.x, (z + 0.5) * S - p.z); if (d < R && !this.tiles.has(x + ',' + z)) want.push([d, x, z]); }
     want.sort((q, w) => q[0] - w[0]);
     for (const [, x, z] of want) { if (made++ > (this.tiles.size < 20 ? 60 : 3)) break; const im = this._fill(x, z); im.userData.x = x; im.userData.z = z; this.tiles.set(x + ',' + z, im); this.group.add(im); }
+    for (const im of this.tiles.values()) { const d = Math.hypot((im.userData.x + 0.5) * S - p.x, (im.userData.z + 0.5) * S - p.z), l = d < 15 ? 0 : d < 28 ? 1 : 2; if (l !== im.userData.lod) { im.userData.lod = l; im.geometry = this.geos[l]; im.count = Math.ceil(im.userData.n * this.keep[l]); } }
   }
 }
-function blade(seg) {
+function blade(seg, count, fat) {
   // three crossed tufts of tapering blades, in one small mesh
-  const P = [], I = [], add = (ox, oz, a, h, w, bend) => { const b = P.length / 3, c = Math.cos(a), s = Math.sin(a); for (let i = 0; i <= seg; i++) { const t = i / seg, ww = w * (1 - t * t * 0.92), y = h * t, off = bend * t * t; for (const q of i === seg ? [0] : [-1, 1]) P.push(ox + c * ww * q + s * off, y, oz - s * ww * q + c * off); } for (let i = 0; i < seg - 1; i++) { const k = b + i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } const k = b + (seg - 1) * 2; I.push(k, k + 1, k + 2); };
+  let left = count; const P = [], I = [], add = (ox, oz, a, h, w, bend) => { if (left-- <= 0) return; w *= fat; const b = P.length / 3, c = Math.cos(a), s = Math.sin(a); for (let i = 0; i <= seg; i++) { const t = i / seg, ww = w * (1 - t * t * 0.92), y = h * t, off = bend * t * t; for (const q of i === seg ? [0] : [-1, 1]) P.push(ox + c * ww * q + s * off, y, oz - s * ww * q + c * off); } for (let i = 0; i < seg - 1; i++) { const k = b + i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } const k = b + (seg - 1) * 2; I.push(k, k + 1, k + 2); };
   add(0, 0, 0.2, 0.42, 0.02, 0.14); add(0.1, 0.05, 2.1, 0.33, 0.018, 0.17); add(-0.09, 0.07, 4.0, 0.38, 0.019, 0.12); add(0.03, -0.11, 5.4, 0.29, 0.017, 0.18); add(-0.12, -0.06, 1.1, 0.25, 0.017, 0.13);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const N = new Float32Array(P.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); return g;
 }

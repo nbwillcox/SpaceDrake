@@ -67,3 +67,6 @@ RIG['stroller'] = man(leg=.16, hx=.36, head=.55, sh=(.58, .54), hand=(.86, .24, 
 RIG['shield'] = man(leg=.22, hx=.4, head=.66, sh=(.62, .56), hand=(.82, .24, .1), rb=.2, rh=.14, armz=.42, cut=.46)
 RIG['giver'] = man(leg=.11, hx=.42, head=.5, sh=(.66, .42), hand=(.86, .22, .15), rb=.22, rh=.24, cut=.58)
 RIG['moth'] = flyer(wing=(.22, .52, -.15), tip=(.95, .55, -.3), head=(.55, 0), cut=.3)
+RIG['hopper'] = dict(joints={'body': (None, 0, .18, -.1), 'head': ('body', 0, .56, .05), 'legL': ('body', .58, .3, -.25), 'legR': ('body', -.58, .3, -.25)},
+    tips={'body': [(0, .5, 0), (.3, .1, .5), (-.3, .1, .5)], 'head': [(0, .85, .2), (.4, .9, .3), (-.4, .9, .3)], 'legL': [(.85, .08, .1), (.8, .22, -.2)], 'legR': [(-.85, .08, .1), (-.8, .22, -.2)]}, radius={'body': .24, 'head': .2, 'legL': .09, 'legR': .09},
+    limits={'head': lambda x, y, z: (y > .48) + 1e-6, 'legL': lambda x, y, z: (x > .52) * (y < .46) + 1e-6, 'legR': lambda x, y, z: (x < -.52) * (y < .46) + 1e-6}, smooth=10)

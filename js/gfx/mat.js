@@ -29,7 +29,7 @@ const KEY_HERO = `float teal = sat * smoothstep(0.36, 0.42, h) * smoothstep(0.60
 export function pbr(src, opts = {}) {
   const key = (src ? src.uid || (src.uid = 'm' + ++seq) : 'none') + JSON.stringify(opts) + Q.normals;
   let m = cache.get(key); if (m) return m;
-  const o = { color: opts.tint === undefined ? 0xffffff : opts.tint, roughness: opts.rough === undefined ? 1 : opts.rough, metalness: opts.metal === undefined ? 1 : opts.metal, side: opts.double ? THREE.DoubleSide : THREE.FrontSide };
+  const o = { color: opts.tint === undefined ? 0xffffff : opts.tint, roughness: opts.rough === undefined ? 1 : opts.rough, metalness: opts.metal === undefined ? 0.62 : opts.metal, side: opts.double ? THREE.DoubleSide : THREE.FrontSide };
   if (src && src.map) o.map = src.map;
   if (src && src.orm) { o.roughnessMap = src.orm; o.metalnessMap = src.orm; o.aoMap = src.orm; } else { if (opts.metal === undefined) o.metalness = 0; if (opts.rough === undefined) o.roughness = 0.75; }
   if (src && src.normal) { o.normalMap = src.normal; o.normalScale = new THREE.Vector2(1, -1); }

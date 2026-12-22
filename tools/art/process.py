@@ -42,6 +42,7 @@ def normals(P, I):
 # ---------------------------------------------------------------- what shines by itself: hue ranges in turns, min saturation, min value
 CY, OR, YE, MA, RE = (0.44, 0.56), (0.02, 0.10), (0.09, 0.18), (0.80, 0.97), (0.96, 1.03)
 GLOW = {
+    'vent': [(0.46, 0.54, 0.45, 0.6)],
     'shield': [CY], 'spiked': [(0.06, 0.16, 0.75, 0.8)], 'thief': [(0.11, 0.19, 0.6, 0.75)], 'masker': [(0.05, 0.17, 0.65, 0.8)], 'knight': [CY], 'roller': [CY], 'rollerball': [CY], 'totem': [(0.11, 0.19, 0.7, 0.8)],
     'golem': [(0.02, 0.15, 0.7, 0.75)], 'smith': [(0.0, 0.16, 0.72, 0.7)], 'roc': [(0.12, 0.18, 0.55, 0.9)], 'glowmaw': [(0.44, 0.56, 0.45, 0.75)], 'queen': [(0.80, 0.97, 0.5, 0.75), (0.08, 0.15, 0.5, 0.9)], 'gloam': [(0.95, 1.04, 0.72, 0.55)],
     'sunstone': [(0.07, 0.17, 0.5, 0.75)], 'steelcrate': [CY], 'ironchest': [CY], 'lantern': [(0.09, 0.18, 0.35, 0.85)], 'portal': [(0.44, 0.62, 0.45, 0.6)], 'marketlantern': [(0.0, 0.13, 0.65, 0.7)], 'crackedwall': [(0.0, 0.13, 0.75, 0.6)], 'grate': [CY], 'metaldoor': [CY], 'lever': [CY], 'vane': [CY], 'bell': [CY], 'broodpot': [(0.80, 0.98, 0.55, 0.55)], 'spikes': [(0.0, 0.12, 0.7, 0.65)],
@@ -235,7 +236,7 @@ def process(id):
     rs = lambda a, s: (a if isinstance(a, Image.Image) else Image.fromarray(a)).resize((s, s), Image.LANCZOS)
     ts = dict(col=webp(rs(col, tex), T.get('q', 84)), orm=webp(rs(orm, max(256, tex // 2)), 78), nrm=webp(rs(nr, tex if tex <= 1024 else 1024), 86))
     f = 'models/' + id + '.glb'; size = write(os.path.join(OUT, f), parts, ts, extras)
-    allP = np.vstack([p['P'] for p in parts]); return dict(f=f, kb=size // 1024, tris=int(sum(len(p['I']) for p in parts if not p['name'].startswith('lod'))), size=[round(float(v), 3) for v in np.ptp(allP, axis=0)])
+    allP = np.vstack([p['P'] for p in parts if not p['name'].startswith('lod')]); return dict(f=f, kb=size // 1024, tris=int(sum(len(p['I']) for p in parts if not p['name'].startswith('lod'))), size=[round(float(v), 3) for v in np.ptp(allP, axis=0)])
 
 
 def manifest(upd=None, tex=None):
