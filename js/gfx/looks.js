@@ -30,7 +30,7 @@ export const LOOKS = {
     sunDir: [0.3, 0.85, 0.35], sun: 0xd0d6ff, sunI: 2.1, hemiSky: 0x9ab0e8, hemiGround: 0x5a4c78, hemi: 1.05, env: 0.85, ground: 0x2a2a6a, shadowI: 0.8,
     fog: 0x282e54, fogSun: 0x6a88e8, fogSunAmt: 0.3, fogLow: 0.3, fogLowH: 9, skyTop: 0x0c0a26, skyBot: 0x2f2a72, skyGain: 1.25, sunDisc: 0x6a80ff, sunSize: 0.01, sunGlow: 0.25, stars: 0.35, rim: 0x5ab0ff,
     post: { exposure: 1.28, bloom: 0.68, sat: 1.04, con: 1.1, vig: 0.38, gain: [1.0, 1.0, 1.02], lift: [0.006, 0.006, 0.02], ray: [0.5, 0.7, 1], rays: 0.25, knee: 0.8 },
-    tex: { a: 'cavemoss', b: 'cavefloor', path: 'cavefloor', rock: 'amethyst', sand: 'cavefloor' }, grass: { c0: 0x0f5a68, c1: 0x2fd0c0, c2: 0x9ffff0, h: 0.36, n: 0.7, glow: 0.35 }, water: { deep: 0x1a2a9a, shallow: 0x2fc8ff, foam: 0xbff4ff, glow: 0.35 },
+    tex: { a: 'cavemoss', b: 'cavefloor', path: 'cavefloor', rock: 'amethyst', sand: 'cavefloor' }, grass: { c0: 0x0f5a68, c1: 0x2fd0c0, c2: 0x9ffff0, h: 0.36, n: 0.7, glow: 0.35 }, water: { deep: 0x0b1c52, shallow: 0x28b4e0, foam: 0xbff4ff, glow: 0.5 },
     plants: { tree: 'glowtree', roundtree: 'glowtree', rock: 'boulder', flower: 'mushroom', tuft: 'fern', ruin: 'ruin', pillar: 'pillar', crystal: 'crystals', mushroom: 'mushroom' }, motes: { kind: 'spore', n: 110, c: 0x7fe8ff }, tint: { boulder: 0x9a94d8, fern: 0x5ad8d0, ruin: 0xa8a4e0, pillar: 0xa8a4e0 }, plantGlow: 1,
   },
   // moonlit market streets, warm windows

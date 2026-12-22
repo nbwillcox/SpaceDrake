@@ -71,7 +71,11 @@ export function makeLiquid(world, liquid, look, opts = {}) {
         #endif
         float line = sin(dep * 9.0 - uTime * 1.7 + wn(P * 0.8) * 4.0) * 0.5 + 0.5, fm = wn(P * 2.4 + lqN * 6.0 + uTime * 0.25);
         float foam = smoothstep(0.42, 0.0, dep - 0.02) * smoothstep(0.25, 0.75, fm + smoothstep(0.16, 0.0, dep) * 0.6) + smoothstep(0.95, 0.2, dep) * smoothstep(0.82, 1.0, line) * smoothstep(0.35, 0.7, fm) * 0.6; foam = clamp(foam, 0.0, 1.0) * inside;
-        diffuseColor.rgb = mix(body * 0.75, foamC, foam); lqA = max(mix(0.42, 0.93, k), foam); lqE = body * (0.05 + wGlow) + foamC * foam * 0.12;
+        diffuseColor.rgb = mix(body * 0.75, foamC, foam); lqA = max(mix(0.42, 0.93, k), foam); lqE = body * 0.05 + foamC * foam * 0.12;
+        if (wGlow > 0.0) {                                       // cave lakes: light gathers at the shore and drifts in threads through the deep
+          float s1 = fbm(P * 0.055 + vec2(uTime * 0.02, -uTime * 0.013)), s2 = fbm(P * 0.13 + s1 * 2.2 - uTime * 0.025), th = pow(1.0 - abs(s2 * 2.0 - 1.0), 7.0) * smoothstep(0.35, 0.65, s1), sp = smoothstep(0.93, 1.0, wn(P * 5.0 + uTime * 0.15)) * (0.5 + 0.5 * sin(uTime * 1.5 + wn(P * 0.7) * 20.0));
+          lqE += wGlow * (body * (0.35 + 1.1 * (1.0 - k)) + shallow * (th * 0.95 + sp * 1.6 * (1.0 - far)));
+        }
       #endif
       diffuseColor.a = lqA;`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(lqN.x, 1.0, lqN.y)), 0.0)).xyz);')
