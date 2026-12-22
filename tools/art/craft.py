@@ -268,6 +268,34 @@ def flightring():
             h = (.64 if q == 0 else .4) if big else .3; w = .17 if big else .13; t = a_ + q; poly([(-w, 0), (-w * .8, h * .4), (0, h), (w * .8, h * .4), (w, 0)], .12, G, .03, (4.26 * math.cos(t), 0, C + 4.26 * math.sin(t)), (pi / 2, pi / 2 - t, 0))
 
 
+
+def awningpad():
+    B = wood(); RED = mat('red', 0xc8283a, 0xe8505a, 0xffa8a0, rough=.85, scale=5, bump=.12, wear=.35, ao=.45, bev=.02); CR = mat('cream', 0xf0dfba, 0xfff4da, 0xffffff, rough=.88, scale=5, bump=.12, wear=.2, ao=.45, bev=.02); n, H = 8, 1.13; w = 2 * H / n; zf = lambda x, y: 1.03 - .085 * (1 - (x / H) ** 2) * (1 - (y / H) ** 2)
+    for i in range(n):                                          # stretched cloth: one strip per stripe, sagging to the middle
+        bm = bmesh.new(); K = 10; V = {}
+        for a_ in range(3):
+            for b_ in range(K + 1):
+                x, y = -H + w * (i + a_ / 2), -H + 2 * H * b_ / K; z = zf(x, y) + (.012 if a_ == 1 else 0)
+                for q in (0, 1): V[a_, b_, q] = bm.verts.new((x, y, z - .03 * q))
+        for a_ in range(2):
+            for b_ in range(K):
+                bm.faces.new([V[a_, b_, 0], V[a_ + 1, b_, 0], V[a_ + 1, b_ + 1, 0], V[a_, b_ + 1, 0]]); bm.faces.new([V[a_, b_ + 1, 1], V[a_ + 1, b_ + 1, 1], V[a_ + 1, b_, 1], V[a_, b_, 1]])
+        obj(bm, CR if i % 2 else RED)
+        flap = [(-w / 2, 0)] + [(-w / 2 * math.cos(pi * k / 7), -.13 - .1 * math.sin(pi * k / 7)) for k in range(8)] + [(w / 2, 0)]; c = -H + w * (i + .5)
+        for s_ in (1, -1): poly(flap, .025, CR if i % 2 else RED, 0, (c, s_ * (H + .012), 1.035), (pi / 2 + s_ * .12, 0, 0)); poly(flap, .025, RED if i % 2 else CR, 0, (s_ * (H + .012), c, 1.035), (pi / 2, s_ * -.12 if 0 else 0, pi / 2))
+    for x in (-1.04, 1.04):
+        for y in (-1.04, 1.04): cyl((x, y, 0), (x, y, 1.04), .062, B, 12, .01); cyl((x, y, 0), (x, y, .07), .1, dsteel(), 14, .012); lathe([(0, 1.03), (.075, 1.04), (.085, 1.085), (.05, 1.14), (0, 1.15)], gold(), 14, loc=(x, y, 0)); wrap((x, y, .72), .07, .016, 3)
+    for s_ in (1, -1): beam((-1.04, s_ * 1.06, .97), (1.04, s_ * 1.06, .97), .07, .07, B, .012); beam((s_ * 1.06, -1.04, .97), (s_ * 1.06, 1.04, .97), .07, .07, B, .012); [beam((x, s_ * 1.04, .5), (x - (.42 if x > 0 else -.42), s_ * 1.04, .94), .05, .05, B, .01) for x in (-1.04, 1.04)]
+
+
+def spikes():
+    S, D = bsteel(), dsteel(); HOT = mat('hot', 0xff7a1a, 0xffb648, 0xfff0b8, rough=.4, scale=8, bump=0, wear=.2, ao=.05); box(1.56, 1.56, .07, D, .02, loc=(0, 0, .035))
+    for s_ in (1, -1): box(1.6, .14, .12, S, .02, loc=(0, s_ * .73, .06)); box(.14, 1.32, .12, S, .02, loc=(s_ * .73, 0, .06)); [rivet((s_ * .73, q * .73, .12), (0, 0, 1), .035, D) for q in (1, -1)]; [rivet((q, s_ * .73, .12), (0, 0, 1), .022, D) for q in (-.4, 0, .4)]
+    for i in range(4):
+        for j in range(4):
+            x, y = -.48 + i * .32, -.48 + j * .32; h = .5 + .06 * ((i + j) % 2); lathe([(0, .06), (.12, .06), (.105, .11), (.078, .115), (.03, h * .66), (0, h * .66)], S, 10, loc=(x, y, 0)); lathe([(0, h * .64), (.0315, h * .64), (.0315, h * .66), (0, h)], HOT, 10, loc=(x, y, 0))
+
+
 def spring():
     S = dstone(); n = 4
     for i in range(n): wedge(.27, .42, 0, .2, 2 * pi * i / n + .035 + .5, 2 * pi * (i + 1) / n - .035 + .5, S, n=7, bevel=.022, jit=.006)
