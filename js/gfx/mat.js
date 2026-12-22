@@ -76,8 +76,11 @@ ${opts.remap ? REMAP.replace('REMAP_BODY', opts.remap === 'hero' ? KEY_HERO : KE
         ${noN ? '' : `vec2 nxy = (nt.xy * 2.0 - 1.0) * normalScale; vec3 mapN = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.05))); normal = normalize( tbn * mapN );`} }`);
     }
     // plants right in front of the camera dissolve in a fine dot pattern, so a tree never blocks the view
-    if (opts.wind) f = f.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      { float nd = smoothstep(1.6, 5.2, length(vViewPosition)); if (nd < 1.0 && nd < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) + 0.004) discard; }`);
+    if (opts.wind) f = f.replace('#include <common>', '#include <common>\nuniform vec3 uPlayer;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      { float nd = smoothstep(1.6, 5.0, length(vViewPosition));
+        // anything between the camera and Cinder clears a tunnel of view
+        vec3 cp = (viewMatrix * vec4(uPlayer + vec3(0.0, 0.7, 0.0), 1.0)).xyz, vp = -vViewPosition; float tc = clamp(dot(vp, cp) / max(dot(cp, cp), 0.01), 0.0, 1.0); if (tc > 0.02 && tc < 0.93 && dot(cp, cp) < 400.0) nd = min(nd, smoothstep(1.3, 2.6, length(vp - cp * tc)));
+        if (nd < 1.0 && nd < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) + 0.004) discard; }`);
     // burning: char spreads through the wood behind a bright edge; hot metal glows dull red
     f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += diffuseColor.rgb * uGlowC * glowMask * uGlow;

@@ -130,17 +130,24 @@ export function hdEnemy(kind) {
 const BOSS = {
   golem: { c: 0xffb030, r: 0.6 }, smith: { c: 0xff7a20, r: 0.75 }, roc: { c: 0xffe060, r: 0.4, li: 18 }, glowmaw: { c: 0x5fefff, r: 0.7 }, queen: { c: 0xff60e8, r: 0.3, li: 16 }, gloam: { c: 0xff2838, r: 0.42, li: 24 },
 };
+// a ball of moving fire you can partly see through; solid and bright only while the boss is dizzy
+function emberMat(c) {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { c: { value: c.clone() }, k: { value: 0.3 }, t: { value: 0 } },
+    vertexShader: 'varying vec3 n, v, p; void main(){ p = position; vec4 m = modelViewMatrix * vec4(position, 1.0); n = normalMatrix * normal; v = -m.xyz; gl_Position = projectionMatrix * m; }',
+    fragmentShader: `varying vec3 n, v, p; uniform vec3 c; uniform float k, t; float h(vec3 q){ return fract(sin(dot(q, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float ns(vec3 q){ vec3 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      void main(){ float f = clamp(dot(normalize(n), normalize(v)), 0.0, 1.0), q = ns(p * 4.0 + vec3(0.0, -t * 1.6, 0.0)) * 0.6 + ns(p * 9.0 + vec3(0.0, -t * 2.6, t)) * 0.4; float a = pow(f, 1.4) * (0.35 + q); gl_FragColor = vec4(mix(c, vec3(1.0, 0.95, 0.8), smoothstep(0.75, 1.15, a) * 0.7) * a * (0.7 + 2.6 * k), 1.0); }` });
+}
 export function hdBoss(name) {
   const c = rigged(name, { glow: 3, rim: 0.55 }); if (!c) return null; const D = BOSS[name], X = c.M.extras, b = c.bones, R = c.rest, root = new THREE.Group(); root.add(c.root); const body = b.body, head = b.head || new THREE.Group();
   // the weak point: a hot core that swells when the boss is dizzy
   const P = X.core || [0, sizeOf(name).y * 0.5, sizeOf(name).z * 0.42], holder = b[X.coreBone || 'body'], hr = R[X.coreBone || 'body'], col = new THREE.Color(D.c);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(D.r, 24, 16), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2.4), transparent: true, opacity: 0.85 })), halo = new THREE.Group(), hg = glow(D.c, D.r * 5.5, 0.4); halo.add(hg); at(core, P[0] - hr.x, P[1] - hr.y, P[2] - hr.z); halo.position.copy(core.position); holder.add(core, halo); core.scale.setScalar(0.9);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(D.r, 24, 16), emberMat(col)), halo = new THREE.Group(), hg = glow(D.c, D.r * 5.5, 0.4); halo.add(hg); at(core, P[0] - hr.x, P[1] - hr.y, P[2] - hr.z); halo.position.copy(core.position); holder.add(core, halo); core.scale.setScalar(0.9);
   root.userData.light = { color: D.c, i: D.li || 40, d: 20, y: P[1], z: P[2] + 2.4 };
   const arms = name === 'glowmaw' ? [b.jaw] : name === 'roc' ? [b.wr, b.wl] : [b.armR, b.armL]; const back = [b.armR, b.armL], fore = [b.foreR, b.foreL], tl = ['tail1', 'tail2', 'tail3'].map((k) => b[k]).filter(Boolean); let px = 0, pz = 0, walk = 0;
   for (let i = 0; i < arms.length; i++) if (!arms[i]) arms[i] = new THREE.Group();
   const extra = {}; if (name === 'smith') hold(c, 'w_hammer', 'L', 1.2, { glow: 3 }); if (name === 'gloam') hold(c, 'w_sword', 'L', 1.15, { glow: 3 });
   const animate = (B, dt, k, st) => {
-    const t = B.t_ || 0, diz = st === 'dizzy'; hg.material.opacity = diz ? 0.75 : 0.32 + sin(t * 4) * 0.06; core.material.opacity = diz ? 1 : 0.55;
+    const t = B.t_ || 0, diz = st === 'dizzy'; hg.material.opacity = diz ? 0.75 : 0.32 + sin(t * 4) * 0.06; core.material.uniforms.k.value = diz ? 1 : 0.3; core.material.uniforms.t.value = t;
     const v = Math.hypot((B.x || 0) - px, (B.z || 0) - pz) / max(dt, 0.001); px = B.x || 0; pz = B.z || 0; walk = ease(walk, v > 0.6 && v < 60 ? 1 : 0, 6, dt); const s = sin(t * 5.2);
     if (b.legL) { b.legL.rotation.x = s * 0.5 * walk; b.legR.rotation.x = -s * 0.5 * walk; } if (b.chest) { b.chest.scale.setScalar(1 + sin(t * 1.9) * 0.012); b.chest.rotation.y = sin(t * 0.8) * 0.05 + s * 0.06 * walk; b.chest.rotation.z = diz ? sin(t * 3) * 0.1 : 0; }
     if (!diz && st !== 'roar') { head.rotation.y = sin(t * 0.9) * 0.14; head.rotation.z = 0; } else head.rotation.z = sin(t * 3.4) * 0.16;

@@ -36,7 +36,11 @@ def normals(P, I):
     key = np.round(P * 2e4).astype(np.int64); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel(); W = inv[I]; q = np.zeros((inv.max() + 1, 3)); np.add.at(q, inv, 0)
     fn = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])
     for k in range(3): np.add.at(q, W[:, k], fn)
-    n = q[inv]; return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    n = q[inv]
+    # thin leaves: front and back share an edge and cancel out there, so each side keeps its own direction
+    A = np.linalg.norm(fn, axis=1); tot = np.zeros(len(q)); own = np.zeros((len(P), 3))
+    for k in range(3): np.add.at(tot, W[:, k], A); np.add.at(own, I[:, k], fn)
+    weak = np.linalg.norm(n, axis=1) < 0.3 * tot[inv]; n = np.where(weak[:, None], own, n); l = np.linalg.norm(n, axis=1, keepdims=True); return np.where(l > 1e-12, n / np.maximum(l, 1e-12), [0., 1., 0.])
 
 
 # ---------------------------------------------------------------- what shines by itself: hue ranges in turns, min saturation, min value
