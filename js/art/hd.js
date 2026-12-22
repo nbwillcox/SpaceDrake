@@ -7,6 +7,7 @@ import { has, model } from '../gfx/assets.js';
 import { pbr } from '../gfx/mat.js';
 import { U, shareUniforms } from '../gfx/env.js';
 import { glow } from './props2.js';
+import { hdStruct } from '../gfx/struct.js';
 
 const TAU = Math.PI * 2, R = Math.random;
 const G = (...k) => { const g = new THREE.Group(); for (const q of k) if (q) g.add(q); return g; };
@@ -250,7 +251,7 @@ export function makeGate(w, h, d) {
   const inner = L - P.x * k * 0.75, C = sizeOf('portcullis'), n = Math.max(1, Math.round(inner / (C.x * h / C.y))), port = new THREE.Group(); root.add(port);
   for (let i = 0; i < n; i++) { const m = still('portcullis'); m.scale.set(inner / n / C.x, (h + 0.2) / C.y, h / C.y); m.position.x = -inner / 2 + (i + 0.5) * inner / n; port.add(m); }
   // a carved beam over the opening hides the raised bars
-  const bm = has('archgate') ? pbr(model('gatepillar').parts[0].mat, {}) : null, beam = new THREE.Mesh(new THREE.BoxGeometry(L - 0.2, 0.7, 0.95), new THREE.MeshStandardMaterial({ color: 0x7a7490, roughness: 0.9 })); beam.position.y = h + 0.62; beam.castShadow = beam.receiveShadow = true; root.add(beam); void bm;
+const beam = hdStruct(L - 0.2, 0.7, 0.95, 'stone', 3, 0x8f97ad) || new THREE.Mesh(new THREE.BoxGeometry(L - 0.2, 0.7, 0.95), new THREE.MeshStandardMaterial({ color: 0x7a7490, roughness: 0.9 })); beam.position.y = h + 0.62; beam.castShadow = beam.receiveShadow = true; root.add(beam);
   g.userData.stoneMesh = beam; g.userData.setOpen = (q) => { const e = q * q * (3 - 2 * q); port.position.y = e * (h + 0.25); port.scale.y = Math.max(0.02, 1 - e * 0.98); port.position.y = e * (h + 0.2); port.visible = q < 1; }; return g;
 }
 
