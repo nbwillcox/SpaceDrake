@@ -31,16 +31,17 @@ M = {
 }
 
 
-def gen(names, takes=2):
+def gen(names, takes=1):
     for k in range(takes):                                       # one take of everything first, then the alternatives
         for n in names:
             sec, bpm, key, mood, arr = M[n]
             dst = os.path.join(MD, f'{n}_{k}.flac')
             if os.path.exists(dst): continue
-            t = time.time(); g = G(); cap = f"Global Metadata: Orchestral adventure game soundtrack. {bpm} BPM, {key}. {mood}\n\n{COMMON}\n\nArrangement: {arr}"
-            lyr = "\n\n".join(["[Intro]\n[Instrumental]"] + ["[Instrumental]"] * 3 + ["[Bridge]\n[Instrumental]"] + ["[Instrumental]"] * 3 + ["[Outro]\n[Instrumental]"])
+            t = time.time(); g = G(); cap = f"Global Metadata: Orchestral adventure game soundtrack, full-length piece of about {round(sec / 30) / 2} minutes. {bpm} BPM, {key}. {mood}\n\n{COMMON}\n\nArrangement: {arr}"
+            # a song-shaped plan: with bare [Instrumental] sections the model stops after about 65 s
+            lyr = "\n\n".join(f"[{q}]\n[Instrumental]" for q in "Intro,Verse,Pre-Chorus,Chorus,Verse,Pre-Chorus,Chorus,Bridge,Solo,Chorus,Outro".split(","))
             m = g.n('UNETLoader', unet_name='minimax_music3_dit_fp16.safetensors', weight_dtype='default'); c = g.n('CLIPLoader', clip_name='minimax_music3_text_encoder_pruned_int8_convrot.safetensors', type='minimax', device='default'); v = g.n('VAELoader', vae_name='minimax_music3_dav.safetensors')
-            e = g.n('MiniMaxMusic3TextEncodeMin', clip=c[0], caption=cap, lyrics=lyr, seed=500 + k * 37, min_duration=float(sec) - 14, max_duration=float(sec), cfg_scale=1.7, top_k=50); z = g.n('ConditioningZeroOut', conditioning=e[0]); l = g.n('EmptyMiniMaxMusic3LatentAudio', seconds=e[1], batch_size=1)
+            e = g.n('MiniMaxMusic3TextEncode', clip=c[0], caption=cap, lyrics=lyr, seed=500 + k * 37, max_duration=float(sec) + 15, cfg_scale=1.7, top_k=50); z = g.n('ConditioningZeroOut', conditioning=e[0]); l = g.n('EmptyMiniMaxMusic3LatentAudio', seconds=e[1], batch_size=1)
             s = g.n('KSampler', model=m[0], seed=900 + k * 11, steps=30, cfg=1.7, sampler_name='euler', scheduler='simple', positive=e[0], negative=z[0], latent_image=l[0], denoise=1.0)
             g.n('SaveAudio', audio=g.n('VAEDecodeAudioTiled', samples=s[0], vae=v[0], tile_size=1536, overlap=64)[0], filename_prefix='tmp/mus_' + n)
             try: shutil.move(run(g)[0], dst); print('music', n, k, round(time.time() - t, 1), flush=True)
@@ -86,7 +87,11 @@ def post(names):
         for k in range(4):
             p = os.path.join(MD, f'{n}_{k}.flac')
             if not os.path.exists(p): continue
-            x = read(p); rms = np.sqrt((x ** 2).mean()); q = np.sqrt((x[:, :x.shape[1] // 4410 * 4410].mean(0).reshape(-1, 4410) ** 2).mean(1)); gaps = float((q < rms * 0.08).mean()); clipn = float((np.abs(x) > 0.995).mean()); a, e, c = loop_points(x); cand.append((c - gaps * 3 - clipn * 40 + min(1, (e - a) / 90) * 0.35, k, x, a, e, c, gaps))
+            x = read(p); rms = np.sqrt((x ** 2).mean()); q = np.sqrt((x[:, :x.shape[1] // 4410 * 4410].mean(0).reshape(-1, 4410) ** 2).mean(1)); gaps = float((q < rms * 0.08).mean()); clipn = float((np.abs(x) > 0.995).mean()); a, e, c = loop_points(x)
+            lv = 20 * np.log10(q / rms + 1e-6); live = np.nonzero(lv > -26)[0]; tail = live[-1] / 10 + 0.1; inner = float((lv[live[0]:live[-1]] < -26).mean())   # where the music really ends
+            hole = (lv[int(a * 10):int(e * 10)] < -26).mean() if e > a else 1
+            if c < 0.62 or e - a < 60 or hole > 0.03 or e > tail: a, e, c = 1.2, min(tail + 0.9, x.shape[1] / 44100 - 0.05), 0.6   # play to the end, then start again
+            gaps = inner; cand.append((c - gaps * 3 - clipn * 40 + min(1, (e - a) / 90) * 0.35, k, x, a, e, c, gaps))
             print(n, k, 'len %.0f loop %.1f-%.1f match %.2f silence %.1f%% clip %.3f%%' % (x.shape[1] / 44100, a, e, c, gaps * 100, clipn * 100), flush=True)
         if not cand: continue
         _, k, x, a, e, c, gaps = max(cand, key=lambda t: t[0]); x = x[:, :int((e + 2.6) * 44100)]
