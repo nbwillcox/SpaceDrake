@@ -22,7 +22,7 @@ function glowTex() {
   if (_glow) return _glow;
   // a long, smooth falloff that really reaches zero, so halos have no visible rim in dark places
   const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), im = x.createImageData(n, n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.min(1, Math.hypot(i + 0.5 - n / 2, j + 0.5 - n / 2) / (n / 2)), k = (1 - r) * (1 - r), v = 255 * Math.min(1, k * k * 0.85 + k * k * k * k * 0.6), o = (j * n + i) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = v; im.data[o + 3] = 255; }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.min(1, Math.hypot(i + 0.5 - n / 2, j + 0.5 - n / 2) / (n / 2)), k = (1 - r) * (1 - r), v = 255 * Math.min(1, k * k * 0.85 + k * k * k * k * 0.6), o = (j * n + i) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 255; im.data[o + 3] = v; }
   x.putImageData(im, 0, 0);
   return (_glow = new THREE.CanvasTexture(c));
 }

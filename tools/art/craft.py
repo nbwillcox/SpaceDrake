@@ -516,6 +516,46 @@ def paleRock():
     outcrop(mat('lime', 0x9fb0c0, 0xd6dfe6, 0xffffff, rough=.86, scale=1.6, cells=2.4, bump=.6, wear=.85, ao=.6, bev=.04), mat('lime2', 0x93a6b8, 0xc8d4de, 0xffffff, rough=.86, scale=3, cells=4, bump=.5, wear=.8, ao=.6, bev=.03), mat('gleaf', 0x3f9a4a, 0x86d468, 0xd8f8a8, rough=.7, scale=6, bump=.1, wear=.4, ao=.5), 9)
 
 
+
+def frus(w0, d0, w1, d1, z0, z1, m, b=.03, loc=(0, 0, 0)):
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
+    for v in bm.verts: t = v.co.z + .5; v.co = Vector((v.co.x * (w0 + (w1 - w0) * t), v.co.y * (d0 + (d1 - d0) * t), z0 + (z1 - z0) * t))
+    return obj(bm, m, b, 2, loc=loc)
+def anvilhall():
+    """the Great Anvil: a giant anvil with a hammer standing on it, next to a brick furnace stack (sizes follow the game's collision boxes)"""
+    S = mat('gsteel', 0x4e5c78, 0x7486a6, 0xccd8ee, rough=.42, metal=.8, scale=.7, cells=.9, bump=.2, wear=.9, bev=.09); D = mat('giron', 0x2e333f, 0x505a6e, 0xaab6cc, rough=.5, metal=.75, scale=.6, cells=.8, bump=.3, wear=.9, bev=.1); ST = [mat('fs1', 0x4a434a, 0x6e666c, 0xb4aab0, rough=.88, scale=.8, cells=1.3, bump=.6, wear=.8, bev=.07), mat('fs2', 0x403c46, 0x5e5a66, 0xa4a0ae, rough=.88, scale=.8, cells=1.3, bump=.6, wear=.8, bev=.07)]
+    BR = [mat('br1', 0x7a3424, 0xa65438, 0xe2a07c, rough=.86, scale=1.2, cells=2, bump=.5, wear=.7, bev=.05), mat('br2', 0x642c22, 0x8c4430, 0xd08c6c, rough=.86, scale=1.2, cells=2, bump=.5, wear=.7, bev=.05), mat('br3', 0x8c4630, 0xb8684a, 0xecb48c, rough=.86, scale=1.2, cells=2, bump=.5, wear=.7, bev=.05)]; HOT = mat('hot', 0xff5a10, 0xffb040, 0xfff0a0, rough=.6, scale=.8, bump=.1, wear=0, ao=.12); G = gold(); W = wood()
+    for ly, (w, d, z0, h, nx, ny) in enumerate(((9.1, 6.5, 0, .85, 5, 3), (7.7, 5.1, .85, .7, 4, 3))):      # stepped plinth of big blocks
+        for a in range(nx):
+            for b in range(ny):
+                if 0 < a < nx - 1 and 0 < b < ny - 1 and ly == 0: continue
+                box(w / nx - .05, d / ny - .05, h, random.choice(ST), .07, loc=(-w / 2 + w / nx * (a + .5), -d / 2 + d / ny * (b + .5), z0 + h / 2), jit=.03)
+    for x in (-1, 1):
+        for y in (-1, 1): box(1.25, 1.25, 1.25, ST[1], .12, loc=(x * 4.0, y * 2.75, .62), jit=.05)
+    k, z = 4.75, 1.55; X = -.45
+    frus(1.04 * k, .72 * k, 1.0 * k, .68 * k, z, z + .16 * k, D, .1, (X, 0, 0)); frus(.92 * k, .58 * k, .54 * k, .38 * k, z + .15 * k, z + .34 * k, S, .1, (X, 0, 0)); frus(.52 * k, .36 * k, .52 * k, .36 * k, z + .32 * k, z + .5 * k, S, .06, (X, 0, 0)); frus(.54 * k, .38 * k, .98 * k, .54 * k, z + .48 * k, z + .66 * k, S, .1, (X, 0, 0)); box(1.0 * k, .56 * k, .24 * k, D, .1, loc=(X, 0, z + .76 * k)); box(.95 * k, .51 * k, .05 * k, S, .05, loc=(X, 0, z + .89 * k)); top = z + .915 * k
+    lathe([(0, 0), (.225 * k, 0), (.21 * k, .14 * k), (.16 * k, .32 * k), (.08 * k, .46 * k), (0, .52 * k)], D, 22, .03, loc=(X + .48 * k, 0, z + .75 * k), rot=(0, pi / 2, 0)); box(.24 * k, .42 * k, .13 * k, S, .08, loc=(X - .58 * k, 0, z + .81 * k))
+    [rivet((X + x * k, y * .355 * k, z + .08 * k), (0, y, 0), .17, G) for x in (-.4, -.13, .13, .4) for y in (-1, 1)]
+    for y in (-1, 1): chev(1.35, (X, y * .284 * k, z + .765 * k), UPR if y < 0 else (pi / 2, 0, pi), .1)
+    box(1.7, .5, .42, HOT, .06, loc=(X - 1.2, -.5, top + .2), rot=(0, 0, .22))                                    # a bar still glowing from the fire
+    hx, hy, hz = X + 1.05, .1, top + .78; t = Matrix.Rotation(.2, 3, 'Y') @ Matrix.Rotation(-.1, 3, 'X'); e = t.to_euler(); U = lambda q: Vector((hx, hy, hz)) + t @ Vector(q)
+    box(1.5, 2.1, 1.5, D, .14, loc=U((0, 0, 0)), rot=e); [box(1.72, .5, 1.72, S, .12, loc=U((0, y * .92, 0)), rot=e) for y in (-1, 1)]; [box(1.8, .14, 1.8, G, .04, loc=U((0, y * .58, 0)), rot=e) for y in (-1, 1)]; cyl(U((0, 0, .7)), U((0, 0, 4.6)), .2, W, 14, .02); lathe([(0, -.1), (.26, -.06), (.3, .12), (.2, .3), (0, .34)], G, 16, .01, loc=U((0, 0, 4.6)), rot=e); [lathe([(.2, -.05), (.27, -.05), (.27, .05), (.2, .05)], rope(), 14, loc=U((0, 0, 3.2 + .11 * j)), rot=e) for j in range(7)]
+    cx, cy, H = -6.2, 1.8, 12.0; n = 17                                                                      # the furnace stack
+    box(2.6, 2.4, .5, ST[0], .08, loc=(cx, cy, .25), jit=.03)
+    for q in range(n):
+        f = q / (n - 1); w, d = 2.4 - .75 * f, 2.2 - .7 * f; h = (H - .5) / n; zz = .5 + h * (q + .5); o = q % 2; mouth = q < 4
+        for side in range(4):
+            L_, T_ = (w, d) if side % 2 == 0 else (d, w); nb = 3 if o else 2
+            for b in range(nb):
+                l0 = -L_ / 2 + L_ / nb * (b + .5)
+                if mouth and side == 0 and abs(l0) < .62: continue
+                px, py = (l0, -T_ / 2 + .16) if side == 0 else (T_ / 2 - .16, l0) if side == 1 else (l0, T_ / 2 - .16) if side == 2 else (-T_ / 2 + .16, l0); box((L_ / nb if side % 2 == 0 else .36) - .03, (.36 if side % 2 == 0 else L_ / nb) - .03, h - .03, random.choice(BR), .035, loc=(cx + px, cy + py, zz), jit=.02)
+        if q in (7, 11, 14): [box((.42, .1)[1] if a else .42, .1, h * .8, HOT, 0, loc=(cx, cy - d / 2 + .02, zz)) for a in (0,)]
+    box(1.35, .3, 2.7, HOT, 0, loc=(cx, cy - .82, 1.8)); [wedge(.62, .98, -.24, .24, pi * j / 5 + .02, pi * (j + 1) / 5 - .02, ST[1], n=2, bevel=.03).__setattr__('matrix_world', Matrix.Translation((cx, cy - 1.12, 2.5)) @ Matrix.Rotation(pi / 2, 4, 'X')) for j in range(5)]; [box(.36, .5, 2.0, ST[0], .05, loc=(cx + x * .8, cy - 1.12, 1.5), jit=.02) for x in (-1, 1)]; box(2.0, .8, .3, ST[1], .06, loc=(cx, cy - 1.25, .55), jit=.02)
+    box(2.0, 1.85, .4, ST[0], .08, loc=(cx, cy, H - .1), jit=.03); ring(.5, .82, H, H + .5, D, 18, .04, loc=(cx, cy, 0)); lathe([(0, H + .3), (.55, H + .3), (.55, H + .2), (0, H + .2)], HOT, 16, loc=(cx, cy, 0)); [ring(1.0 - .1 * j, 1.0 - .1 * j + .02, 0, .01, D, 4) for j in ()]
+    EX['chimney'] = [cx, H + .5, -cy]
+
+
 # ---- held things: the grip is at the origin, the shaft points up, the front is -y
 def w_hammer():
     S, D = bsteel(), mat('blackiron', 0x26262c, 0x45454e, 0x9a9aa6, rough=.5, metal=.75, scale=2.2, cells=3, bump=.3, wear=.85, bev=.04); B = wood(); HOT = mat('hot', 0xff5a10, 0xffb040, 0xfff0a0, rough=.6, scale=2, bump=.1, wear=0, ao=.1); C = 2.75

@@ -70,7 +70,7 @@ class Field {
 // ---- landmarks
 function smoke(n, size, c = 0x9a9aa8) {
   const g = new THREE.Group(), p = []; for (let i = 0; i < n; i++) { const s = glow(c, size, 0.4); s.material.blending = THREE.NormalBlending; g.add(s); p.push({ s, o: i / n }); }
-  return [g, (t) => p.forEach((q) => { const f = (t * 0.13 + q.o) % 1; q.s.position.set(Math.sin(t * 0.6 + q.o * 9) * 0.6 * f + f * 2.2, f * 7.5, Math.cos(t * 0.5 + q.o * 7) * 0.5 * f); q.s.scale.setScalar(size * (0.5 + f * 2.3)); q.s.material.opacity = 0.34 * Math.sin(f * Math.PI) * (1 - f * 0.4); })];
+  return [g, (t) => p.forEach((q) => { const f = (t * 0.13 + q.o) % 1; q.s.position.set(Math.sin(t * 0.6 + q.o * 9) * 0.6 * f + f * 2.2, f * 7.5, Math.cos(t * 0.5 + q.o * 7) * 0.5 * f); q.s.scale.setScalar(size * (1.1 + f * 3.6)); q.s.material.opacity = 0.7 * Math.sin(f * Math.PI) * (1 - f * 0.4); })];
 }
 // a flat wheel-like model, centred so it can spin about z
 function wheel(id) { const s = still(id), b = s.geometry.boundingBox, r = new THREE.Group(); s.position.set(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, 0); r.add(s); r.userData.w = b.max.x - b.min.x; return r; }

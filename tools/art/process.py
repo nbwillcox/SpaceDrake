@@ -197,7 +197,7 @@ def process(id):
     lo, hi = P.min(0), P.max(0); cx, cz = T.get('center', ((lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2)); P = P - ([0, 0, 0] if CR else [cx, lo[1] + T.get('sink', 0), cz])
     N = normals(P, I); extras = dict(T.get('extras', {})); parts = []
     if CR:
-        extras.update(CR['extras']); own = np.round(P[I[:, 0], 0] / 10).astype(int)
+        extras.update(CR['extras']); own = np.round(P[I[:, 0], 0] / 10).astype(int) * (len(CR['parts']) > 1)
         for k, nm in enumerate(CR['parts']): t = I[own == k]; u, j = np.unique(t, return_inverse=True); parts.append(dict(name=nm, P=P[u] - [10. * k, 0, 0], N=N[u], uv=uv[u], I=j.reshape(-1, 3)))
         P = np.vstack([q['P'] for q in parts])
     elif T.get('cut'):                                         # [(name, [planes])...]: each part = intersection of half spaces (n, d) in metres
