@@ -28,3 +28,4 @@ TWEAK['millhouse'] = dict(extras={'chimney': [2.14, 10.9, 0], 'wheel': [3.85, 2.
 TWEAK['mine'] = dict(views=('front', 'left', 'right'))      # its back view repeats the entrance
 TWEAK['smith'] = dict(extras={'coreBone': 'body'})
 TWEAK['mound'] = dict(sink=.1)
+for _i, _b in (('roc', 'body'), ('glowmaw', 'body'), ('queen', 'body'), ('gloam', 'chest')): TWEAK[_i] = dict(extras={'coreBone': _b})

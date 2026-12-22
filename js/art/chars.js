@@ -128,14 +128,14 @@ export function hdEnemy(kind) {
 
 // ================================================================ bosses
 const BOSS = {
-  golem: { c: 0xffb030, r: 0.6 }, smith: { c: 0xff7a20, r: 0.9 }, roc: { c: 0xffe060, r: 0.55 }, glowmaw: { c: 0x5fefff, r: 0.7 }, queen: { c: 0xff60e8, r: 0.5 }, gloam: { c: 0xff2838, r: 0.65 },
+  golem: { c: 0xffb030, r: 0.6 }, smith: { c: 0xff7a20, r: 0.75 }, roc: { c: 0xffe060, r: 0.4, li: 18 }, glowmaw: { c: 0x5fefff, r: 0.7 }, queen: { c: 0xff60e8, r: 0.3, li: 16 }, gloam: { c: 0xff2838, r: 0.42, li: 24 },
 };
 export function hdBoss(name) {
   const c = rigged(name, { glow: 3, rim: 0.55 }); if (!c) return null; const D = BOSS[name], X = c.M.extras, b = c.bones, R = c.rest, root = new THREE.Group(); root.add(c.root); const body = b.body, head = b.head || new THREE.Group();
   // the weak point: a hot core that swells when the boss is dizzy
   const P = X.core || [0, sizeOf(name).y * 0.5, sizeOf(name).z * 0.42], holder = b[X.coreBone || 'body'], hr = R[X.coreBone || 'body'], col = new THREE.Color(D.c);
   const core = new THREE.Mesh(new THREE.SphereGeometry(D.r, 24, 16), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2.4), transparent: true, opacity: 0.85 })), halo = new THREE.Group(), hg = glow(D.c, D.r * 5.5, 0.4); halo.add(hg); at(core, P[0] - hr.x, P[1] - hr.y, P[2] - hr.z); halo.position.copy(core.position); holder.add(core, halo); core.scale.setScalar(0.9);
-  root.userData.light = { color: D.c, i: 60, d: 20, y: P[1], z: P[2] + 1 };
+  root.userData.light = { color: D.c, i: D.li || 40, d: 20, y: P[1], z: P[2] + 2.4 };
   const arms = name === 'glowmaw' ? [b.jaw] : name === 'roc' ? [b.wr, b.wl] : [b.armR, b.armL]; const back = [b.armR, b.armL], fore = [b.foreR, b.foreL], tl = ['tail1', 'tail2', 'tail3'].map((k) => b[k]).filter(Boolean); let px = 0, pz = 0, walk = 0;
   for (let i = 0; i < arms.length; i++) if (!arms[i]) arms[i] = new THREE.Group();
   const extra = {}; if (name === 'smith') hold(c, 'w_hammer', 'L', 1.2, { glow: 3 }); if (name === 'gloam') hold(c, 'w_sword', 'L', 1.15, { glow: 3 });

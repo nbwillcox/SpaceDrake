@@ -151,3 +151,39 @@ for _s, _n in ((1, 'L'), (-1, 'R')):
 RIG['smith']['limits']['head'] = lambda x, y, z: (y > .7) * (abs(x) < .36) * (z > -.3) + 1e-6
 RIG['smith']['tips']['chest'] += [(.38, .92, -.6), (.3, .75, -.5)]
 RIG['smith']['points']['core'] = (0, .455, .72)
+
+# ---- bosses
+RIG['roc'] = dict(joints={'body': (None, 0, .35, 0), 'head': ('body', 0, .59, .12), 'tail1': ('body', 0, .3, -.5)}, tips={'body': [(0, .5, 0), (.35, .3, .2), (-.35, .3, .2), (.2, .06, .3), (-.2, .06, .3)], 'head': [(0, .85, .3)], 'tail1': [(0, .14, -.92)]}, radius={'body': .2, 'head': .14, 'tail1': .06},
+    limits={'head': lambda x, y, z: (y > .56) * (abs(x) < .28) + 1e-6, 'tail1': lambda x, y, z: (z < -.42) * (y < .42) + 1e-6}, smooth=6, points={'core': (0, .455, .62)})
+for _s, _n in ((1, 'l'), (-1, 'r')):
+    RIG['roc']['joints']['w' + _n] = ('body', .22 * _s, .54, -.05); RIG['roc']['joints']['w' + _n + '2'] = ('w' + _n, .57 * _s, .545, -.05); RIG['roc']['tips']['w' + _n] = [(.57 * _s, .545, -.05)]; RIG['roc']['tips']['w' + _n + '2'] = [(.96 * _s, .55, -.1)]
+    for _k in ('w' + _n, 'w' + _n + '2'): RIG['roc']['radius'][_k] = .05; RIG['roc']['limits'][_k] = lambda x, y, z, s=_s: (x * s > .215) * (y > .475) * (y < .68) + 1e-6
+RIG['roc']['limits']['body'] = lambda x, y, z: 1.0 - (abs(x) > .32) * (y > .49) * (1 - 1e-6)
+
+RIG['glowmaw'] = dict(joints={'body': (None, 0, .16, .1), 'jaw': ('body', 0, .44, .15), 'lure': ('body', -.34, .735, .5), 'finL': ('body', .58, .44, .12), 'finR': ('body', -.58, .44, .12), 'legL': (None, .36, .15, .3), 'legR': (None, -.36, .15, .3), 'tail1': ('body', 0, .24, -.35), 'tail2': ('tail1', 0, .15, -.68)},
+    tips={'body': [(0, .6, .1), (.4, .5, .1), (-.4, .5, .1), (0, .5, -.3)], 'jaw': [(0, .27, .85), (.3, .3, .7), (-.3, .3, .7)], 'lure': [(-.45, .93, .7)], 'finL': [(.88, .12, .3)], 'finR': [(-.88, .12, .3)], 'legL': [(.36, .03, .45)], 'legR': [(-.36, .03, .45)], 'tail2': [(0, .12, -.95)]},
+    radius={'body': .32, 'jaw': .1, 'lure': .05, 'finL': .08, 'finR': .08, 'legL': .09, 'legR': .09, 'tail1': .12, 'tail2': .06},
+    limits={'jaw': lambda x, y, z: (y < .435) * (y > .13) * (z > .32) * (abs(x) < .5) + 1e-6, 'lure': lambda x, y, z: (y > .745) * (x < -.24) * (z > .3) + 1e-6, 'finL': lambda x, y, z: (x > .605) * (y < .56) + 1e-6, 'finR': lambda x, y, z: (x < -.605) * (y < .56) + 1e-6,
+            'legL': lambda x, y, z: (x > .12) * (y < .15) * (x < .62) * (z > -.2) + 1e-6, 'legR': lambda x, y, z: (x < -.12) * (y < .15) * (x > -.62) * (z > -.2) + 1e-6, 'tail1': lambda x, y, z: (z < -.3) * (y < .42) + 1e-6, 'tail2': lambda x, y, z: (z < -.55) * (y < .34) + 1e-6, 'body': lambda x, y, z: 1.0 - ((abs(x) > .64) * (y < .42) + (y < .1)) * (1 - 1e-6)}, smooth=7, points={'core': (0, .42, .42)})
+
+_f = lambda y: .285 + _np.clip((.5 - y) * 1.2, 0, .3)
+RIG['queen'] = dict(joints={'body': (None, 0, .42, 0), 'head': ('body', 0, .66, .05), 'skirt': ('body', 0, .41, 0), 'armL': ('body', .27, .555, .05), 'armR': ('body', -.27, .555, .05)},
+    tips={'body': [(0, .6, 0)], 'head': [(0, .95, .1)], 'skirt': [(0, .03, 0), (.5, .03, .2), (-.5, .03, .2), (0, .03, -.6)], 'armL': [(.95, .6, .2), (.7, .32, .1)], 'armR': [(-.95, .6, .2), (-.7, .32, .1)]}, radius={'body': .1, 'head': .1, 'skirt': .14, 'armL': .06, 'armR': .06},
+    limits={'head': lambda x, y, z: (y > .655) * ((abs(x) < .24) | (y > .74)) + 1e-6, 'skirt': lambda x, y, z: (y < .42) * (abs(x) < _np.maximum(_f(y), .75 * (y < .27))) + 1e-6, 'armL': lambda x, y, z: (x > _f(y)) * (y > .27) * (y < .67) + 1e-6, 'armR': lambda x, y, z: (x < -_f(y)) * (y > .27) * (y < .67) + 1e-6,
+            'body': lambda x, y, z: (y > .38) * (1.0 - (abs(x) > _f(y) + .04) * (y < .62) * (1 - 1e-6)) + 1e-6}, smooth=8, points={'core': (0, .5, .5)})
+
+_g = lambda y: .385 + _np.clip((.62 - y) * 1.3, 0, .24)
+RIG['gloam'] = sleeves(man(leg=.31, hx=.32, head=.72, sh=(.5, .75), hand=(.8, .385, .2), fore=(.68, .57, .02), chest=.5, rb=.16, rh=.1, ra=.09, rl=.1, top=.93, headz=.15, smooth=5), _g, .93, .31)
+RIG['gloam']['joints']['cape'] = ('chest', 0, .83, -.4); RIG['gloam']['tips']['cape'] = [(0, .12, -.85), (.35, .15, -.75), (-.35, .15, -.75), (.66, .3, -.3), (-.66, .3, -.3), (.72, .12, -.3), (-.72, .12, -.3), (.55, .52, -.32), (-.55, .52, -.32), (.48, .68, -.4), (-.48, .68, -.4)]; RIG['gloam']['radius']['cape'] = .07
+def _cape(x, y, z):                                            # read off horizontal slices of the model
+    zt = _np.interp(y, [0, .16, .2, .45, .5, .6, .7, .78, .9], [-.34, -.31, -.235, -.235, -.25, -.31, -.38, -.27, -.27]); xm = _np.interp(y, [0, .5, .62, .72, .8, .9], [1, 1, .56, .5, .43, .4])
+    return ((z < zt) & (abs(x) < xm) & (y < .9)) | ((abs(x) > .66) & (z < -.24) & (y < .15))
+RIG['gloam']['limits']['cape'] = lambda x, y, z: _cape(x, y, z) + 1e-6
+for _s, _n in ((1, 'L'), (-1, 'R')):
+    RIG['gloam']['limits']['arm' + _n] = lambda x, y, z, s=_s: (x * s > _g(y)) * (y < .93) * ~((z < -.15) & (y > .84) & (abs(x) < .68)) * ~_cape(x, y, z) + 1e-6
+    RIG['gloam']['limits']['fore' + _n] = lambda x, y, z, s=_s: (x * s > _np.interp(y, [.47, .53], [.63, .5])) * (y < .62) * (y > .3) * ~_cape(x, y, z) + 1e-6
+    RIG['gloam']['limits']['leg' + _n] = lambda x, y, z, s=_s: (x * s > .01) * (y < .32) * ~_cape(x, y, z) + 1e-6
+RIG['gloam']['limits']['head'] = lambda x, y, z: (y > .715) * (abs(x) < .33) * (z > -.35) + 1e-6
+RIG['gloam']['tips']['chest'] += [(-.56, .93, -.35), (0, .8, -.3)]
+for _k in ('body', 'chest'): RIG['gloam']['limits'][_k] = lambda x, y, z: (1.0 - (abs(x) > _g(y) + .02) * (y < .79) * (y > .31) * (1 - 1e-6)) * (1 - _cape(x, y, z) * (1 - 1e-6))
+RIG['gloam']['points']['core'] = (.04, .67, .84)
