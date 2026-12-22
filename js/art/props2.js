@@ -20,10 +20,10 @@ export const METAL = { plate: 0x7f8fa8, plate2: 0x66758e, dark: 0x3c4558, rivet:
 let _glow = null;
 function glowTex() {
   if (_glow) return _glow;
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  // a long, smooth falloff that really reaches zero, so halos have no visible rim in dark places
+  const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), im = x.createImageData(n, n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.min(1, Math.hypot(i + 0.5 - n / 2, j + 0.5 - n / 2) / (n / 2)), k = (1 - r) * (1 - r), v = 255 * Math.min(1, k * k * 0.85 + k * k * k * k * 0.6), o = (j * n + i) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = v; im.data[o + 3] = 255; }
+  x.putImageData(im, 0, 0);
   return (_glow = new THREE.CanvasTexture(c));
 }
 export const glow = (color, scale, opacity = 1) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity })); s.scale.setScalar(scale); return s; };

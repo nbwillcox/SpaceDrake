@@ -8,7 +8,7 @@ import { still } from './rig.js';
 import { STRUCTURES, plantFor } from './looks.js';
 import { glow } from '../art/props2.js';
 
-const FOLIAGE = { pine: { wind: 0.16, windH: 5.4, trans: 0.35 }, oak: { wind: 0.13, windH: 4.3, trans: 0.4 }, blossom: { wind: 0.14, windH: 4.5, trans: 0.5 }, charred: { wind: 0.05, windH: 4.6, glow: 3 }, gnarled: { wind: 0.06, windH: 4.8 }, glowtree: { wind: 0.12, windH: 4.8, glow: 2.6, trans: 0.3 }, fern: { wind: 0.09, windH: 0.8, trans: 0.4 }, flowers: { wind: 0.08, windH: 0.6, trans: 0.4 }, mushroom: { wind: 0.02, windH: 1.1 }, lavarock: { glow: 3 }, embercrystals: { glow: 2.6, rough: 0.35 }, crystals: { glow: 2.0, rough: 0.3 }, lamppost: { glow: 5 } };
+const FOLIAGE = { pine: { wind: 0.16, windH: 5.4, trans: 0.35 }, oak: { wind: 0.13, windH: 4.3, trans: 0.4 }, blossom: { wind: 0.14, windH: 4.5, trans: 0.5 }, charred: { wind: 0.05, windH: 4.6, glow: 3 }, gnarled: { wind: 0.06, windH: 4.8 }, glowtree: { wind: 0.12, windH: 4.8, glow: 2.6, trans: 0.3 }, fern: { wind: 0.09, windH: 0.8, trans: 0.4 }, flowers: { wind: 0.08, windH: 0.6, trans: 0.4 }, mushroom: { wind: 0.02, windH: 1.1 }, lavarock: { glow: 3 }, embercrystals: { glow: 2.6, rough: 0.35 }, crystals: { glow: 2.0, rough: 0.3 }, lamppost: { glow: 3.4, glowC: 0xffb860 } };
 const FAR = { fern: 38, flowers: 42, mushroom: 60 };   // small things vanish early
 
 export function hdDecor(spec, theme, look) {
@@ -23,6 +23,14 @@ export function hdDecor(spec, theme, look) {
   const fields = [];
   for (const [id, list] of kinds) fields.push(new Field(group, id, list, look));
   for (const d of kinds.get('lamppost') || []) lights.push({ x: d.x, y: d.y + 2.2 * d.s, z: d.z, color: 0xffb860, i: 14, d: 11 });
+  // every lamp gets a warm halo and a pool of light on the ground (only the nearest few are real lights)
+  const lamps = kinds.get('lamppost') || []; if (lamps.length) {
+    const night = look.stars > 0.5 || look.plantGlow ? 1 : 0.45;
+    for (const d of lamps) {
+      const c = Math.cos(d.ry), s = Math.sin(d.ry), lx = 0.05, h = glow(0xffb45a, 4.4 * d.s, 0.75 * night + 0.1); h.position.set(d.x + lx * c, d.y + 1.86 * d.s, d.z - lx * s); group.add(h);
+      const p = new THREE.Mesh(POOL, poolMat()); p.position.set(d.x, d.y + 0.14, d.z); p.scale.setScalar(3.9 * d.s); p.material.opacity = 0.5 * night; p.renderOrder = 2; group.add(p);
+    }
+  }
   let n = 0;
   group.userData.update = (t) => { for (const a of anims) a(t); };
   group.userData.view = (cam) => { const force = n++ < 2; for (const f of fields) f.view(cam, force || (n + f.k) % 5 === 0); };
@@ -30,6 +38,11 @@ export function hdDecor(spec, theme, look) {
   return group;
 }
 
+const POOL = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); let poolM = null;
+function poolMat() {
+  if (!poolM) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 2, 64, 64, 62); g.addColorStop(0, 'rgba(255,190,110,.9)'); g.addColorStop(0.35, 'rgba(255,165,80,.45)'); g.addColorStop(1, 'rgba(255,140,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true; poolM = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }); poolM.userData.keep = true; }
+  return poolM;
+}
 let fk = 0;
 class Field {
   constructor(group, id, list, look) {

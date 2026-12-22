@@ -29,3 +29,4 @@ TWEAK['mine'] = dict(views=('front', 'left', 'right'))      # its back view repe
 TWEAK['smith'] = dict(extras={'coreBone': 'body'})
 TWEAK['mound'] = dict(sink=.1)
 for _i, _b in (('roc', 'body'), ('glowmaw', 'body'), ('queen', 'body'), ('gloam', 'chest')): TWEAK[_i] = dict(extras={'coreBone': _b})
+TWEAK['lamppost'] = dict(glowbox=(1.5, 2.2, .42, .5))      # the glass globe

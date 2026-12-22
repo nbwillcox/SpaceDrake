@@ -10,7 +10,7 @@ MATS = {}; OBJ = []; pi = math.pi; PARTS = ['main']; EX = {}   # moving parts ar
 def srgb(h): c = [(h >> s & 255) / 255 for s in (16, 8, 0)]; return [x / 12.92 if x < .04045 else ((x + .055) / 1.055) ** 2.4 for x in c] + [1]
 
 
-def mat(name, dark, light, edge, rough=.7, metal=0., scale=3., cells=0., bump=.25, wear=.6, ao=.55, bev=.018, streak=0.):
+def mat(name, dark, light, edge, rough=.7, metal=0., scale=3., cells=0., bump=.25, wear=.6, ao=.55, bev=.018, streak=0., crack=None):
     """painted look: two tones by noise, optional chipped cells, light worn edges, dark creases. Sockets are kept for baking."""
     if name in MATS: return MATS[name][0]
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = lambda t, **k: (lambda n: ([setattr(n, x, y) for x, y in k.items()], n)[1])(nt.nodes.new(t)); L = nt.links.new
@@ -36,6 +36,8 @@ def mat(name, dark, light, edge, rough=.7, metal=0., scale=3., cells=0., bump=.2
     bv = N('ShaderNodeBevel', samples=6); bv.inputs[0].default_value = bev; ge = N('ShaderNodeNewGeometry'); dt = N('ShaderNodeVectorMath', operation='DOT_PRODUCT'); L(bv.outputs[0], dt.inputs[0]); L(ge.outputs['True Normal'], dt.inputs[1])
     e = N('ShaderNodeMath', operation='MULTIPLY'); L(rng(dt.outputs['Value'], .995, .8), e.inputs[0]); L(rng(n2.outputs[0], .35, .6, .35, 1), e.inputs[1]); ew = N('ShaderNodeMath', operation='MULTIPLY'); L(e.outputs[0], ew.inputs[0]); ew.inputs[1].default_value = wear; col = mix(ew.outputs[0], col, srgb(edge))
     ac = N('ShaderNodeAmbientOcclusion', samples=8); ac.inputs['Distance'].default_value = .16; k = rng(ac.outputs['AO'], .1, .85, 1 - ao, 1); cc = N('ShaderNodeCombineColor'); [L(k, cc.inputs[i]) for i in range(3)]; col = mix(1., col, cc.outputs[0], 'MULTIPLY')
+    if crack:                                                   # (scale, width, dark colour, bright colour): glowing veins between plates
+        cv = N('ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); cv.inputs['Scale'].default_value = crack[0]; L(co, cv.inputs['Vector']); wm = N('ShaderNodeMath', operation='MULTIPLY'); L(rng(cv.outputs[0], crack[1], crack[1] * .35), wm.inputs[0]); L(rng(n1.outputs[0], .42, .56), wm.inputs[1]); col = mix(wm.outputs[0], col, mix(rng(cv.outputs[0], crack[1] * .6, 0), srgb(crack[2]), srgb(crack[3])))
     ro = N('ShaderNodeCombineColor'); ro.inputs[0].default_value = 1; L(rng(n2.outputs[0], .3, .7, max(.05, rough - .09), min(1, rough + .09)), ro.inputs[1]); ro.inputs[2].default_value = metal
     bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = .012; L(h, bp.inputs['Height']); L(bv.outputs[0], bp.inputs['Normal'])
     df = N('ShaderNodeBsdfDiffuse'); L(bp.outputs[0], df.inputs['Normal']); em = N('ShaderNodeEmission'); im = N('ShaderNodeTexImage'); out = N('ShaderNodeOutputMaterial'); nt.nodes.active = im
@@ -488,6 +490,30 @@ def archgate():
     climb([(5.4, -1.5, .1), (5.0, -1.38, .9), (5.4, -1.2, 1.8), (4.9, -1.2, 2.8), (5.2, -1.2, 3.7)], 17, .32, .55, fr); climb([(4.3, 1.5, .1), (4.7, 1.38, .9), (4.3, 1.2, 2.0), (4.9, 1.2, 3.2), (4.5, 1.2, 4.6), (4.6, 1.42, 5.5), (4.3, 1.2, 6.5), (3.6, 1.2, 7.6)], 26, .34, .58, bk)
     for sx in (-1, 1):
         for k in range(9): a_ = 2 * pi * k / 9 + .2; leaf((sx * 4.55 + 1.35 * math.cos(a_), 1.4 * math.sin(a_), .02), a_ + random.uniform(-.3, .3), random.uniform(.8, 1.2), .17, L, .85)
+
+
+
+def chunk(p, sx, sy, sz, m, seed, sub=2, tilt=.12):
+    """angular boulder: a ball cut flat by random planes"""
+    rn = random.Random(seed); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1)
+    for _ in range(11):
+        n = Vector((rn.gauss(0, 1), rn.gauss(0, 1), rn.gauss(0, .75))).normalized(); d = rn.uniform(.62, .84)
+        for v in bm.verts:
+            q = v.co.dot(n) - d
+            if q > 0: v.co -= n * q
+    for v in bm.verts: v.co = Vector((v.co.x * sx, v.co.y * sy, v.co.z * sz)) + Vector([rn.uniform(-.012, .012) for _ in range(3)])
+    return obj(bm, m, 0, loc=p, rot=(rn.uniform(-tilt, tilt), rn.uniform(-tilt, tilt), rn.uniform(0, 6.28)))
+def outcrop(m, small, tuft, n_leaf, grow=None):
+    chunk((0, .05, .62), .5, .46, .95, m, 3, 2, .06); chunk((.48, -.12, .36), .42, .4, .58, m, 8); chunk((-.5, .02, .4), .4, .42, .66, m, 12); chunk((.14, .5, .3), .42, .36, .5, m, 21); chunk((-.16, -.46, .24), .4, .34, .42, m, 5)
+    rn = random.Random(9)
+    for k in range(9): a_ = 2 * pi * k / 9 + rn.uniform(-.2, .2); q = rn.uniform(.68, .86); r_ = rn.uniform(.13, .24); chunk((q * math.cos(a_), q * math.sin(a_), r_ * .4), r_ * 1.2, r_, r_ * .85, small, 60 + k, 1, .4)
+    for k in range(n_leaf):
+        a_ = 2 * pi * k / n_leaf + rn.uniform(-.25, .25); q = rn.uniform(.66, .84)
+        for j in range(3): leaf((q * math.cos(a_), q * math.sin(a_), .02), a_ + (j - 1) * .7, rn.uniform(.2, .32), .045, tuft, 1.1)
+def lavarock():
+    outcrop(mat('basalt', 0x2a262c, 0x4a434c, 0x9c929e, rough=.85, scale=1.6, cells=2.6, bump=.6, wear=.8, ao=.6, bev=.04, crack=(1.7, .075, 0xff5410, 0xffc04a)), mat('basalt2', 0x302b32, 0x544c56, 0xa89eaa, rough=.88, scale=3, cells=4, bump=.5, wear=.8, ao=.6, bev=.03), mat('eleaf', 0x7a3a16, 0xc0702a, 0xf0c078, rough=.8, scale=6, bump=.15, wear=.4, ao=.5), 6)
+def paleRock():
+    outcrop(mat('lime', 0x9fb0c0, 0xd6dfe6, 0xffffff, rough=.86, scale=1.6, cells=2.4, bump=.6, wear=.85, ao=.6, bev=.04), mat('lime2', 0x93a6b8, 0xc8d4de, 0xffffff, rough=.86, scale=3, cells=4, bump=.5, wear=.8, ao=.6, bev=.03), mat('gleaf', 0x3f9a4a, 0x86d468, 0xd8f8a8, rough=.7, scale=6, bump=.1, wear=.4, ao=.5), 9)
 
 
 # ---- held things: the grip is at the origin, the shaft points up, the front is -y

@@ -19,7 +19,7 @@ export const LOOKS = {
   },
   // high clear air, white stone and blossom
   sky: {
-    sunDir: [0.4, 0.72, -0.5], sun: 0xfff0d4, sunI: 4.6, hemiSky: 0xb8dcff, hemiGround: 0xc8d4e8, hemi: 0.8, env: 0.85, ground: 0xc8d8e8,
+    sunDir: [0.45, 0.7, 0.52], sun: 0xfff0d4, sunI: 4.6, hemiSky: 0xb8dcff, hemiGround: 0xc8d4e8, hemi: 0.8, env: 0.85, ground: 0xc8d8e8,
     fog: 0xd8ecfb, fogSun: 0xfff0d8, fogSunAmt: 0.6, fogLow: 0.2, fogLowH: 12, skyTop: 0x3478e0, skyBot: 0xdff0ff, skyGain: 1.15, sunDisc: 0xfff6e0, sunSize: 1.1, rim: 0xa8c8f0,
     post: { exposure: 0.94, bloom: 0.45, sat: 1.04, con: 1.08, vig: 0.22, gain: [1.0, 1.0, 1.02], lift: [0.004, 0.006, 0.014], ray: [1, 0.94, 0.8], rays: 0.6, knee: 1.2 },
     tex: { a: 'skygrass', b: 'meadow', path: 'marble', rock: 'limestone', sand: 'marble' }, grass: { c0: 0x3a9a5a, c1: 0xa8e888, c2: 0xe0f8b0, h: 0.4, n: 1 }, water: { deep: 0x2a7ac8, shallow: 0x9fe0ff, foam: 0xffffff },
