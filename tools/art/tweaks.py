@@ -25,3 +25,4 @@ def sheep(a, p):
 TWEAK['wooly'] = dict(paint=sheep)
 TWEAK['gallows'] = dict(extras={'hook': [1.76, 5.1]})
 TWEAK['millhouse'] = dict(extras={'chimney': [2.14, 10.9, 0], 'wheel': [3.85, 2.9, 0]})
+TWEAK['mine'] = dict(views=('front', 'left', 'right'))      # its back view repeats the entrance
