@@ -50,7 +50,7 @@ def man(leg=.17, hx=.36, head=.56, sh=(.6, .52), hand=(.85, .24, .1), rb=.2, rh=
         lim['arm' + n] = a; lim['fore' + n] = a; lim['leg' + n] = lambda x, y, z, s=s: (x * s > .02) * (y < leg * 1.7) + 1e-6
     lim['head'] = lambda x, y, z: (y > head - .08) + 1e-6
     if tail: tips['tail'] = [(0, tail[0] + .1, -.95)]; rad['tail'] = .03; lim['tail'] = lambda x, y, z: (z < tail[1] + .1) + 1e-6
-    return dict(joints=J, tips=tips, radius=rad, limits=lim, smooth=smooth)
+    return dict(joints=J, tips=tips, radius=rad, limits=lim, smooth=smooth, points={'handL': tuple(hand), 'handR': (-hand[0], hand[1], hand[2])})
 
 
 def flyer(wing=(.22, .55, -.1), tip=(.95, .55, -.1), mid=None, head=(.62, .1), cut=.28, rb=.2, rh=.16, tail=None):

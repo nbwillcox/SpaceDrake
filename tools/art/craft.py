@@ -368,6 +368,36 @@ def nest():
         a0 = 2 * pi * i / 6 + .35; pillow((2.72 * math.cos(a0), 2.72 * math.sin(a0), 1.32), .72, .6, .24, mat('cush%d' % i, c0, c1, 0xfff0e0, rough=.8, scale=3, bump=.12, wear=.15, ao=.5), (0, -1.0, a0))
 
 
+
+# ---- held things: the grip is at the origin, the shaft points up, the front is -y
+def w_hammer():
+    S, D = bsteel(), mat('blackiron', 0x26262c, 0x45454e, 0x9a9aa6, rough=.5, metal=.75, scale=2.2, cells=3, bump=.3, wear=.85, bev=.04); B = wood(); HOT = mat('hot', 0xff5a10, 0xffb040, 0xfff0a0, rough=.6, scale=2, bump=.1, wear=0, ao=.1); C = 2.75
+    cyl((0, 0, -1.0), (0, 0, 2.3), .13, B, 12, .015); wrap((0, 0, 0), .145, .035, 7); wrap((0, 0, 1.5), .145, .035, 3); lathe([(0, -1.16), (.13, -1.13), (.19, -1.02), (.16, -.9), (0, -.9)], D, 14)
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); [setattr(v, 'co', Vector((v.co.x * 1.15, v.co.y * 1.5, v.co.z * 1.15))) for v in bm.verts]; obj(bm, D, .1, 2, loc=(0, 0, C))
+    for y in (-1, 1): box(1.38, .4, 1.38, D, .1, loc=(0, y * .82, C)); box(1.2, .07, 1.2, S, .04, loc=(0, y * 1.04, C)); box(1.46, .1, 1.46, gold(), .03, loc=(0, y * .56, C)); [rivet((sx * .5, y * 1.07, C + sz * .5), (0, y, 0), .06, D) for sx in (-1, 1) for sz in (-1, 1)]
+    for x in (-1, 1): poly([(-.3, -.32), (0, -.44), (.3, -.32), (.36, 0), (.3, .32), (0, .44), (-.3, .32), (-.36, 0)], .06, HOT, .01, (x * .585, 0, C), (pi / 2, 0, pi / 2))
+    box(.5, .5, .24, S, .03, loc=(0, 0, 2.12)); lathe([(0, 3.28), (.16, 3.3), (.12, 3.46), (0, 3.62)], gold(), 12)
+
+
+def w_sword():
+    M = mat('blade', 0x8c93a2, 0xc6ccd8, 0xffffff, rough=.24, metal=.85, scale=1.6, bump=.08, wear=.9, ao=.35, bev=.05); D = mat('blackiron', 0x26262c, 0x45454e, 0x9a9aa6, rough=.5, metal=.75, scale=2.2, bump=.2, wear=.85, bev=.03); CU = mat('copper', 0xa85a32, 0xd88850, 0xffd0a0, rough=.35, metal=.9, scale=3, bump=.1, wear=.8, bev=.02); RD = mat('redglow', 0xd8101c, 0xff4a40, 0xffc0b0, rough=.3, scale=4, bump=0, wear=0, ao=.1)
+    bm = bmesh.new(); Z = [(.42, .36), (.75, .33), (1.6, .3), (2.6, .28), (3.4, .26), (3.75, .2)]; V = []       # diamond section, long axis front to back so the edge leads
+    for z, w in Z: V.append([bm.verts.new(q) for q in ((0, -w, z), (.075, -w * .42, z), (.075, w * .42, z), (0, w, z), (-.075, w * .42, z), (-.075, -w * .42, z))])
+    tip = bm.verts.new((0, 0, 4.2))
+    for A, B in zip(V, V[1:]): [bm.faces.new([A[i], A[(i + 1) % 6], B[(i + 1) % 6], B[i]]) for i in range(6)]
+    [bm.faces.new([V[-1][i], V[-1][(i + 1) % 6], tip]) for i in range(6)]; bm.faces.new(V[0][::-1]); obj(bm, M)
+    for x in (-1, 1): [poly([(-.05, -.16), (0, -.24), (.05, -.16), (.05, .16), (0, .24), (-.05, .16)], .02, RD, 0, (x * .078, 0, z), (pi / 2, 0, pi / 2)) for z in (.95, 1.55, 2.15, 2.75)]
+    box(.26, 1.05, .2, D, .05, loc=(0, 0, .36)); [beam((0, y * .45, .36), (0, y * .74, .62), .2, .17, D, .04) for y in (-1, 1)]; [lathe([(0, 0), (.09, .02), (.05, .13), (0, .24)], CU, 10, loc=(0, y * .74, .6), rot=(-y * .5, 0, 0)) for y in (-1, 1)]; ring(.09, .2, .22, .28, CU, 16)
+    cyl((0, 0, -.42), (0, 0, .28), .085, mat('grip', 0x4a1c1e, 0x743032, 0xb87068, rough=.8, scale=9, bump=.4, wear=.4), 12, .01); wrap((0, 0, -.08), .092, .02, 9, m=mat('grip', 0, 0, 0)); lathe([(0, -.66), (.12, -.6), (.15, -.5), (.1, -.4), (0, -.4)], CU, 14); [lathe([(0, 0), (.06, 0), (.045, .035), (0, .05)], RD, 10, loc=(x * .13, 0, .37), rot=(0, x * pi / 2, 0)) for x in (-1, 1)]
+
+
+def w_staff():
+    B, G = wood(), gold(); P = mat('paper', 0xf08a28, 0xffb84e, 0xfff0b0, rough=.7, scale=5, bump=.08, wear=.25, ao=.2, bev=.02)
+    tube([(0, 0, -.62), (.008, .004, -.2), (-.006, 0, .25), (0, 0, .72), (0, -.05, .86), (0, -.15, .92), (0, -.24, .885)], .024, B, 7); wrap((0, 0, .02), .029, .009, 5); lathe([(0, -.66), (.034, -.65), (.034, -.58), (0, -.58)], G, 10)
+    L = (0, -.24, 0); cyl((0, -.24, .8), (0, -.24, .89), .006, dsteel(), 6, 0); lathe([(0, .82), (.05, .815), (.06, .78), (0, .78)], G, 14, loc=L); lathe([(0, .79), (.055, .785), (.125, .74), (.158, .67), (.16, .61), (.13, .54), (.06, .49), (0, .485)], P, 18, loc=L); lathe([(0, .5), (.06, .5), (.05, .46), (0, .455)], G, 14, loc=L); lathe([(0, .46), (.012, .455), (.022, .33), (0, .32)], mat('tassel', 0xb02028, 0xd84040, 0xff9a8a, rough=.9, bump=.3, streak=.2), 8, loc=L)
+    for k in range(3): z = (.56, .635, .71)[k]; r = (.147, .165, .148)[k]; tube([(r * math.cos(2 * pi * j / 18), -.24 + r * math.sin(2 * pi * j / 18), z) for j in range(18)], .0055, mat('rib', 0xa85418, 0xc87028, 0xffc080, rough=.8, bump=0), 4, closed=True)
+
+
 def spring():
     S = dstone(); n = 4
     for i in range(n): wedge(.27, .42, 0, .2, 2 * pi * i / n + .035 + .5, 2 * pi * (i + 1) / n - .035 + .5, S, n=7, bevel=.022, jit=.006)

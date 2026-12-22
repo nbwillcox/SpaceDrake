@@ -12,6 +12,9 @@ if os.path.exists(sf): SEED = json.load(open(sf))
 # thin or intricate things get the double-detail pass
 FINE = 'portal lantern grate gatepillar portcullis thicket cage bellframe stall catapultbase waterwheel raft nest flightring gallows fence spikes archgate ruin plankwall logdam wooddoor metaldoor crackedwall broodpot sunstone lever vane mirror marketlantern crystallamp skylantern heavylantern skyisland lamppost sails spring'.split()
 EDIT = {
+    'smith': 'Remove the big hammer from his hand completely, including its handle. That arm now hangs down at his side with an empty closed armoured fist, mirroring the other arm.',
+    'gloam': 'Remove the long sword from his hand completely. That arm hangs down at his side with an empty closed armoured fist, mirroring the other arm.',
+    'masker': 'Remove the wooden staff and the paper lantern completely. That arm now hangs down at his side with an empty closed hand, mirroring the other arm.',
     'skylantern': 'Remove the thin red string above the top gold cap, so that nothing is above the small ring on the cap. Keep the round paper lantern, both gold caps and the red tassel at the bottom exactly the same.',
     'wick': 'Remove all four wings completely. Keep the round purple head, eyes, antennae, arms, feet and the glowing yellow belly exactly the same.',
     'windmill': 'Remove the four sail blades and their wooden axle completely from the windmill, leaving only the tower house. Show the clean red roof and white wall where they were.',
@@ -40,7 +43,7 @@ def sheet(c):
     if c['id'] == 'cinder':   # approved turnaround, minus the wings (they are a separate model)
         s0 = put_in(os.path.join(OUT, 't4', 'sheet_00001_.png'), 'cinder_sheet.png')
         move(q21('Remove the wings completely from the dragon in all four views. Where the wings were, show the smooth teal scaled shoulders and back. Keep everything else exactly identical: pose, position, size, colours, horns, mane, tail, four views in one row, plain light grey background.', 'tmp/s_cinder', [s0], seed=11 + SEED.get('cinder', 0), w=2048, h=640)[0], dst); return True
-    wings = ' The wings are stretched straight out to the sides like an airplane, so in the two side profile views the wings are seen edge-on and look thin.' if 'wings' in c['prompt'] and 'open to the sides' in c['prompt'] else ''
+    wings = ' The wings are stretched straight out to the sides like an airplane, so in the two side profile views the wings are seen edge-on and look thin.' if 'wings' in c['prompt'] and 'open to the sides' in c['prompt'] and c['id'] != 'wick' else ' Short arms folded in front of the belly, no wings, nothing sticking out to the sides.' if c['id'] == 'wick' else ''
     what = {'char': 'character', 'enemy': 'character', 'boss': 'character'}.get(c['kind'], 'object')
     side = 'left side profile, turned to face left' if what == 'character' else 'left side view, rotated 90 degrees'
     rside = 'right side profile, turned to face right' if what == 'character' else 'right side view, rotated 90 degrees the other way'
@@ -62,6 +65,7 @@ def views(c):
     if not os.path.exists(src): return None
     if not os.path.exists(mk): move(mask(put_in(src, 's_' + c['id'] + '.png'), 'tmp/m_' + c['id'])[0], mk)
     v, info = split(src, IN, 'v_' + c['id'], mk)
+    if c['id'] in ('rival', 'diver', 'roc'): v = {k: f for k, f in v.items() if k in ('front', 'back')}      # their side views show the spread wings wrongly
     return v
 
 def tunnels(f):

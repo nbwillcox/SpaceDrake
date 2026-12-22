@@ -19,11 +19,11 @@ export function needs(def, spec, dragonOf) {
   const skin = (s) => { if (s === 'mushroom') add('mushroompad'); if (s === 'slate') t.add('s_slates_c').add('s_slates_n'); if (s === 'crystal') t.add('s_crystalface_c').add('s_crystalface_n'); if (s === 'roof') t.add('s_rooftiles_c').add('s_rooftiles_n'); if (s === 'brick') t.add('s_brick_c').add('s_brick_n'); if (s === 'dark') t.add('s_darkblocks_c').add('s_darkblocks_n'); if (s === 'moss') t.add('s_mossblocks_c').add('s_mossblocks_n'); if (s === 'sand') t.add('s_sandstone_c').add('s_sandstone_n'); };
   for (const b of spec.boxes) { skin(b.skin); if (b.raft) add('raft'); }
   for (const e of spec.entities) {
-    add(ENT[e.t] || []); if (e.t === 'enemy') { add(e.kind); if (e.kind === 'roller') add('rollerball'); if (e.kind === 'burrower') add('mound'); } if (e.t === 'plat') skin(e.skin);
+    add(ENT[e.t] || []); if (e.t === 'enemy') { add(e.kind); if (e.kind === 'roller') add('rollerball'); if (e.kind === 'burrower') add('mound'); if (e.kind === 'masker') add('w_staff'); } if (e.t === 'plat') skin(e.skin);
     if (e.t === 'spring') add(e.skin === 'mushroom' ? 'mushroompad' : e.skin === 'awning' ? 'awningpad' : 'spring'); if (e.t === 'brazier') add(e.skin === 'crystal' ? 'crystallamp' : e.skin === 'lantern' ? 'marketlantern' : 'brazier'); if (e.t === 'lever') add(e.skin === 'vane' ? 'vane' : e.skin === 'mirror' ? 'mirror' : 'lever'); if (e.t === 'part') add('part_' + (e.look || 'gear'));
     if (e.t === 'barrier') { if (e.by === 'flame') add(({ thicket: 'thicket', dam: 'logdam', door: 'wooddoor' })[e.skin] || 'plankwall'); else if (e.by === 'charge') add(e.skin === 'door' ? 'metaldoor' : 'grate'); else add(e.skin === 'rubble' ? 'rubble' : 'crackedwall'); }
     if (e.t === 'dragon') { const D = dragonOf && dragonOf(e.id); add(YD[D && D.feature] || 'yd_club'); if (e.how === 'cage') add('cage'); if (e.how === 'bramble') add('thicket'); }
-    if (e.t === 'boss') { add(e.boss, ({ smith: 'stroller', roc: 'hopper', glowmaw: 'hopper', queen: ['spiked', 'skylantern'], gloam: 'shield' })[e.boss]); }
+    if (e.t === 'boss') { add(e.boss, ({ smith: ['stroller', 'w_hammer'], roc: 'hopper', glowmaw: 'hopper', queen: ['spiked', 'skylantern'], gloam: ['shield', 'w_sword'] })[e.boss]); }
     if (e.t === 'golem') add('stroller', 'hopper');
   }
   if (spec.kind === 'boss') add('lantern', 'elder', 'eldercrystal', 'portal');

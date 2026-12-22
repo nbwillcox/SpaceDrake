@@ -82,6 +82,12 @@ export function hdYoungDragon(s) {
   return g;
 }
 
+// something held: grip at the hand, following that arm. side 'L' or 'R', tilt = lean forward from upright
+function hold(c, id, side, tilt, opts) {
+  const w = still(id, opts), H = c.M.extras['hand' + side], k = c.bones['fore' + side] ? 'fore' + side : 'arm' + side, b = c.bones[k], r = c.rest[k]; if (!w || !H || !b) return null;
+  const g = G(w); at(g, H[0] - r.x, H[1] - r.y, H[2] - r.z); g.rotation.x = tilt; b.add(g); return g;
+}
+
 // ================================================================ monsters
 const GLOWY = { shield: 3, spiked: 3.5, spitter: 0.6, thief: 3.5, masker: 4, knight: 4, roller: 4, totem: 3.5 };
 export function hdEnemy(kind) {
@@ -107,7 +113,7 @@ export function hdEnemy(kind) {
     u.body = b.body; u.anim = (t) => { const k = b.body.scale.y, stretch = max(0, k - 1) * 3; if (b.legL) { b.legL.rotation.x = stretch * 0.9; b.legR.rotation.x = stretch * 0.9; } if (b.head) { b.head.rotation.x = -stretch * 0.2 + sin(t * 2 + seed) * 0.03; b.head.scale.x = 1 + max(0, sin(t * 3.2 + seed)) * 0.03; } };
   } else {
     // walkers: the game sets body lean / squash and leg z; steps, arm swing, head bob and follow-through are worked out here
-    u.body = b.body; u.legs = [leg(), leg()]; const heavy = kind === 'brute' || kind === 'knight', fast = kind === 'thief';
+    u.body = b.body; u.legs = [leg(), leg()]; if (kind === 'masker') hold(c, 'w_staff', 'R', 0.12, { glow: 3.2 }); const heavy = kind === 'brute' || kind === 'knight', fast = kind === 'thief';
     u.anim = (t) => {
       const dt = step(t), sw = (u.legs[0].position.z - 0.1) / 0.12, moving = abs(sw) > 0.001; ph += dt * (heavy ? 6 : fast ? 14 : 9); const s = sin(ph), k = moving ? 1 : 0; st.k = ease(st.k, k, 8, dt); st.lean = b.body.rotation.x;
       if (b.legL) { b.legL.rotation.x = s * 0.7 * st.k; b.legR.rotation.x = -s * 0.7 * st.k; } const atk = st.lean < -0.12 ? 1 : 0, lunge = st.lean > 0.16 ? 1 : 0; st.a = ease(st.a, atk, 9, dt); st.l = ease(st.l, lunge, 16, dt);
@@ -130,7 +136,7 @@ export function hdBoss(name) {
   root.userData.light = { color: D.c, i: 60, d: 20, y: P[1], z: P[2] + 1 };
   const arms = name === 'glowmaw' ? [b.jaw] : name === 'roc' ? [b.wr, b.wl] : [b.armR, b.armL]; const back = [b.armR, b.armL], fore = [b.foreR, b.foreL], tl = ['tail1', 'tail2', 'tail3'].map((k) => b[k]).filter(Boolean); let px = 0, pz = 0, walk = 0;
   for (let i = 0; i < arms.length; i++) if (!arms[i]) arms[i] = new THREE.Group();
-  const extra = {};
+  const extra = {}; if (name === 'smith') hold(c, 'w_hammer', 'L', 1.2, { glow: 3 }); if (name === 'gloam') hold(c, 'w_sword', 'L', 1.15, { glow: 3 });
   const animate = (B, dt, k, st) => {
     const t = B.t_ || 0, diz = st === 'dizzy'; hg.material.opacity = diz ? 0.75 : 0.32 + sin(t * 4) * 0.06; core.material.opacity = diz ? 1 : 0.55;
     const v = Math.hypot((B.x || 0) - px, (B.z || 0) - pz) / max(dt, 0.001); px = B.x || 0; pz = B.z || 0; walk = ease(walk, v > 0.6 && v < 60 ? 1 : 0, 6, dt); const s = sin(t * 5.2);
