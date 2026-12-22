@@ -98,3 +98,18 @@ RIG['golem'] = man(leg=.3, hx=.31, head=.7, sh=(.52, .76), hand=(.8, .2, .3), fo
 RIG['golem']['points']['core'] = (0, .557, .92)
 RIG['golem']['limits']['foreL'] = lambda x, y, z: (x > .42) * (y < .6) + 1e-6
 RIG['golem']['limits']['foreR'] = lambda x, y, z: (x < -.42) * (y < .6) + 1e-6
+
+
+def baby():
+    J = {'body': (None, 0, .1, .22), 'head': ('body', 0, .47, .2), 'tail1': ('body', 0, .15, -.12), 'tail2': ('tail1', 0, .12, -.4), 'tail3': ('tail2', 0, .14, -.66)}; T = {'body': [(0, .42, .25), (.25, .2, .3), (-.25, .2, .3)], 'head': [(0, .75, .2), (.35, .9, .2), (-.35, .9, .2)], 'tail3': [(0, .23, -.93)]}
+    R = {'body': .16, 'head': .2, 'tail1': .06, 'tail2': .05, 'tail3': .05}; L = {'head': lambda x, y, z: (y > .455) * ((abs(x) < .5) | (y > .52) | (z > .12)) + 1e-6}
+    for i in (1, 2, 3): L['tail%d' % i] = lambda x, y, z: (z < -.04) * (y < .36) * (abs(x) < .45) + 1e-6
+    for s, n in ((1, 'L'), (-1, 'R')):
+        J['w' + n.lower()] = ('body', .26 * s, .43, -.04); T['w' + n.lower()] = [(.95 * s, .4, -.35), (.7 * s, .52, -.25)]; R['w' + n.lower()] = .05; L['w' + n.lower()] = lambda x, y, z, s=s: (x * s > .2) * (z < .09) * (y > .29) + 1e-6
+        J['legF' + n] = ('body', .37 * s, .42, .2); T['legF' + n] = [(.54 * s, .2, .3)]; R['legF' + n] = .055; L['legF' + n] = lambda x, y, z, s=s: (x * s > .35) * (z > -.02) * (y > .15) * (y < .47) + 1e-6
+        J['legB' + n] = ('body', .3 * s, .15, .25); T['legB' + n] = [(.32 * s, .03, .4)]; R['legB' + n] = .08; L['legB' + n] = lambda x, y, z, s=s: (x * s > .02) * (y < .2) * (z > -.05) + 1e-6
+    L['body'] = lambda x, y, z: 1.0 - (abs(x) > .46) * (y < .4) * (y > .16) * (1 - 1e-6)
+    return dict(joints=J, tips=T, radius=R, limits=L, smooth=8)
+for _i in ('frill', 'crest', 'curl', 'tuft', 'club', 'antlers'): RIG['yd_' + _i] = baby()
+
+for _n in ('legL', 'legR'): RIG['giver']['joints'][_n] = ('body',) + RIG['giver']['joints'][_n][1:]      # hops as one piece

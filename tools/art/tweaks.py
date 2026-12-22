@@ -14,3 +14,4 @@ TWEAK['spring'] = dict(noproj=1, cut=[('base', [(DN, -.2072)]), ('coil', [(UP, .
 TWEAK['vent'] = dict(noproj=1)
 TWEAK['windmill'] = dict(extras={'axle': [0, 9.4, 3.62], 'shaft': 1.75})
 TWEAK['golem'] = dict(mirror=1, extras={'coreBone': 'chest'})
+for _i, _m in (('yd_frill', 1), ('yd_curl', 1), ('yd_tuft', -1), ('yd_club', -1)): TWEAK[_i] = dict(mirror=_m)      # the clean half: the other one grew a second tail
