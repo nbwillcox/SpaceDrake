@@ -280,7 +280,7 @@ Rules, levels and controls did not change. Everything you see, and the music, di
 - **123 models** (`assets/models/*.glb`): Cinder, Wick, the Elders, six hatchlings, every monster and boss, held weapons, props, plants, rocks and landmarks. Characters are skinned and moved by small procedural rigs in `js/art/chars.js`; the game code drives the same handles as before.
 - **Textures and skies** (`assets/tex`): painted ground, cliff and building surfaces with normal maps, six painted panoramas, a painted title and new HUD icons.
 - **Light** (`js/gfx`): one look per realm (`looks.js`), soft sun shadows, image-based light, height fog that glows toward the sun, bloom, ambient occlusion, light shafts, colour grade, real water, cracked glowing lava, moving grass, soft clouds.
-- **Score:** 18 orchestral tunes (`assets/music/*.m4a`) with beat-matched loop points; the synthesized score stays as a setting and as the fallback.
+- **Score:** 18 orchestral tunes (`assets/music/*.m4a`) (108 to 175 s each); 7 loop at a beat-matched point, the other 11 play to their natural ending and cross-fade back to the start; the synthesized score stays as a setting and as the fallback.
 
 ### How a model is made
 1. A concept picture, then a four-view turnaround sheet (front, back, left, right), so the back and sides are designed, not guessed.
