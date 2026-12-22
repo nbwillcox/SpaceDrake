@@ -119,3 +119,23 @@ RIG['wooly'] = dict(joints={'body': (None, 0, .22, 0), 'legFL': (None, .36, .24,
 RIG['rival'] = flyer(wing=(.2, .5, 0), mid=(.55, .52, 0), tip=(.96, .56, 0), head=(.6, .25), cut=.22, rb=.17, rh=.14, tail=(.2, -.42))
 for _s, _n in ((1, 'l'), (-1, 'r')):
     for _k in ('w' + _n, 'w' + _n + '2'): RIG['rival']['limits'][_k] = lambda x, y, z, s=_s: (x * s > .21) * (z < .5) * (y > .3) + 1e-6
+
+
+def sleeves(R, f, top, legtop=None):
+    """arms that hang beside a wide coat or skirt: f(y) = how far out the arm begins at that height"""
+    import numpy as np
+    for s, n in ((1, 'L'), (-1, 'R')):
+        for k in ('arm', 'fore'):
+            if k + n in R['joints']: R['limits'][k + n] = lambda x, y, z, s=s: (x * s > f(y)) * (y < top) + 1e-6
+        if legtop: R['limits']['leg' + n] = lambda x, y, z, s=s: (x * s > .01) * (y < legtop) + 1e-6
+    b = lambda x, y, z: 1.0 - (abs(x) > f(y) + .02) * (y < top - .14) * (y > (legtop or 0)) * (1 - 1e-6); R['limits']['body'] = b
+    if 'chest' in R['joints']: R['limits']['chest'] = b
+    return R
+import numpy as _np
+RIG['masker'] = sleeves(man(leg=.2, hx=.32, head=.58, sh=(.46, .5), hand=(.85, .27, .1), rb=.2, rh=.2, ra=.06, rl=.08, top=.92), lambda y: .5 + _np.clip((.48 - y) * .7, 0, .15), .6, .185)
+RIG['knight'] = sleeves(man(leg=.25, hx=.3, head=.73, sh=(.54, .69), hand=(.85, .3, .15), rb=.22, rh=.13, ra=.08, rl=.08, top=.95), lambda y: .47 + _np.clip((.5 - y) * 1.4, 0, .16), .8, .235)
+RIG['roller'] = sleeves(man(leg=.2, hx=.34, head=.9, sh=(.7, .55), hand=(.86, .16, .1), rb=.36, ra=.06, rl=.07), lambda y: _np.where(y > .42, .675, .61), .64, .185)
+nohead(RIG['roller'])
+RIG['totem'] = dict(joints={'body': (None, 0, .12, 0), 'head2': ('body', 0, .42, 0), 'head3': ('head2', 0, .665, 0), 'armL': ('body', .32, .4, 0), 'armR': ('body', -.32, .4, 0)},
+    tips={'body': [(0, .3, 0), (.3, .05, 0), (-.3, .05, 0)], 'head2': [(0, .6, 0)], 'head3': [(0, .95, 0)], 'armL': [(.95, .53, .1)], 'armR': [(-.95, .53, .1)]}, radius={'body': .15, 'head2': .15, 'head3': .16, 'armL': .05, 'armR': .05},
+    limits={'body': lambda x, y, z: (y < .425) * (abs(x) < .4) + 1e-6, 'head2': lambda x, y, z: (y > .405) * (y < .675) * (abs(x) < .43) + 1e-6, 'head3': lambda x, y, z: (y > .655) + 1e-6, 'armL': lambda x, y, z: (x > .33) * (y > .3) * (y < .62) + 1e-6, 'armR': lambda x, y, z: (x < -.33) * (y > .3) * (y < .62) + 1e-6}, smooth=2)

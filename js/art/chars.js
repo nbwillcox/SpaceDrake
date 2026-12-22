@@ -99,8 +99,10 @@ export function hdEnemy(kind) {
     u.head = b.head; u.body = b.body || new THREE.Group();
     u.anim = (t) => { const s = t * 1.7 + seed, big = b.head.scale.x - 1; if (b.stalk1) { b.stalk1.rotation.z = sin(s) * 0.09; b.stalk1.rotation.x = -big * 0.5 + sin(s * 0.7) * 0.05; } if (b.stalk2) { b.stalk2.rotation.z = sin(s - 0.7) * 0.12; b.stalk2.rotation.x = -big * 0.7; } b.head.rotation.x = big * 0.6 + sin(s * 1.3) * 0.05; b.head.rotation.z = sin(s - 1.3) * 0.1; };
   } else if (kind === 'roller') {
-    const ball = still('rollerball', { glow: 3 }), sh = new THREE.Group(); if (!ball) return null; const S = sizeOf('rollerball'); ball.position.y = -S.y / 2; ball.scale.setScalar(1); sh.position.y = 0.58; sh.add(ball); g.add(sh); u.shell = sh; u.face = { visible: true }; u.legs = [leg(), leg()]; u.body = b.body;
-    u.anim = (t) => { const r = u.face.visible; c.root.visible = r; sh.visible = !r; if (r) { b.body.rotation.z = sh.rotation.z; b.body.position.y = sin(t * 2 + seed) * 0.02; b.body.scale.y = 1 + sin(t * 2 + seed) * 0.015; } };
+    const ball = still('rollerball', { glow: 3 }), sh = new THREE.Group(); if (!ball) return null; const S = sizeOf('rollerball'); ball.position.y = -S.y / 2; ball.scale.setScalar(1); sh.position.y = 0.58; sh.add(ball); g.add(sh); u.shell = sh; let rk = 0; u.face = { visible: true }; u.legs = [leg(), leg()]; u.body = b.body;
+    u.anim = (t) => { const r = u.face.visible; c.root.visible = r; sh.visible = !r; if (!r) return; const dt = step(t), mv = abs(u.legs[0].position.z - 0.1) > 0.0001 ? 1 : 0; rk = ease(rk, mv, 8, dt); ph += dt * 9; const q = sin(ph);
+      b.body.rotation.z = sh.rotation.z + q * 0.06 * rk; b.body.position.y = sin(t * 2 + seed) * 0.02 + abs(q) * 0.03 * rk; b.body.scale.y = 1 + sin(t * 2 + seed) * 0.015;
+      if (b.legL) { b.legL.rotation.x = q * 0.6 * rk; b.legR.rotation.x = -q * 0.6 * rk; } if (b.armL) { b.armL.rotation.x = -q * 0.6 * rk; b.armR.rotation.x = q * 0.6 * rk; b.armL.rotation.z = sin(t * 2.3 + seed) * 0.06; b.armR.rotation.z = -b.armL.rotation.z; } };
   } else if (kind === 'totem') {
     u.body = b.body; u.arm = b.armR || new THREE.Group(); u.anim = (t) => { const s = t * 1.6 + seed, wind = -u.arm.rotation.x; if (b.head2) { b.head2.rotation.y = sin(s) * 0.16; b.head3.rotation.y = sin(s - 0.9) * 0.24; b.head3.rotation.z = sin(s * 1.4) * 0.05; b.head3.rotation.x = -wind * 0.1; } if (b.armL) b.armL.rotation.z = sin(s * 1.2) * 0.16 + wind * 0.25; };
   } else if (kind === 'diver') {
