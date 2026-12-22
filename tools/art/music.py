@@ -96,7 +96,10 @@ def post(names):
         if not cand: continue
         _, k, x, a, e, c, gaps = max(cand, key=lambda t: t[0]); x = x[:, :int((e + 2.6) * 44100)]
         # level: match loudness of the busiest half, soft limit
-        q = np.sort(np.abs(x).max(0).reshape(-1)[::50]); r = np.sqrt((x ** 2).mean()); g = 0.115 / max(r, 1e-4); x = np.tanh(x * g * 1.05) / 1.05; x[:, :800] *= np.linspace(0, 1, 800); x[:, -60000:] *= np.linspace(1, 0, 60000)
+        # slow level riding: about half of the dynamic range is kept, so soft passages still carry on TV speakers
+        hop = 4410; nb = x.shape[1] // hop + 1; pw = np.array([(x[:, i * hop:(i + 1) * hop] ** 2).mean() if i * hop < x.shape[1] else 0 for i in range(nb)]); ker = np.hanning(61); ker /= ker.sum(); env = np.sqrt(np.convolve(np.pad(pw, 30, mode='edge'), ker, 'valid')) + 1e-5
+        rg = np.clip((np.sqrt((x ** 2).mean()) / env) ** 0.5, 0.55, 3.2); x = x * np.interp(np.arange(x.shape[1]), np.arange(nb) * hop + hop / 2, rg).astype(np.float32)
+        r = np.sqrt((x ** 2).mean()); g = 0.115 / max(r, 1e-4); x = np.tanh(x * g * 1.05) / 1.05; x[:, :800] *= np.linspace(0, 1, 800); x[:, -60000:] *= np.linspace(1, 0, 60000)
         out = os.path.join(AS, 'music', n + '.m4a'); o = av.open(out, 'w', format='ipod', options={'movflags': 'faststart'}); s = o.add_stream('aac', rate=44100); s.bit_rate = 128000; s.layout = 'stereo'
         for i in range(0, x.shape[1], 1024):
             b = np.ascontiguousarray(x[:, i:i + 1024].astype(np.float32)); f = av.AudioFrame.from_ndarray(b, format='fltp', layout='stereo'); f.sample_rate = 44100; f.pts = i
