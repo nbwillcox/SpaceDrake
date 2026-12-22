@@ -4,6 +4,8 @@ A neon, low-poly, real-3D collect-a-thon platformer in the spirit of the 1998 dr
 
 Primary player: MJ, casual, gamepad on a laptop connected to the living-room TV. Secondary: anyone on the web with a keyboard and mouse.
 
+> The look and the score were replaced by the art overhaul of 2026-12-22: see section 17. Where sections 1, 3 and 12 describe low-poly or all-procedural art, section 17 wins.
+>
 > Updated 2026-12-14 by the "Bigger Adventure" pass: see section 16 for what changed and how it was checked. Sections 5 to 11 describe the first build; where they differ, section 16 wins.
 
 ## Build status (2026-10-22)
@@ -269,3 +271,22 @@ Hubs have 42 to 74 loose gems and no monsters. Start views of every level, looki
 - Fun and difficulty for MJ: enemy counts, mission lengths, whether this many gems a level feels right, whether the dark realms are too dark.
 - Frame rate on the TV laptop itself.
 - A water or lava gap of under about 20 m can be cleared by a charge-jump, so a few "wait for the bridge" moments can be skipped by a skilled player (never a softlock; walls and gates cannot be skipped).
+
+## 17. The art overhaul (2026-12-22)
+
+Rules, levels and controls did not change. Everything you see, and the music, did.
+
+### What is new
+- **123 models** (`assets/models/*.glb`): Cinder, Wick, the Elders, six hatchlings, every monster and boss, held weapons, props, plants, rocks and landmarks. Characters are skinned and moved by small procedural rigs in `js/art/chars.js`; the game code drives the same handles as before.
+- **Textures and skies** (`assets/tex`): painted ground, cliff and building surfaces with normal maps, six painted panoramas, a painted title and new HUD icons.
+- **Light** (`js/gfx`): one look per realm (`looks.js`), soft sun shadows, image-based light, height fog that glows toward the sun, bloom, ambient occlusion, light shafts, colour grade, real water, cracked glowing lava, moving grass, soft clouds.
+- **Score:** 18 orchestral tunes (`assets/music/*.m4a`) with beat-matched loop points; the synthesized score stays as a setting and as the fallback.
+
+### How a model is made
+1. A concept picture, then a four-view turnaround sheet (front, back, left, right), so the back and sides are designed, not guessed.
+2. Cut out, split, and turned into a mesh from all four views. The script measures holes and tunnels, retries, and seals the mesh in Blender if it still leaks.
+3. `process.py` projects the painted views onto the texture, sets true size and ground contact, makes the glow mask, rig weights, moving parts and a low-detail copy, and writes a small GLB.
+4. Anything that must be exact (gates, cranes, the Great Anvil, signs, wheels, mushrooms that bounce at 1.2 m) is built by script in Blender instead: `tools/art/craft.py`.
+
+### Budgets
+Heaviest level about 24 MB of art before the browser cache; a model stays under 2.6 MB and 45,000 triangles. A busy view is 0.4 to 1.1 million triangles in 110 to 420 draw calls on High.

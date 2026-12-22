@@ -70,10 +70,14 @@ Then open http://localhost:8143/. Useful URL flags: `?level=<id>` (jump straight
 - `node tools/validate.js [levelId ...]` proves each level: a reach solver (`js/reach.js`) checks that every gem, secret, mission target and lost dragon can be reached, every puzzle can be solved, every trigger does something, every barrier seals something, and nowhere is a one-way trap; then a bot drives the real controller over every jump and along the main route. It also holds every adventure level to the design bar (landmark in sight of the start, two loops, vertical range, breakables of both kinds, secrets, missions, enemy placement).
 - `node tools/audit.js --md` prints the per-level table (gems, breakables, secrets, enemies, missions).
 - `python tools/devserver.py 8191` is a no-cache server for testing that forces `?mute=1`, so a test page can never make sound. `audition.html` plays every tune and sound for listening by a person.
-- Everything visual and audible is generated in code: no image, model or audio files.
+- `node tools/check_assets.mjs` checks, without a browser, that every model and texture each level asks for exists, parses and stays inside its size budget.
+- Models, textures, skies and the score are files in `assets/`, listed in `assets/manifest.json` and `assets/music.json`. Each has a fallback drawn or played by code, so a missing file never stops the game. `tools/art/` holds the scripts that made them (see DESIGN.md section 17).
+- Graphics: Settings > Graphics is Automatic, High, Medium or Low (`?q=high|medium|low` for testing). Automatic starts high on a strong graphics card and steps down by itself if frames get slow. Settings > Music style switches between the recorded orchestra and the original synthesized score.
 
 ## Credits and licence
 
 Original game, characters, levels and music. Uses [three.js](https://threejs.org) (MIT, `lib/THREE_LICENSE`).
+
+Art and music made for this game with generative tools run locally (Z-Image, Qwen-Image-Edit, BiRefNet and Pixal3D for most models, textures and paintings; MiniMax Music 3 for the score), plus models built by script in Blender and textures drawn by script. All were then cleaned, rigged, textured and fitted by the scripts in `tools/art/`.
 
 Released under **CC BY-NC 4.0**: free to play and share with credit, not for commercial use. See `LICENSE`.
