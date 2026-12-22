@@ -6,7 +6,7 @@ export const LOOKS = {
     sunDir: [0.52, 0.62, 0.5], sun: 0xffe2b0, sunI: 3.9, hemiSky: 0xcfe6ff, hemiGround: 0x9aa86a, hemi: 1.25, env: 0.95, ground: 0x5a8a48,
     fog: 0xbfe0f2, fogSun: 0xffe6bc, fogSunAmt: 0.55, fogLow: 0.1, fogLowH: 9, skyTop: 0x2f86e8, skyBot: 0xbfe6ff, skyGain: 1.15, sunDisc: 0xfff0d0, sunSize: 1.2, rim: 0x7fb0d8,
     post: { exposure: 0.88, bloom: 0.4, sat: 0.98, con: 1.07, vig: 0.24, gain: [1.02, 1.0, 0.98], lift: [0.0, 0.004, 0.012], ray: [1, 0.86, 0.6], rays: 0.55, knee: 1.1 },
-    tex: { a: 'grass', b: 'meadow', path: 'dirt', rock: 'cliff', sand: 'pebbles' }, grass: { c0: 0x4a9a32, c1: 0xa4e04c, c2: 0xe2f07a, h: 0.36, n: 1.5 }, water: { deep: 0x0d5a86, shallow: 0x4fd0d8, foam: 0xffffff },
+    tex: { a: 'grass', b: 'meadow', path: 'dirt', rock: 'cliff', sand: 'pebbles' }, grass: { c0: 0x3f8a2c, c1: 0x86c63e, c2: 0xc6dc62, h: 0.36, n: 1.5 }, water: { deep: 0x0d5a86, shallow: 0x4fd0d8, foam: 0xffffff },
     plants: { tree: 'pine', roundtree: 'oak', rock: 'boulder', flower: 'flowers', tuft: 'fern', ruin: 'ruin', pillar: 'pillar', crystal: 'crystals', mushroom: 'mushroom' }, motes: { kind: 'pollen', n: 60, c: 0xfff2b0 },
   },
   // sunset over a valley of furnaces

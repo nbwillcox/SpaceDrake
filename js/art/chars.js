@@ -111,7 +111,7 @@ export function hdEnemy(kind) {
     u.anim = (t) => {
       const dt = step(t), sw = (u.legs[0].position.z - 0.1) / 0.12, moving = abs(sw) > 0.001; ph += dt * (heavy ? 6 : fast ? 14 : 9); const s = sin(ph), k = moving ? 1 : 0; st.k = ease(st.k, k, 8, dt); st.lean = b.body.rotation.x;
       if (b.legL) { b.legL.rotation.x = s * 0.7 * st.k; b.legR.rotation.x = -s * 0.7 * st.k; } const atk = st.lean < -0.12 ? 1 : 0, lunge = st.lean > 0.16 ? 1 : 0; st.a = ease(st.a, atk, 9, dt); st.l = ease(st.l, lunge, 16, dt);
-      const idle = sin(t * 2.2 + seed); if (b.armL) { b.armL.rotation.x = -s * 0.55 * st.k - st.a * 1.5 + st.l * -0.9; b.armR.rotation.x = s * 0.55 * st.k - st.a * 1.5 + st.l * -0.9; b.armL.rotation.z = idle * 0.05 + st.a * 0.35; b.armR.rotation.z = -idle * 0.05 - st.a * 0.35; if (kind === 'shield') { b.armL.rotation.x *= 0.3; b.armR.rotation.x *= 0.3; } }
+      const idle = sin(t * 2.2 + seed); if (b.armL) { b.armL.rotation.x = -s * 0.55 * st.k + st.a * 0.75 - st.l * 1.05; b.armR.rotation.x = s * 0.55 * st.k + st.a * 0.75 - st.l * 1.05; b.armL.rotation.z = idle * 0.05 + st.a * 0.22; b.armR.rotation.z = -idle * 0.05 - st.a * 0.22; if (kind === 'shield') { b.armL.rotation.x *= 0.3; b.armR.rotation.x *= 0.3; } }
       if (b.head) { b.head.rotation.x = -st.lean * 0.6 + abs(s) * 0.05 * st.k + idle * 0.02; b.head.rotation.y = sin(t * 0.9 + seed) * 0.22 * (1 - st.k) * (1 - st.a); b.head.rotation.z = s * 0.05 * st.k; } b.body.rotation.z = s * (heavy ? 0.07 : 0.05) * st.k; if (b.tail) b.tail.rotation.y = sin(ph * 0.7) * 0.4;
     }; const st = { k: 0, a: 0, l: 0, lean: 0 };
   }

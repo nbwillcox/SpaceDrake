@@ -44,7 +44,7 @@ CY, OR, YE, MA, RE = (0.44, 0.56), (0.02, 0.10), (0.09, 0.18), (0.80, 0.97), (0.
 GLOW = {
     'shield': [CY], 'spiked': [(0.06, 0.16, 0.75, 0.8)], 'thief': [(0.11, 0.19, 0.6, 0.75)], 'masker': [(0.05, 0.17, 0.65, 0.8)], 'knight': [CY], 'roller': [CY], 'rollerball': [CY], 'totem': [(0.11, 0.19, 0.7, 0.8)],
     'golem': [(0.02, 0.15, 0.7, 0.75)], 'smith': [(0.0, 0.16, 0.72, 0.7)], 'roc': [(0.12, 0.18, 0.55, 0.9)], 'glowmaw': [(0.44, 0.56, 0.45, 0.75)], 'queen': [(0.80, 0.97, 0.5, 0.75), (0.08, 0.15, 0.5, 0.9)], 'gloam': [(0.95, 1.04, 0.72, 0.55)],
-    'sunstone': [(0.07, 0.17, 0.5, 0.75)], 'steelcrate': [CY], 'ironchest': [CY], 'lantern': [(0.09, 0.18, 0.35, 0.85)], 'portal': [(0.44, 0.62, 0.45, 0.6), (0.09, 0.16, 0.6, 0.9)], 'marketlantern': [(0.0, 0.13, 0.65, 0.7)], 'crackedwall': [(0.0, 0.13, 0.75, 0.6)], 'grate': [CY], 'metaldoor': [CY], 'lever': [CY], 'vane': [CY], 'bell': [CY], 'broodpot': [(0.80, 0.98, 0.55, 0.55)], 'spikes': [(0.0, 0.12, 0.7, 0.65)],
+    'sunstone': [(0.07, 0.17, 0.5, 0.75)], 'steelcrate': [CY], 'ironchest': [CY], 'lantern': [(0.09, 0.18, 0.35, 0.85)], 'portal': [(0.44, 0.62, 0.45, 0.6)], 'marketlantern': [(0.0, 0.13, 0.65, 0.7)], 'crackedwall': [(0.0, 0.13, 0.75, 0.6)], 'grate': [CY], 'metaldoor': [CY], 'lever': [CY], 'vane': [CY], 'bell': [CY], 'broodpot': [(0.80, 0.98, 0.55, 0.55)], 'spikes': [(0.0, 0.12, 0.7, 0.65)],
     'flightring': [(0.44, 0.55, 0.5, 0.7)], 'skylantern': [(0.02, 0.13, 0.6, 0.7)], 'heavylantern': [(0.0, 0.13, 0.7, 0.65)], 'charred': [(0.0, 0.13, 0.75, 0.6)], 'glowtree': [(0.42, 0.56, 0.5, 0.65)], 'lavarock': [(0.0, 0.13, 0.75, 0.6)], 'mushroom': [(0.85, 1.0, 0.35, 0.8)], 'crystals': [(0.45, 0.85, 0.12, 0.75)], 'embercrystals': [(0.0, 0.16, 0.6, 0.7)], 'lamppost': [(0.07, 0.18, 0.3, 0.85)],
     'windmill': [], 'anvilhall': [(0.0, 0.13, 0.78, 0.65)], 'obelisk': [(0.45, 0.58, 0.4, 0.65)], 'clocktower': [(0.07, 0.17, 0.4, 0.8)], 'mine': [(0.07, 0.16, 0.55, 0.9)], 'gravitywell': [(0.95, 1.04, 0.72, 0.55)], 'wick': [(0.10, 0.18, 0.5, 0.8)], 'moth': [(0.45, 0.80, 0.3, 0.75)], 'raft': [(0.07, 0.16, 0.6, 0.9)],
 }
@@ -173,7 +173,11 @@ def rot_y(P, deg): a = np.radians(deg); c, s = np.cos(a), np.sin(a); return P @ 
 def process(id):
     c = BY.get(id) or {}; T = TWEAK.get(id, {}); src = os.path.join(RAW, id + '.glb')
     if not os.path.exists(src) or os.path.getsize(src) < 999: return None
-    m = load(src); P, uv, I = m['P'], m['uv'], m['I']
+    m = load(src); lf = os.path.join(ROOT, 'low', id + '.npz')
+    if os.path.exists(lf) and os.path.getmtime(lf) > os.path.getmtime(src):   # rebuilt light version with everything baked across (lowpoly.py)
+        z = np.load(lf); g_ = lambda k: Image.open(os.path.join(ROOT, 'low', f'{id}_{k}.png')).convert('RGB') if os.path.exists(os.path.join(ROOT, 'low', f'{id}_{k}.png')) else None
+        m = dict(P=z['P'].astype(np.float64), uv=z['uv'].astype(np.float64), I=z['I'].astype(np.int64), col=g_('col'), orm=g_('orm') or Image.new('RGB', (8, 8), (255, 200, 0)), nrm=g_('nrm'), occ=g_('ao'))
+    P, uv, I = m['P'], m['uv'], m['I']
     if not T.get('noproj') and os.path.exists(os.path.join(ROOT, 'in', f'v_{id}_front.png')):
         from project import project
         m['col'] = project(P, uv, I, normals(P, I), m['col'], os.path.join(ROOT, 'in'), id, T.get('proj', 1.0), T.get('views', ('front', 'left', 'back', 'right')))
@@ -191,7 +195,10 @@ def process(id):
             for n, d in planes: p, u, i = clip(p, u, i, n, d)
             # normals carried over from the whole object by nearest original vertex
             from scipy.spatial import cKDTree
-            nn = N[cKDTree(P).query(p)[1]]; parts.append(dict(name=nm, P=p, N=nn, uv=u, I=i))
+            if not len(i): continue
+            nn = N[cKDTree(P).query(p)[1]]; old = next((q for q in parts if q['name'] == nm), None)
+            if old: k = len(old['P']); old.update(P=np.vstack([old['P'], p]), N=np.vstack([old['N'], nn]), uv=np.vstack([old['uv'], u]), I=np.vstack([old['I'], i + k]))
+            else: parts.append(dict(name=nm, P=p, N=nn, uv=u, I=i))
     else: parts.append(dict(name='main', P=P, N=N, uv=uv, I=I))
     R = RIG.get(id)
     if R:
@@ -216,6 +223,10 @@ def process(id):
     if g.get('mul') is not None: ca = ca * np.array(g['mul'])
     col = Image.fromarray((np.clip(ca, 0, 1) * 255).astype(np.uint8)); full = col.size[0]
     gm = glow_mask(col, GLOW.get(id, [])) if GLOW.get(id) else np.zeros((full, full), np.float32)
+    if T.get('glowbox'):                                      # glass and lamps: pale texels between two heights
+        from project import raster
+        y0, y1, smax, vmin = T['glowbox']; pq, mk = raster(uv, I, P[:, 1:2].astype(np.float32), full); q = np.asarray(col).astype(np.float32) / 255; v = q.max(2); st = 1 - q.min(2) / np.maximum(v, 1e-3)
+        gm = np.maximum(gm, ndi.gaussian_filter(((pq[..., 0] > y0) & (pq[..., 0] < y1) & mk & (st < smax) & (v > vmin)).astype(np.float32), 1.0))
     orm = np.asarray(m['orm'].convert('RGB').resize((full, full), Image.BILINEAR)).copy(); occ = np.asarray((m['occ'] or Image.new('L', (8, 8), 255)).convert('L').resize((full, full), Image.BILINEAR))
     orm[..., 0] = occ
     if 'rough' in T: orm[..., 1] = np.clip(orm[..., 1].astype(float) * T['rough'][0] + T['rough'][1] * 255, 0, 255)
@@ -244,5 +255,6 @@ if __name__ == '__main__':
     for i in ids:
         try: r = process(i)
         except Exception as e: import traceback; traceback.print_exc(); print('FAIL', i, e); continue
+        if r and 'low' not in sys.argv and r['tris'] > 1.5 * BY.get(i, {}).get('faces', 1e9) * 1.6: print('  heavy:', i, r['tris'], '- run lowpoly')
         if r: up[i] = r; print(i, r['kb'], 'KB', r['tris'], 'tris', r['size'])
     M = manifest(up); print('models', len(M['models']), 'total MB', round(sum(v['kb'] for v in M['models'].values()) / 1024, 1))

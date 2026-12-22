@@ -57,7 +57,12 @@ def project(P, uv, I, N, col, viewdir, id, strength=1.0, views=('front', 'left',
         if not os.path.exists(fn): continue
         im = np.asarray(Image.open(fn).convert('RGB')).astype(np.float32) / 255; m = ndi.binary_opening(im.max(2) > 0.03, iterations=2); m = ndi.binary_fill_holes(m); fs = fit_shift(m, P, I, AZ[vw])
         if fs is None: continue
-        a = np.radians(AZ[vw]); u, v, d = cam(Q, AZ[vw]); Z = depth_map(P, I, AZ[vw]); k = Z.shape[0]; iu, iv = (u * k).astype(int).clip(0, k - 1), (v * k).astype(int).clip(0, k - 1); Zm = ndi.maximum_filter(Z * (Z < 1e8), 3); vis = d < Zm[iv, iu] + 0.012
+        a = np.radians(AZ[vw]); u, v, d = cam(Q, AZ[vw]); Z = depth_map(P, I, AZ[vw]); k = Z.shape[0]
+        # does this painting really show the model from here? (some sheets repeat the front view as a side view)
+        gv, gu = np.mgrid[0:k, 0:k]; gu, gv = (gu + .5) / k, (gv + .5) / k; H_ = im.shape[0]; ms = m[((gv * fs[2] + fs[3]) * H_).astype(int).clip(0, H_ - 1), ((gu * fs[0] + fs[1]) * H_).astype(int).clip(0, H_ - 1)]; zs = Z < 1e8; iou = (ms & zs).sum() / max(1, (ms | zs).sum())
+        sq = max(fs[0] / fs[2], fs[2] / fs[0]) if fs[0] > 0 and fs[2] > 0 else 9
+        if iou < 0.72 or sq > 1.35: print('  ', id, vw, 'view skipped, overlap', round(float(iou), 2), 'stretch', round(float(sq), 2)); continue
+        iu, iv = (u * k).astype(int).clip(0, k - 1), (v * k).astype(int).clip(0, k - 1); Zm = ndi.maximum_filter(Z * (Z < 1e8), 3); vis = d < Zm[iv, iu] + 0.012
         # stay off the painted outline and off depth steps in the model
         edge = ndi.distance_transform_edt(m) / im.shape[0]; Zs = np.where(Z > 1e8, 9, Z); step = ndi.maximum_filter(Zs, 5) - ndi.minimum_filter(Zs, 5); st = ndi.gaussian_filter((step > 0.05).astype(np.float32), 1.2)
         uu, vv = u * fs[0] + fs[1], v * fs[2] + fs[3]; H = im.shape[0]; cx, cy = uu * H - 0.5, vv * H - 0.5; smp = np.stack([ndi.map_coordinates(im[..., c], [cy, cx], order=1, mode='nearest') for c in range(3)], 1); ed = ndi.map_coordinates(edge, [cy, cx], order=1, mode='nearest')

@@ -9,6 +9,8 @@ SEED = {}   # id -> retry seed, from seeds.json
 sf = os.path.join(ROOT, 'seeds.json')
 if os.path.exists(sf): SEED = json.load(open(sf))
 
+# thin or intricate things get the double-detail pass
+FINE = 'portal lantern grate gatepillar portcullis thicket cage bellframe stall catapultbase waterwheel raft nest flightring gallows fence spikes archgate ruin plankwall logdam wooddoor metaldoor crackedwall broodpot sunstone lever vane mirror marketlantern crystallamp skylantern heavylantern skyisland lamppost sails spring'.split()
 EDIT = {
     'wick': 'Remove all four wings completely. Keep the round purple head, eyes, antennae, arms, feet and the glowing yellow belly exactly the same.',
     'windmill': 'Remove the four sail blades and their wooden axle completely from the windmill, leaving only the tower house. Show the clean red roof and white wall where they were.',
@@ -60,15 +62,35 @@ def views(c):
     v, info = split(src, IN, 'v_' + c['id'], mk)
     return v
 
+def tunnels(f):
+    import numpy as np
+    from process import load
+    m = load(f); n = len(m['I']); v = len(np.unique(np.round(m['P'] * 2e4).astype(np.int64), axis=0)); return n, int((n / 2 - v + 2) / 2)
+
 def mesh(c):
     from mesh3d import views_to_glb
     dst = os.path.join(D['raw'], c['id'] + '.glb')
     if os.path.exists(dst) or c['id'].startswith('gem'): return False      # gems are cut exactly in gems.py
     v = views(c)
     if not v: return False
-    k = c['kind']; res = c.get('res') or (1536 if c['id'] in ('cinder', 'cinderwing') else 1024 if k in ('char', 'enemy', 'boss', 'land') else 512)
-    f = views_to_glb(v, 'tmp/r_' + c['id'], faces=int(c['faces'] * ((1.0 if c['kind'] == 'plant' and c['faces'] > 3900 else 1.6) if res == 512 else 1.15)), tex=c['tex'], res=res, seed=42 + SEED.get(c['id'], 0), remesh=768 if res > 1024 else 640 if res > 512 else 512, steps={1536: (12, 16, 10, 10), 1024: (12, 12, 8, 8)}.get(res, (12, 14, 0, 10)))
-    move(f[0], dst); return True
+    k = c['kind']; res = c.get('res') or (1536 if c['id'] in ('cinder', 'cinderwing') else 1024 if k in ('char', 'enemy', 'boss', 'land') or c['id'] in FINE else 512)
+    faces = int(c['faces'] * ((1.0 if c['kind'] == 'plant' and c['faces'] > 3900 else 1.6) if res == 512 else 1.15))
+    best = None
+    for fill in (3.0, 1.0):                                 # lower = closes more gaps; a clean skin has few tunnels and hits its budget
+        f = views_to_glb(v, 'tmp/r_' + c['id'], faces=faces, tex=c['tex'], res=res, seed=42 + SEED.get(c['id'], 0), remesh=640 if res > 1024 or k in ('char', 'enemy', 'boss') else 512, steps={1536: (12, 16, 10, 10), 1024: (12, 14, 10, 10)}.get(res, (12, 16, 0, 12)), fill=fill)[0]
+        n, t = tunnels(f)
+        if best is None or t < best[1]: best = (f, t)
+        if n < faces * 1.35 and t < 500: break
+        print('  ', c['id'], 'fill', fill, 'gave', n, 'tris', t, 'tunnels, retrying', flush=True)
+    else:                                                   # still a sponge: Blender seals it into one skin, cuts it to budget and bakes the look across
+        move(best[0], dst); seal(c); return True
+    move(best[0], dst); return True
+
+BLENDER = r'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe'
+def seal(c, voxels=200):
+    import subprocess
+    r = subprocess.run([BLENDER, '-b', '--python', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lowpoly.py'), '--', c['id'], str(int(c['faces'] * 1.3)), str(c['tex']), str(voxels)], capture_output=True, text=True)
+    print('  ', next((l for l in r.stdout.splitlines() if l.startswith('LOW')), 'BLENDER FAIL ' + (r.stderr or r.stdout)[-300:]), flush=True)
 
 if __name__ == '__main__':
     st = sys.argv[1]; ids = sys.argv[2:] or IDS; xf = os.path.join(ROOT, 'extra.txt'); ids = ids + ([] if st == "mesh" and "cinder" in ids else open(xf).read().split() if os.path.exists(xf) else [])   # redo list joins the next wave

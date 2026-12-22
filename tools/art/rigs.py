@@ -29,3 +29,41 @@ RIG['cinder'] = dict(
     limits={'jaw': lambda x, y, z: ((y < .652) & (z > .66)).astype(float) * 3 + 1e-9, 'legFL': lambda x, y, z: (x > 0) + 1e-6, 'legFR': lambda x, y, z: (x < 0) + 1e-6, 'shinFL': lambda x, y, z: (x > 0) + 1e-6, 'shinFR': lambda x, y, z: (x < 0) + 1e-6, 'legBL': lambda x, y, z: (x > .12) + 1e-6, 'legBR': lambda x, y, z: (x < -.12) + 1e-6, 'shinBL': lambda x, y, z: (x > .12) + 1e-6, 'shinBR': lambda x, y, z: (x < -.12) + 1e-6,
             'tail1': lambda x, y, z: (z < .1) + 1e-6, 'tail2': lambda x, y, z: (z < -.05) + 1e-6, 'head': lambda x, y, z: (y > .55) + 1e-6, 'neck': lambda x, y, z: (y > .38) + 1e-6},
     smooth=14, points={'shoulder': (.42, .5, .36)})
+
+RIG['elder'] = dict(
+    joints={'body': (None, 0, .22, 0), 'head': ('body', 0, .62, .2), 'wl': ('body', .3, .6, -.1), 'wr': ('body', -.3, .6, -.1), 'tail1': ('body', 0, .12, -.45)},
+    tips={'body': [(0, .55, .1), (.3, .12, .3), (-.3, .12, .3), (.3, .4, .3), (-.3, .4, .3)], 'head': [(0, .8, .35), (0, .92, .1)], 'wl': [(.95, .5, -.1), (.6, .75, -.1)], 'wr': [(-.95, .5, -.1), (-.6, .75, -.1)], 'tail1': [(0, .12, -.95)]},
+    radius={'body': .15, 'head': .13, 'tail1': .04},
+    limits={'wl': lambda x, y, z: (x > .34) * (y > .28) + 1e-6, 'wr': lambda x, y, z: (x < -.34) * (y > .28) + 1e-6, 'head': lambda x, y, z: (y > .5) + 1e-6, 'tail1': lambda x, y, z: (z < -.35) + 1e-6}, smooth=8)
+
+
+def man(leg=.17, hx=.36, head=.56, sh=(.6, .52), hand=(.85, .24, .1), rb=.2, rh=.2, ra=.06, rl=.07, headz=0, tail=None, armz=None, fore=None, smooth=10, top=.92, cut=.30, chest=None):
+    """stocky two-legged character: body, head, arms (optional forearms), legs"""
+    J = biped(leg=leg, hx=hx, head=head, ax=sh[0], ay=sh[1], az=sh[2] if len(sh) > 2 else 0, tail=tail, fore=fore, chest=chest)
+    tips = {'body': [(0, head * .9, 0), (hx * .7, leg * 1.2, 0), (-hx * .7, leg * 1.2, 0)], 'head': [(0, top, headz)]}; rad = {'body': rb, 'head': rh}; lim = {}
+    if chest: tips['chest'] = [(0, head * .95, 0), (sh[0] * .5, sh[1], 0), (-sh[0] * .5, sh[1], 0)]; rad['chest'] = rb
+    for s, n in ((1, 'L'), (-1, 'R')):
+        tips['leg' + n] = [(hx * s, .03, .15)]; rad['leg' + n] = rl; rad['arm' + n] = ra
+        if fore: tips['arm' + n] = [(fore[0] * s, fore[1], fore[2])]; tips['fore' + n] = [(hand[0] * s, hand[1], hand[2])]; rad['fore' + n] = ra * 1.15
+        else: tips['arm' + n] = [(hand[0] * s, hand[1], hand[2])]
+        a = lambda x, y, z, s=s: (x * s > cut) * ((z < armz) if armz is not None else 1.0) + 1e-6
+        lim['arm' + n] = a; lim['fore' + n] = a; lim['leg' + n] = lambda x, y, z, s=s: (x * s > .02) * (y < leg * 1.7) + 1e-6
+    lim['head'] = lambda x, y, z: (y > head - .08) + 1e-6
+    if tail: tips['tail'] = [(0, tail[0] + .1, -.95)]; rad['tail'] = .03; lim['tail'] = lambda x, y, z: (z < tail[1] + .1) + 1e-6
+    return dict(joints=J, tips=tips, radius=rad, limits=lim, smooth=smooth)
+
+
+def flyer(wing=(.22, .55, -.1), tip=(.95, .55, -.1), mid=None, head=(.62, .1), cut=.28, rb=.2, rh=.16, tail=None):
+    J = {'body': (None, 0, .45, 0), 'head': ('body', 0) + head}; tips = {'body': [(0, .3, 0), (0, .5, -.2)], 'head': [(0, min(.95, head[0] + .25), head[1])]}; rad = {'body': rb, 'head': rh}; lim = {'head': lambda x, y, z: ((y > head[0] - .1) * (abs(x) < cut * 1.3)) + 1e-6}
+    for s, n in ((1, 'l'), (-1, 'r')):
+        J['w' + n] = ('body', wing[0] * s, wing[1], wing[2]); lim['w' + n] = lambda x, y, z, s=s: (x * s > cut) + 1e-6
+        if mid: J['w' + n + '2'] = ('w' + n, mid[0] * s, mid[1], mid[2]); tips['w' + n] = [(mid[0] * s, mid[1], mid[2])]; tips['w' + n + '2'] = [(tip[0] * s, tip[1], tip[2])]; lim['w' + n + '2'] = lambda x, y, z, s=s: (x * s > cut) + 1e-6
+        else: tips['w' + n] = [(tip[0] * s, tip[1], tip[2])]
+    if tail: J['tail'] = ('body', 0) + tail; tips['tail'] = [(0, tail[0], -.95)]; lim['tail'] = lambda x, y, z: (z < tail[1]) + 1e-6
+    return dict(joints=J, tips=tips, radius=rad, limits=lim, smooth=8)
+
+
+RIG['stroller'] = man(leg=.16, hx=.36, head=.55, sh=(.58, .54), hand=(.86, .24, .1), rb=.24, rh=.24, cut=.5)
+RIG['shield'] = man(leg=.22, hx=.4, head=.66, sh=(.62, .56), hand=(.82, .24, .1), rb=.2, rh=.14, armz=.42, cut=.46)
+RIG['giver'] = man(leg=.11, hx=.42, head=.5, sh=(.66, .42), hand=(.86, .22, .15), rb=.22, rh=.24, cut=.58)
+RIG['moth'] = flyer(wing=(.22, .52, -.15), tip=(.95, .55, -.3), head=(.55, 0), cut=.3)

@@ -87,10 +87,12 @@ export function makeKeg() {
 
 // chests: the lid is its own part, hinged at the back edge
 function chest(id, metal) {
-  const b = part(id, 'base'), l = part(id, 'lid'); if (!b || !l) return null;
+  const b = part(id, 'base', { double: true }), l = part(id, 'lid', { double: true }); if (!b || !l) return null;
   const S = sizeOf(id), M = model(id), hy = M.extras.hinge ? M.extras.hinge[0] : S.y * 0.55, hz = M.extras.hinge ? M.extras.hinge[1] : -S.z / 2 + 0.03;
   const lid = at(new THREE.Group(), 0, hy, hz); l.position.set(0, -hy, -hz); lid.add(l);
   const g = G(b, lid), gold = new THREE.Group(); g.add(gold); gold.visible = false;
+  // dark timber lining, so an open chest has an inside
+  const lin = new THREE.Mesh(new THREE.BoxGeometry(S.x * 0.9, hy * 0.94, S.z * 0.74), new THREE.MeshStandardMaterial({ color: metal ? 0x2a3040 : 0x3a2114, roughness: 0.9 })); at(lin, 0, hy * 0.47, metal ? -0.05 : -0.02); g.add(lin);
   const inner = new THREE.Mesh(new THREE.PlaneGeometry(S.x * 0.84, S.z * 0.8).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffb030, metalness: 1, roughness: 0.35, emissive: 0xff9010, emissiveIntensity: 0.9 })); at(inner, 0, hy - 0.05, 0); g.add(inner);
   const coin = new THREE.CylinderGeometry(0.075, 0.075, 0.022, 14), cm = inner.material, im = new THREE.InstancedMesh(coin, cm, 34), o = new THREE.Object3D();
   for (let i = 0; i < 34; i++) { const a = hash(i) * TAU, r = Math.sqrt(hash(i + 40)); o.position.set(Math.cos(a) * r * S.x * 0.36, hy - 0.03 + (1 - r) * 0.12 + hash(i + 9) * 0.03, Math.sin(a) * r * S.z * 0.32); o.rotation.set(hash(i + 3) * 1.2 - 0.6, hash(i + 5) * 6, hash(i + 7) * 1.2 - 0.6); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } gold.add(im);
@@ -106,12 +108,12 @@ export const makeIronChest = () => chest('ironchest', true);
 
 // ---------------------------------------------------------------- lights and magic
 export function makeLantern() {
-  const s = still('lantern', { glow: 0 }); if (!s) return null; const g = G(s), H = sizeOf('lantern').y, ly = H * 0.8; let lit = false;
+  const s = still('lantern', { glow: 0, glowC: 0xffb050 }); if (!s) return null; const g = G(s), H = sizeOf('lantern').y, ly = H * 0.8; let lit = false;
   const mats = own(g), fl = at(flameCard(0.26, 0.42), 0, ly - 0.2, 0); fl.visible = false; g.add(fl);
   const halo = at(glow(0xffb850, 2.0, 0), 0, ly, 0), hint = at(glow(0x9ab4ff, 0.9, 0.3), 0, ly, 0), pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 32).rotateX(-Math.PI / 2), poolMat(0xffb850)); at(pool, 0, 0.06, 0); pool.visible = false;
   const beam = new THREE.Mesh(beamGeo, beamMat(0x9ab4ff)); beam.scale.set(0.22, 4.2, 0.22); at(beam, 0, ly + 0.2, 0); g.add(halo, hint, pool, beam);
   g.userData.light = { color: 0xffb050, i: 22, d: 12, y: ly, on: () => lit };
-  g.userData.setLit = (on) => { lit = on; fl.visible = pool.visible = on; hint.visible = beam.visible = !on; for (const u of mats) u.uGlow.value = on ? 5 : 0; };
+  g.userData.setLit = (on) => { lit = on; fl.visible = pool.visible = on; hint.visible = beam.visible = !on; for (const u of mats) u.uGlow.value = on ? 11 : 0; };
   g.userData.tick = (t, l, seed = 0) => { if (!l) { const p = 0.5 + Math.sin(t * 2 + seed) * 0.5; hint.material.opacity = 0.12 + p * 0.25; halo.material.opacity = 0; return; } if (!lit) g.userData.setLit(true); halo.material.opacity = 0.42 + Math.sin(t * 9 + seed) * 0.05; };
   return g;
 }

@@ -75,7 +75,7 @@ add('part_goods', ('h', 0.8), 3000, 512, "Stuffed tan burlap sack of market good
 
 # ---------------------------------------------------------------- machines, triggers and doors
 add('lantern', ('h', 2.75), 6000, 1024, "Ornate fantasy street lantern checkpoint post, carved stone foot, dark wrought iron pole with gold bands and curled brackets, hexagonal glass lantern with a small pointed roof and gold finial at the top")
-add('portal', ('w', 6.4), 14000, 2048, "Grand fantasy stone portal gateway, a circular ring of carved stone and gold trim standing upright between two carved stone pillars on a round stepped stone dais, glowing rune carvings, empty open hole in the middle of the ring")
+add('portal', ('w', 7.4), 14000, 2048, "Grand fantasy stone portal gateway, a circular ring of carved stone and gold trim standing upright between two carved stone pillars on a round stepped stone dais, glowing rune carvings, empty open hole in the middle of the ring", res=1024)
 add('vent', ('w', 2.3), 3500, 1024, "Round low stone air vent platform on the ground, carved blue-grey stone rim with swirl wind carvings, circular iron grate on top, flat and wide disc shape")
 add('spring', ('h', 1.15), 4000, 1024, "Bouncy jump pad, thick shiny coiled steel spring on a round carved stone base, round pink cushion pad on top with gold rim and a white up arrow")
 add('mushroompad', ('w', 2.1), 4000, 1024, "Fat bouncy mushroom with a wide flat domed pink cap with white spots, short thick cream stem")

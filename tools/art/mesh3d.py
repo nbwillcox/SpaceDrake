@@ -2,7 +2,7 @@
 from comfy import G, run
 
 
-def views_to_glb(views, prefix, faces=20000, tex=2048, res=1536, seed=42, remesh=768, crop_shared=True, steps=(12, 20, 12, 12), fov=20.0, variants=None):
+def views_to_glb(views, prefix, faces=20000, tex=2048, res=1536, seed=42, remesh=768, crop_shared=True, steps=(12, 20, 12, 12), fov=20.0, variants=None, fill=20.0):
     """views: dict front/left/back/right -> file name in IN. Returns the .glb path.
     faces = triangle budget of the output, tex = texture size."""
     g = G()
@@ -32,9 +32,10 @@ def views_to_glb(views, prefix, faces=20000, tex=2048, res=1536, seed=42, remesh
     col = g.n('VaeDecodeTextureTrellis', samples=k4[0], vae=tvae[0], shape_subdivides=dec[1])
     # game mesh: one watertight skin (no inner shell), then a feature-preserving reduction
     outs = []
-    for tag, sm, dm in (variants or [('', 'solid', 'qem')]):
-        kw = {'mesh': dec[0], 'resolution': remesh, 'sign_mode': 'solid' if sm.startswith('solid') else sm, 'band': 1.0, 'project_back': 0.0, 'fix_poles': False, 'smooth_iters': 0, 'drop_small_components': 0.004, 'precluster_max_verts': 20000000}
-        kw.update({'solid': {'sign_mode.fill': 20.0, 'sign_mode.qef': False}, 'solidq': {'sign_mode.fill': 20.0, 'sign_mode.qef': True}, 'sdf': {'sign_mode.qef': True, 'sign_mode.manifold': False}, 'udf': {'sign_mode.qef': False, 'sign_mode.drop_inverted_components': True, 'sign_mode.drop_enclosed_components': True}}[sm])
+    for tag, sm, dm, *ov in (variants or [('', 'solid', 'qem')]):
+        ov = ov[0] if ov else {}
+        kw = {'mesh': dec[0], 'resolution': ov.get('remesh', remesh), 'sign_mode': 'solid' if sm.startswith('solid') else sm, 'band': ov.get('band', 1.0), 'project_back': 0.0, 'fix_poles': False, 'smooth_iters': 0, 'drop_small_components': 0.004, 'precluster_max_verts': 20000000}
+        kw.update({'solid': {'sign_mode.fill': ov.get('fill', fill), 'sign_mode.qef': False}, 'solidq': {'sign_mode.fill': 20.0, 'sign_mode.qef': True}, 'sdf': {'sign_mode.qef': True, 'sign_mode.manifold': False}, 'udf': {'sign_mode.qef': False, 'sign_mode.drop_inverted_components': True, 'sign_mode.drop_enclosed_components': True}}[sm])
         hi = g.n('RemeshMesh', **kw)
         dk = {'mesh': hi[0], 'target_face_count': faces, 'placement_mode': dm}
         if dm == 'qem': dk.update({'placement_mode.line_quadric_weight': 1.0, 'placement_mode.feature_edge_quadric_weight': 20.0, 'placement_mode.feature_edge_min_dihedral_deg': 35.0, 'placement_mode.clamp_v_to_edge': True})

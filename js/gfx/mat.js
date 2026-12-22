@@ -44,7 +44,7 @@ export function pbr(src, opts = {}) {
 const lin = (hex) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };
 
 export function dress(m, opts, hasN) {
-  const own = { uGlow: { value: opts.glow === undefined ? 2.2 : opts.glow }, uBurn: { value: 0 }, uHeat: { value: 0 } };
+  const own = { uGlow: { value: opts.glow === undefined ? 2.2 : opts.glow }, uBurn: { value: 0 }, uHeat: { value: 0 }, uGlowC: { value: new THREE.Color(opts.glowC === undefined ? 0xffffff : opts.glowC) } };
   if (opts.remap) { const c = opts.colors || {}; own.uBody = { value: lin(c.body) }; own.uWing = { value: lin(c.wing) }; own.uHorn = { value: lin(c.horn || 0xffffff) }; own.uBelly = { value: lin(c.belly || 0xffffff) }; }
   m.userData.u = own;
   const noN = hasN && !Q.normals;
@@ -64,7 +64,7 @@ export function dress(m, opts, hasN) {
           transformed += sin(uTime * 3.4 + position.yzx * 4.0 + ph) * ${(opts.wind * 0.055).toFixed(4)} * wh; }`);
     }
     f = f.replace('#include <common>', `#include <common>
-uniform float uTime, uGlow, uBurn, uHeat; uniform vec3 uRim; uniform vec3 uSunDir_;
+uniform float uTime, uGlow, uBurn, uHeat; uniform vec3 uGlowC; uniform vec3 uRim; uniform vec3 uSunDir_;
 float sdHash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float sdN(vec2 p){ vec2 i = floor(p), q = fract(p); q = q * q * (3.0 - 2.0 * q); return mix(mix(sdHash(i), sdHash(i + vec2(1., 0.)), q.x), mix(sdHash(i + vec2(0., 1.)), sdHash(i + 1.0), q.x), q.y); }
 float glowMask = 0.0;
@@ -77,7 +77,7 @@ ${opts.remap ? REMAP.replace('REMAP_BODY', opts.remap === 'hero' ? KEY_HERO : KE
     }
     // burning: char spreads through the wood behind a bright edge; hot metal glows dull red
     f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += diffuseColor.rgb * glowMask * uGlow;
+      totalEmissiveRadiance += diffuseColor.rgb * uGlowC * glowMask * uGlow;
       if (uBurn > 0.0) { float n = sdN(vViewPosition.xy * 3.0 + vViewPosition.z) * 0.6 + sdN(vViewPosition.xy * 9.0) * 0.4, e = uBurn * 1.25 - n;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.014, 0.012), smoothstep(-0.12, 0.05, e)); totalEmissiveRadiance += vec3(4.2, 1.1, 0.12) * smoothstep(0.16, 0.0, abs(e + 0.02)); if (uBurn > 0.85 && e > 0.85) discard; }
       totalEmissiveRadiance += vec3(1.6, 0.34, 0.03) * uHeat;`);
