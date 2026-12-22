@@ -65,7 +65,7 @@ Then open http://localhost:8143/. Useful URL flags: `?level=<id>` (jump straight
 ## For developers
 
 - `js/controller.js` and `js/collide.js` are pure (no three.js) and unit-tested: `node tests/controller.test.js`.
-- The material rule, trigger groups, missions and save migration are pure too (`js/rules.js`, `js/save.js`): `node tests/rules.test.js`. The score compiler and scheduler: `node tests/music.test.js`.
+- The material rule, trigger groups, missions and save migration are pure too (`js/rules.js`, `js/save.js`): `node tests/rules.test.js`. The score compiler and scheduler: `node tests/music.test.js`. Automatic graphics on simulated screens and cards: `node tests/pace.test.js`.
 - Levels are hand-written descriptions over a node/link graph and a heightfield: `js/levels/m*.js` and `js/levels/world_b.js` ... `world_f.js`, written with the small kit in `js/levels/kit.js`.
 - `node tools/validate.js [levelId ...]` proves each level: a reach solver (`js/reach.js`) checks that every gem, secret, mission target and lost dragon can be reached, every puzzle can be solved, every trigger does something, every barrier seals something, and nowhere is a one-way trap; then a bot drives the real controller over every jump and along the main route. It also holds every adventure level to the design bar (landmark in sight of the start, two loops, vertical range, breakables of both kinds, secrets, missions, enemy placement).
 - `node tools/audit.js --md` prints the per-level table (gems, breakables, secrets, enemies, missions).

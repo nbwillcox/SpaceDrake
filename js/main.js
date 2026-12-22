@@ -12,7 +12,8 @@ import { dragonForLevel, DRAGON } from './dragons.js';
 import { buildSpec } from './levelgen.js';
 import { patchMaterials } from './gfx/env.js';
 import { Post } from './gfx/post.js';
-import { Q, setQuality, stepDown } from './gfx/quality.js';
+import { Q, setQuality, stepDown, stepBack, keepStep } from './gfx/quality.js';
+import { Pace } from './gfx/pace.js';
 import { preload, manifest } from './gfx/assets.js';
 import { needs } from './gfx/needs.js';
 
@@ -201,9 +202,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   const rawDt = (now - last) / 1000;
   const dt = Math.min(0.1, rawDt); last = now;
-  adaptScale(rawDt);
   const inp = Input.poll();
   const s = App.session;
+  adaptScale(rawDt, !!s && !App.warming && !App.busy);
   if (inp.usingPad && inp.buttons.some((b) => b)) Snd.unlock();
   const hintEl = document.getElementById('hint'); if (hintEl) hintEl.style.display = (inp.usingPad || inp.locked) ? 'none' : '';
   if (UI.active()) UI.update(inp);
@@ -224,17 +225,16 @@ function frame(now) {
 }
 
 // Adaptive resolution: keep roughly 60 fps on weak laptop GPUs and 4K TVs by trading pixels for frames.
-let prCur = Math.min(devicePixelRatio || 1, 1.5), emaMs = 16, slowT = 0, fastT = 0;
+let prCur = Math.min(devicePixelRatio || 1, 1.5);
+const pace = new Pace();
 function prMax() { const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720; return Math.max(0.55, Math.min(devicePixelRatio || 1, 1.5, Q.pr, Math.sqrt((Q.name === 'high' ? 3.0e6 : 2.2e6) / (w * h)))); }
-function adaptScale(rawDt) {
-  if (rawDt > 0.25 || rawDt <= 0) return;
-  emaMs += (rawDt * 1000 - emaMs) * 0.06;
-  if (emaMs > 26) { slowT += rawDt; fastT = 0; } else if (emaMs < 15.5) { fastT += rawDt; slowT = 0; } else { slowT = fastT = 0; }
-  const max = prMax();
-  if (slowT > 3 && prCur <= 0.8 && stepDown()) { applyQ(); slowT = 0; emaMs = 18; }
-  else if (slowT > 1.2 && prCur > 0.55) { prCur = Math.max(0.55, prCur - 0.15); slowT = 0; emaMs = 18; renderer.setPixelRatio(prCur); }
-  else if (fastT > 6 && prCur < max) { prCur = Math.min(max, prCur + 0.1); fastT = 0; renderer.setPixelRatio(prCur); }
-  else if (prCur > max + 0.01) { prCur = max; renderer.setPixelRatio(prCur); }
+function adaptScale(rawDt, drawing) {
+  if (!drawing) { if (!App.busy && !App.session) pace.rest(rawDt); return; }
+  const act = pace.tick(rawDt, prCur, prMax(), Q.mode === 'auto', Q.name === 'low'); if (!act) return;
+  if (act === 'keep') return keepStep();
+  if (act === 'down') { stepDown(); applyQ(); return; }
+  if (act === 'undo') { stepBack(); applyQ(); prCur = prMax(); } else prCur = act.pr;
+  renderer.setPixelRatio(prCur);
 }
 
 function resize() {
@@ -246,7 +246,7 @@ function updateDbg() {
   const s = Input.state, p = App.session && App.session.player;
   dbg.textContent =
     `pad: ${s.padName || 'none'}${s.usingPad ? ' (active)' : ''}\n` +
-    `${Q.name}/${Q.mode}  pr ${renderer.getPixelRatio().toFixed(2)}  ${emaMs.toFixed(1)} ms  calls ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n` +
+    `${Q.name}/${Q.mode}  pr ${renderer.getPixelRatio().toFixed(2)}  ${pace.ms.toFixed(1)} ms  calls ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n` +
     `move ${s.mx.toFixed(2)},${s.my.toFixed(2)}  cam ${s.csx.toFixed(2)},${s.csy.toFixed(2)}\n` +
     `btn ${s.buttons.join('')}\naxes ${s.axes.map((a) => a.toFixed(2)).join(' ')}\n` +
     (p ? `pos ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} spd ${p.speedH.toFixed(1)} vy ${p.vy.toFixed(1)}\n${p.onGround ? 'GROUND ' : ''}${p.gliding ? 'GLIDE ' : ''}${p.charging ? 'CHARGE ' : ''}${p.sliding ? 'SLIDE ' : ''}` : '');
