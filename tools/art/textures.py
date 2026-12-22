@@ -118,7 +118,7 @@ def gen(ids):
 GRADE = {'g_dirt': (0.5, (0.98, 0.94, 0.86)), 's_plates': (0.5, (1.3, 1.25, 1.2)), 's_slates': (0.75, 1.1), 's_blocks': (1.0, (1.18, 1.14, 1.12)), 's_brick': (0.82, 0.95), 'g_grass': (0.8, (0.74, 0.79, 0.7)), 'g_meadow': (0.74, (0.6, 0.74, 0.58)), 'g_cliff': (1.1, (1.28, 1.2, 1.12)), 'sky_mossgate': (1.55, (1.02, 1.12, 1.3)), 's_planks': (0.95, (1.3, 1.25, 1.2)), 's_rooftiles': (0.9, 1.05)}
 
 
-GRADE.update({'g_ash': (0.5, (1.35, 1.35, 1.35)), 'g_redearth': (0.7, (1.0, 0.92, 0.88)), 'g_cobbleforge': (0.8, 1.4), 'g_basalt': (0.5, (1.95, 1.8, 1.85)), 'g_cinder': (0.8, 1.75), 'g_skygrass': (0.8, (0.66, 0.7, 0.44)), 'g_marble': (0.65, (0.93, 0.92, 0.94)), 'g_limestone': (0.35, (0.9, 0.88, 0.85)),
+GRADE.update({'g_ash': (0.5, (1.35, 1.35, 1.35)), 'g_redearth': (0.42, (0.86, 0.84, 0.82)), 'g_cobbleforge': (0.8, 1.4), 'g_basalt': (0.5, (1.95, 1.8, 1.85)), 'g_cinder': (0.8, 1.75), 'g_skygrass': (0.8, (0.66, 0.7, 0.44)), 'g_marble': (0.65, (0.93, 0.92, 0.94)), 'g_limestone': (0.35, (0.9, 0.88, 0.85)),
     'g_cavemoss': (0.68, (0.95, 0.92, 0.95)), 'g_cavefloor': (0.42, (1.75, 1.75, 1.4)), 'g_amethyst': (0.68, (1.75, 1.5, 1.45)), 'g_nightgrass': (0.68, (1.3, 1.35, 1.35)), 'g_cobblenight': (0.72, 1.05), 'g_slatecliff': (0.65, 1.2), 'g_blightgrass': (0.4, (1.55, 1.5, 1.55)), 'g_darkcobble': (0.7, 1.85), 'g_blackcliff': (0.8, 2.1),
     's_cloth': (0.85, 1.0), 's_darkblocks': (0.5, (1.5, 1.55, 1.45)), 's_crystalface': (1.0, (0.7, 0.84, 0.94))})
 ORGANIC = ['g_amethyst', 'g_basalt', 'g_blackcliff', 'g_cavefloor', 'g_cliff', 'g_slatecliff', 'g_limestone', 'g_nightgrass', 'g_cavemoss', 's_crystalface', 's_straw', 'g_ash', 'g_cinder']      # no regular joints, so a patch can go anywhere

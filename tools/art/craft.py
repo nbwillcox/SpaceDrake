@@ -438,6 +438,58 @@ def embercrystals():
     cluster([(0, 0, -.03, .02, 1.3, .19, A), (.22, .03, .4, .05, .95, .14, A), (-.23, -.02, -.42, .02, .78, .125, B), (-.04, .22, -.1, .42, .86, .125, B), (.08, -.22, .16, -.4, .66, .11, A), (-.13, -.19, -.3, -.42, .52, .095, B)], (9, .95, (A, B)), R0, LF, 7, .42)
 
 
+
+old1 = lambda: mat('old1', 0x7d7a74, 0xaaa69c, 0xe2ddd0, rough=.88, scale=2.2, cells=3.2, bump=.55, wear=.8, ao=.6, bev=.035)
+old2 = lambda: mat('old2', 0x6b6c72, 0x94969c, 0xd4d6da, rough=.88, scale=2.2, cells=3.2, bump=.55, wear=.8, ao=.6, bev=.035)
+old3 = lambda: mat('old3', 0x86796a, 0xb2a48e, 0xe8dcc4, rough=.88, scale=2.2, cells=3.2, bump=.55, wear=.8, ao=.6, bev=.035)
+ivy = lambda: mat('ivy', 0x2c6b2c, 0x5da844, 0xc0e890, rough=.7, scale=5, bump=.12, wear=.45, ao=.5)
+vine = lambda: mat('vine', 0x4c3a22, 0x7a6038, 0xb89c68, rough=.85, scale=8, bump=.4, wear=.4, streak=.2)
+def ivyleaf(p, n, k, m):
+    """a small five-point leaf lying against a surface with normal n, hanging down"""
+    n = Vector(n).normalized(); up = Vector((0, 0, 1)); x = up.cross(n); x = x.normalized() if x.length > .01 else Vector((1, 0, 0)); y = n.cross(x); a_ = random.uniform(-.7, .7); X = x * math.cos(a_) + y * math.sin(a_); Y = y * math.cos(a_) - x * math.sin(a_); bm = bmesh.new()
+    P = [(0, .12), (.3, .34), (.46, .06), (.3, -.16), (0, -.62), (-.3, -.16), (-.46, .06), (-.3, .34)]; V = [bm.verts.new(Vector(p) + (X * u + Y * v) * k + n * (.02 + .05 * k * (1 if j % 2 else 2))) for j, (u, v) in enumerate(P)]; c = bm.verts.new(Vector(p) + n * (.03 + .16 * k)); b = bm.verts.new(Vector(p) - n * .01)
+    for j in range(8): bm.faces.new([V[j], V[(j + 1) % 8], c]); bm.faces.new([V[(j + 1) % 8], V[j], b])
+    return obj(bm, m)
+
+
+def pillar():
+    A, B = old3(), old1(); box(1.16, 1.16, .24, B, .035, loc=(0, 0, .12), jit=.012); box(1.0, 1.0, .16, A, .03, loc=(0, 0, .315), jit=.01); lathe([(0, .38), (.46, .38), (.5, .43), (.46, .49), (.41, .52), (0, .52)], B, 24)
+    n = 20; Z = [(.5, 1.0), (.62, .965), (1.5, .95), (2.3, .9), (2.62, .86), (2.68, .88)]; bm = bmesh.new(); V = []
+    for z, k in Z: V.append([bm.verts.new((r * k * math.cos(t), r * k * math.sin(t), z)) for j in range(n * 2) for r, t in (((.4 if j % 2 == 0 else (.322 if .55 < z < 2.65 else .4)), 2 * pi * j / (n * 2)),)])
+    for P, Q in zip(V, V[1:]): [bm.faces.new([P[j], P[(j + 1) % (n * 2)], Q[(j + 1) % (n * 2)], Q[j]]) for j in range(n * 2)]
+    bm.faces.new(V[0][::-1]); bm.faces.new(V[-1]); obj(bm, A)
+    ring(.33, .385, 2.64, 2.71, B, 24, .01); lathe([(0, 2.7), (.36, 2.7), (.42, 2.76), (.5, 2.86), (.52, 2.92), (0, 2.92)], A, 24); box(1.14, 1.14, .22, B, .035, loc=(0, 0, 3.02), jit=.014); box(1.02, 1.02, .16, A, .03, loc=(0, 0, 3.2), jit=.012)
+    L = ivy(); tube([(.41 * math.cos(1.2 + t * 3.6), .41 * math.sin(1.2 + t * 3.6), .5 + 1.9 * t) for t in [k / 14 for k in range(15)]], lambda f: .024 * (1.1 - .6 * f), vine(), 5)
+    for k in range(17): t = k / 16; a_ = 1.2 + t * 3.6 + random.uniform(-.22, .22); ivyleaf((.4 * math.cos(a_), .4 * math.sin(a_), .54 + 1.9 * t + random.uniform(-.06, .06)), (math.cos(a_), math.sin(a_), .1), random.uniform(.17, .27), L)
+    for k in range(9): a_ = 2 * pi * k / 9; leaf((.56 * math.cos(a_), .56 * math.sin(a_), .02), a_ + random.uniform(-.4, .4), random.uniform(.24, .36), .06, L, .9)
+
+
+def archgate():
+    M = [old1(), old2(), old3()]; D = 2.1; sp, r0, r1 = 5.3, 3.55, 4.95
+    for sx in (-1, 1):
+        cx = sx * 4.55; box(2.45, 2.6, .55, M[1], .07, loc=(cx, 0, .27), jit=.03); box(2.25, 2.4, .32, M[0], .06, loc=(cx, 0, .7), jit=.025); z = .86
+        for k in range(6):
+            h = .66 if k % 2 else .74; w1 = (1.15, .72)[k % 2]; W2 = 1.9
+            box(w1 - .03, D, h - .03, random.choice(M), .06, loc=(cx - W2 / 2 + w1 / 2, random.uniform(-.03, .03), z + h / 2), jit=.025); box(W2 - w1 - .03, D * .99, h - .03, random.choice(M), .06, loc=(cx + w1 / 2, random.uniform(-.03, .03), z + h / 2), jit=.025); z += h
+        box(2.35, 2.5, .34, M[0], .06, loc=(cx, 0, z + .16), jit=.02); sp = z + .33
+    n = 13
+    for k in range(n):
+        if k == n // 2: continue
+        a0, a1 = pi * k / n + .008, pi * (k + 1) / n - .008; g = random.uniform(0, .14); wedge(r0 + random.uniform(-.03, .03), r1 + g, -D / 2 * random.uniform(.95, 1.02), D / 2 * random.uniform(.95, 1.02), a0, a1, random.choice(M), n=3, bevel=.06, jit=0).matrix_world = Matrix.Translation((0, 0, sp)) @ Matrix.Rotation(pi / 2, 4, 'X')
+    a_ = pi / n / 2; poly([(-(r0 - .25) * math.tan(a_), r0 - .28), ((r0 - .25) * math.tan(a_), r0 - .28), ((r1 + .7) * math.tan(a_) * 1.12, r1 + .62), (-(r1 + .7) * math.tan(a_) * 1.12, r1 + .62)], D + .5, M[0], .08, (0, 0, sp))
+    for s_ in (-1, 1): o = dict(loc=(0, s_ * (D / 2 + .25), sp + (r0 + r1) / 2 + .15), rot=(-s_ * pi / 2, 0, 0)); ring(.3, .46, -.02, .12, gold(), 24, .02, **o); lathe([(0, .2), (.12, .18), (.24, .1), (.31, 0), (0, 0)], cyan(), 20, **o)
+    L, V = ivy(), vine()
+    def climb(P, n_, k0, k1, nrm):
+        P = [((abs(x) - .3) * (1 if x > 0 else -1), y * .915, z) for x, y, z in P]
+        tube(P, lambda f: .075 * (1.15 - .75 * f), V, 6)
+        for j in range(n_): t = (j + .5) / n_ * (len(P) - 1); a, f = int(t), t - int(t); q = Vector(P[a]).lerp(Vector(P[min(a + 1, len(P) - 1)]), f); N = nrm(q); side = Vector((0, 0, 1)).cross(N) * random.uniform(-.34, .34); ivyleaf(q + side + Vector((0, 0, random.uniform(-.2, .2))), N + side * .4, random.uniform(k0, k1), L)
+    fr = lambda q: Vector((0, -1, 0)); bk = lambda q: Vector((0, 1, 0))
+    climb([(-5.7, -1.5, .1), (-5.3, -1.38, .9), (-5.6, -1.2, 1.9), (-5.0, -1.2, 2.9), (-5.3, -1.2, 3.9), (-4.7, -1.2, 4.8), (-4.75, -1.42, 5.5), (-4.5, -1.2, 6.3), (-3.9, -1.2, 7.3), (-3.1, -1.2, 8.2)], 34, .34, .6, fr)
+    climb([(5.4, -1.5, .1), (5.0, -1.38, .9), (5.4, -1.2, 1.8), (4.9, -1.2, 2.8), (5.2, -1.2, 3.7)], 17, .32, .55, fr); climb([(4.3, 1.5, .1), (4.7, 1.38, .9), (4.3, 1.2, 2.0), (4.9, 1.2, 3.2), (4.5, 1.2, 4.6), (4.6, 1.42, 5.5), (4.3, 1.2, 6.5), (3.6, 1.2, 7.6)], 26, .34, .58, bk)
+    for sx in (-1, 1):
+        for k in range(9): a_ = 2 * pi * k / 9 + .2; leaf((sx * 4.55 + 1.35 * math.cos(a_), 1.4 * math.sin(a_), .02), a_ + random.uniform(-.3, .3), random.uniform(.8, 1.2), .17, L, .85)
+
+
 # ---- held things: the grip is at the origin, the shaft points up, the front is -y
 def w_hammer():
     S, D = bsteel(), mat('blackiron', 0x26262c, 0x45454e, 0x9a9aa6, rough=.5, metal=.75, scale=2.2, cells=3, bump=.3, wear=.85, bev=.04); B = wood(); HOT = mat('hot', 0xff5a10, 0xffb040, 0xfff0a0, rough=.6, scale=2, bump=.1, wear=0, ao=.1); C = 2.75
