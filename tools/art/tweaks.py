@@ -24,3 +24,4 @@ def sheep(a, p):
     eye = ndi.gaussian_filter(eye, 1.2)[..., None]; v = a.max(2, keepdims=True); skin = ((y < .2) | ((z > .2) & (y > .36) & (y < .86)))[..., None]; d = np.clip((np.where(skin, .62, .42) - v) / 0.1, 0, 1) * (1 - eye); tan = np.array([0.86, 0.62, 0.45]) * (0.6 + 1.0 * np.minimum(v, .4)); w = np.clip((v - 0.55) / 0.2, 0, 1); return a * (1 - d) * (1 - w + w * np.array([1.0, 0.97, 0.9])) + tan * d
 TWEAK['wooly'] = dict(paint=sheep)
 TWEAK['gallows'] = dict(extras={'hook': [1.76, 5.1]})
+TWEAK['millhouse'] = dict(extras={'chimney': [2.14, 10.9, 0], 'wheel': [3.85, 2.9, 0]})
