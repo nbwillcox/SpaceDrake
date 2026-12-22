@@ -296,6 +296,78 @@ def spikes():
             x, y = -.48 + i * .32, -.48 + j * .32; h = .5 + .06 * ((i + j) % 2); lathe([(0, .06), (.12, .06), (.105, .11), (.078, .115), (.03, h * .66), (0, h * .66)], S, 10, loc=(x, y, 0)); lathe([(0, h * .64), (.0315, h * .64), (.0315, h * .66), (0, h)], HOT, 10, loc=(x, y, 0))
 
 
+
+sawn = lambda: mat('sawn', 0xcf9c5e, 0xefc88c, 0xfff0cc, rough=.85, scale=7, bump=.35, wear=.3, ao=.45)
+def log(p0, p1, r, n=12, ends=True, jit=.0):
+    """round timber with pale sawn ends"""
+    a, b = Vector(p0), Vector(p1); d = (b - a).normalized(); cyl(a, b, r, wood(), n, .02, r * random.uniform(.93, 1.0) if jit else None)
+    if ends: [lathe([(0, 0), (r * .8, 0), (r * .8, .014), (0, .014)], sawn(), n, loc=q, rot=(d * s_).to_track_quat('Z', 'Y').to_euler()) for q, s_ in ((b, 1), (a, -1))]
+
+
+def logdam():
+    r = .225
+    for k in range(6): z = r + k * .41; o = random.uniform(-.05, .05); log((-1.68 + o, .13 * (-1) ** k, z), (1.68 + o + random.uniform(-.06, .06), .13 * (-1) ** k, z), r * (1 - .02 * (k % 3)), 12, True, 1)
+    for x in (-1.12, 1.12):
+        for y in (-.47, .47): cyl((x, y, 0), (x + random.uniform(-.03, .03), y, 2.5), .125, wood(), 10, .012); lathe([(0, 2.49), (.125, 2.49), (.03, 2.82), (0, 2.84)], sawn(), 10, loc=(x, y, 0))
+        for z in (.42, 1.25, 2.08): wrap((x, 0, z), .3, .035, 2, 'z', (.17, .63))
+    for y in (-.5, .5): s_ = 1 if y > 0 else -1; tube([(-1.12 + 2.24 * t * 1. , y + s_ * .1, (2.02 - 1.55 * t) if s_ < 0 else (.47 + 1.55 * t)) for t in (0, .25, .5, .75, 1)], .035, rope(), 6)
+
+
+def metaldoor():
+    S, D, w, h = bsteel(), dsteel(), 1.5, 3.3; box(2.5, .24, 2.9, S, .02, loc=(0, 0, 1.65))
+    for x in (-1, 1): box(.36, .5, h, D, .035, loc=(x * (w - .18), 0, h / 2)); [box(.44, .56, .3, S, .03, loc=(x * (w - .18), 0, z)) for z in (.17, 1.65, 3.13)]
+    for z in (.2, 3.1): box(2.5, .42, .34, D, .03, loc=(0, 0, z))
+    for z in (.82, 2.5): box(2.36, .36, .22, D, .02, loc=(0, 0, z)); [rivet((x, y, z), (0, y, 0), .045, S) for x in (-1.0, -.5, 0, .5, 1.0) for y in (-.18, .18)]
+    for y in (-1, 1):
+        [rivet((x * (w - .18), y * .28, z), (0, y, 0), .05, D) for x in (-1, 1) for z in (.17, 1.65, 3.13)]; [rivet((x, y * .21, z), (0, y, 0), .04, S) for x in (-.9, -.45, 0, .45, .9) for z in (.2, 3.1)]
+        lathe([(0, 0), (.62, 0), (.62, .05), (.56, .07), (0, .07)], D, 32, .008, loc=(0, y * .115, 1.66), rot=(-y * pi / 2, 0, 0)); ring(.56, .66, .04, .1, S, 32, .01, loc=(0, y * .115, 1.66), rot=(-y * pi / 2, 0, 0)); chev(.72, (0, y * .2, 1.68), UPR if y < 0 else (pi / 2, 0, pi), .05)
+
+
+def fence():
+    for x in (-.72, .72): log((x, 0, 0), (x, 0, 1.12), .13, 12, True); [wrap((x, 0, z), .145, .022, 3) for z in (.38, .82)]
+    for z in (.38, .82): log((-.84, 0, z), (.84, 0, z), .068, 9, True)
+
+
+def crackedwall():
+    M = [mat('wb1', 0x77594a, 0x9c7a64, 0xd8c0a8, rough=.88, scale=3, cells=5, bump=.5, wear=.7, bev=.03), mat('wb2', 0x68625e, 0x8c847e, 0xc8c2ba, rough=.88, scale=3, cells=5, bump=.5, wear=.7, bev=.03), mat('wb3', 0x82503e, 0xa46c54, 0xdcac90, rough=.88, scale=3, cells=5, bump=.5, wear=.7, bev=.03)]; HOT = mat('hot', 0xff5a10, 0xffb040, 0xfff0a0, rough=.6, scale=1.6, bump=.2, wear=0, ao=.12); rows, H = 9, .4
+    mid = [.34 * math.sin(k * 1.9) + .16 * math.sin(k * 3.7 + 1) for k in range(rows + 1)]; gap = [.2, .16, .27, .15, .24, .13, .22, .28, .4, .5]
+    for k in range(rows):
+        z = H * (k + .5); c, g = mid[k], gap[k]; xs = [-2.0] + [-2.0 + (.36 if k % 2 else .72) + .72 * j for j in range(6)] + [2.0]; xs = sorted(x for x in xs if -2.0 <= x <= 2.0)
+        for a_, b_ in zip(xs, xs[1:]):
+            for l, r_ in (((a_, min(b_, c - g)),) if a_ < c - g else ()) + (((max(a_, c + g), b_),) if b_ > c + g else ()):
+                if r_ - l < .12 or (k == rows - 1 and random.random() < .45): continue
+                box(r_ - l - .015, random.uniform(1.0, 1.12), H - .015, random.choice(M), .035, loc=((l + r_) / 2, random.uniform(-.02, .02), z + (random.uniform(-.02, .02) if k == rows - 1 else 0)), rot=(0, random.uniform(-.012, .012), random.uniform(-.015, .015)), jit=.018)
+        box(g * 2 + .5, .62, H + .02, HOT, 0, loc=(c, 0, z)) if k < rows - 1 else None
+    for i in range(12): x = random.uniform(-2.0, 2.0); y = random.choice((-1, 1)) * random.uniform(.68, .95); q = random.uniform(.14, .3); box(q * 1.3, q, q, random.choice(M), .03, loc=(x, y, q * .42), rot=(random.uniform(-.4, .4), random.uniform(-.4, .4), random.uniform(0, 3)), jit=.03)
+
+
+def part_toy():
+    PK, WH, TQ, YE = mat('pink', 0xe8488e, 0xf873ac, 0xffc8de, rough=.3, scale=3, bump=.02, wear=0, ao=.2), mat('white', 0xf0ecec, 0xffffff, 0xffffff, rough=.3, bump=0, wear=0, ao=.2), mat('turq', 0x18a8a8, 0x3fd0c8, 0xb8fff4, rough=.3, bump=0, wear=0, ao=.2), mat('yel', 0xf6b81e, 0xffd84a, 0xfff4b0, rough=.3, bump=0, wear=.2, ao=.2); R0, C = .325, .325; lat = [-90, -62, -52, -34, -24, -10, 10, 24, 34, 52, 62, 90]; ms = [PK, PK, WH, PK, WH, TQ, WH, PK, WH, PK, PK]
+    for (a0, a1), m in zip(zip(lat, lat[1:]), ms): K = max(1, round((a1 - a0) / 11)); lathe([(R0 * math.cos(math.radians(a0 + (a1 - a0) * k / K)) if abs(a0 + (a1 - a0) * k / K) < 90 else 0, C + R0 * math.sin(math.radians(a0 + (a1 - a0) * k / K))) for k in range(K + 1)] + [(0, C)], m, 28)
+    for s_ in (1, -1):
+        o = dict(loc=(0, s_ * .262, C), rot=(-s_ * pi / 2, 0, 0)); lathe([(0, .068), (.1, .062), (.165, .044), (.18, .02), (.18, 0), (0, 0)], PK, 24, **o); st = [((.125 if i % 2 == 0 else .058) * math.sin(pi * i / 5), (.125 if i % 2 == 0 else .058) * math.cos(pi * i / 5)) for i in range(10)]; poly(st, .04, YE, .008, (0, s_ * .325, C), UPR if s_ < 0 else (pi / 2, 0, pi))
+
+
+def pillow(c, sx, sy, sz, m, rot):
+    bm = bmesh.new(); nu, nv = 16, 8; V = []; pw = lambda v, e: math.copysign(abs(v) ** e, v)
+    for j in range(1, nv):
+        p = -pi / 2 + pi * j / nv; V.append([bm.verts.new((sx * pw(math.cos(p), .6) * pw(math.cos(2 * pi * i / nu), .42), sy * pw(math.cos(p), .6) * pw(math.sin(2 * pi * i / nu), .42), sz * math.sin(p))) for i in range(nu)])
+    a_, b_ = bm.verts.new((0, 0, -sz)), bm.verts.new((0, 0, sz))
+    for A, B in zip(V, V[1:]): [bm.faces.new([A[i], A[(i + 1) % nu], B[(i + 1) % nu], B[i]]) for i in range(nu)]
+    for i in range(nu): bm.faces.new([a_, V[0][(i + 1) % nu], V[0][i]]); bm.faces.new([b_, V[-1][i], V[-1][(i + 1) % nu]])
+    obj(bm, m, 0, loc=c, rot=rot)
+
+
+def nest():
+    T1, T2 = mat('twig1', 0x5a3a24, 0x8a5e3a, 0xc89a68, rough=.88, scale=4, bump=.5, wear=.5, bev=.03, streak=.12), mat('twig2', 0x74502e, 0xa87c4a, 0xe0bc84, rough=.88, scale=4, bump=.5, wear=.5, bev=.03, streak=.12); ST = mat('straw', 0xd09a34, 0xf4cc62, 0xfff0a8, rough=.95, scale=6, bump=.7, wear=.3, streak=.2)
+    lathe([(0, .5), (2.6, .55), (3.1, .8), (3.45, 1.35), (3.7, 1.7), (4.0, 1.7), (4.2, 1.2), (4.0, .5), (3.4, .05), (0, 0)], T1, 40); lathe([(0, .74), (1.4, .72), (2.5, .74), (2.95, .92), (3.15, 1.2), (3.2, 1.0), (0, .4)], ST, 32)
+    for i in range(150):                                        # woven sticks, lying around the bowl at every height
+        t = random.random(); th = -1.1 + 3.3 * t; rr = 3.86 + .52 * math.cos(th - .4); z = .92 + .82 * math.sin(th); a0 = random.uniform(0, 2 * pi); sp = random.uniform(.22, .42); tw = random.uniform(-.22, .22); q = [((rr + (.12 if abs(k) == 2 else 0)) * math.cos(a0 + sp * k / 2), (rr + (.12 if abs(k) == 2 else 0)) * math.sin(a0 + sp * k / 2), max(.07, z + tw * k / 2 + random.uniform(-.03, .03))) for k in (-2, -1, 0, 1, 2)]; r0 = random.uniform(.05, .095); tube(q, lambda f, r0=r0: r0 * (1 - .35 * abs(f - .5) * 2), random.choice((T1, T2)), 5)
+    for i in range(70): a0 = random.uniform(0, 2 * pi); r = random.uniform(.4, 3.0); d = random.uniform(0, 2 * pi); L = random.uniform(.3, .6); x, y = r * math.cos(a0), r * math.sin(a0); z = .74 + max(0, r - 2.3) * .35; tube([(x, y, z), (x + L * .5 * math.cos(d), y + L * .5 * math.sin(d), z + .1), (x + L * math.cos(d), y + L * math.sin(d), z + .06)], .024, ST, 3)
+    for i, (c0, c1) in enumerate(((0xb83a3a, 0xdc5c54), (0x2f8a6a, 0x52b08c), (0x7a4aa8, 0x9c70c8), (0xd88a24, 0xf4b04c), (0x2f7ab0, 0x58a4d4), (0xc8588a, 0xe886ac))):
+        a0 = 2 * pi * i / 6 + .35; pillow((2.72 * math.cos(a0), 2.72 * math.sin(a0), 1.32), .72, .6, .24, mat('cush%d' % i, c0, c1, 0xfff0e0, rough=.8, scale=3, bump=.12, wear=.15, ao=.5), (0, -1.0, a0))
+
+
 def spring():
     S = dstone(); n = 4
     for i in range(n): wedge(.27, .42, 0, .2, 2 * pi * i / n + .035 + .5, 2 * pi * (i + 1) / n - .035 + .5, S, n=7, bevel=.022, jit=.006)
