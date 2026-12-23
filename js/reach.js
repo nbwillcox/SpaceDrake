@@ -43,6 +43,8 @@ export class Reach {
       cellsOf(x0 - 0.45, z0 - 0.45, x1 + 0.45, z1 + 0.45, (c) => { const base = c * MAXL; for (let k = cnt[c] - 1; k >= 0; k--) { const h = H[base + k]; if (h > y0 - 0.85 && h < y1 - 0.3) { for (let m = k; m < cnt[c] - 1; m++) { H[base + m] = H[base + m + 1]; this.ride[base + m] = this.ride[base + m + 1]; this.sl[base + m] = this.sl[base + m + 1]; } cnt[c]--; } } if (y1 > this.O[c] && y0 < this.O[c] + 3) this.O[c] = y1; });
     }
     for (const b of boxes) { if (b.move) continue; const [x0, , z0] = b.min, [x1, y1, z1] = b.max; cellsOf(x0 + 0.05, z0 + 0.05, x1 - 0.05, z1 - 0.05, (c) => add(c, y1)); }
+    // the top of a gate that touches the wall above it is not a place to stand
+    for (const b of boxes) { if (b.move) continue; const y0 = b.min[1], y1 = b.max[1]; cellsOf(b.min[0] + 0.05, b.min[2] + 0.05, b.max[0] - 0.05, b.max[2] - 0.05, (c) => { const base = c * MAXL; for (let k = cnt[c] - 1; k >= 0; k--) { const h = H[base + k]; if (h > y0 - 0.85 && h < y1 - 0.3) { for (let m = k; m < cnt[c] - 1; m++) { H[base + m] = H[base + m + 1]; this.ride[base + m] = this.ride[base + m + 1]; this.sl[base + m] = this.sl[base + m + 1]; } cnt[c]--; } } }); }
     // moving platforms: stamp the top at 16 moments of the cycle; all of it is one "ride"
     for (const b of boxes) {
       if (!b.move) continue;

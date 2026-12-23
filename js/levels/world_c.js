@@ -102,7 +102,7 @@ export const c3_library = level({
   const page = (x, z, y) => H.part('pages', x, z, 'goods', y === undefined ? {} : { y });
   k.add(H.sign(94, 167, 'The way out is up there, through the skylight. The lamps used to warm the air. It used to lift the books.'), H.barrel(107, 170), H.crate(93, 180));
   // the hall: four bookcases like a spiral stair
-  k.box(H.block(84, 122, 11, 8, -1, 7, 'books'), H.block(93, 110, 11, 8, -1, 13, 'books'), H.block(107, 104, 11, 8, -1, 19, 'books'), H.block(113, 90, 9, 9, -1, 25, 'books'), H.block(112.6, 69, 4, 34, 24, 25, 'wood'));
+  k.box(H.block(84, 122, 11, 8, -1, 7, 'books'), H.block(93, 110, 11, 8, -1, 13, 'books'), H.block(107, 104, 11, 8, -1, 19, 'books'), H.block(113, 90, 9, 9, -1, 25, 'books'), H.block(112.6, 69, 4, 34, 24, 25, 'wood')); k.add(H.enemy('hopper', 112.6, 66, 2, { y: 25 }));
   k.camp0('hall', 90, 26, Math.PI).add(H.giver('pages', 108, 134), H.elder(92, 134, 'Four lamps. One here, one in each wing, one on a shelf. Each warms its own patch of air.'), H.brazier(77, 129, 'l1', { skin: 'lantern' }), H.vent(76, 121, 9, { wait: 'l1', r: 2.3 }), ...H.camp(104, 118, [['hopper', 3]], { r: 3 }), ...H.camp(118, 120, [['shield', 2]], { r: 3 }), H.crate(100, 126), H.steel(126, 100, [5, 5]), H.barrel(80, 98), H.hay(114, 131));
   k.add(H.vent(87, 119.6, 10, { wait: 'l2', r: 2, y: 7 }), page(80.6, 124, 7), H.gem(85, 124.6, 5, 7.65), H.brazier(89.6, 108, 'l3', { skin: 'lantern', y: 13 }), H.vent(96.4, 108.6, 10, { wait: 'l3', r: 2, y: 13 }), H.gem(92, 112.4, 5, 13.65), H.vent(110.4, 101.8, 10, { wait: 'l4', r: 2, y: 19 }), page(103.4, 106.4, 19), H.gem(108, 106.6, 10, 19.65));
   k.add(H.dragon('c3', 115.4, 92, 'cage', { y: 25 }), H.ironchest(110.4, 87.4, [10, 25, 25], 0.8, { y: 25 }), H.secret('topshelf', 113, 90, 3.4, { y: 25 }));
@@ -138,7 +138,7 @@ export const c4_spires = level({
 }, (k, H) => {
   k.add(H.sign(46, 165, 'Storm bells call thunderclouds. Thunderclouds hold small dragons. Nobody knows why.'), H.barrel(34, 166), H.steel(47, 178, [5, 5]));
   // first bell, and a cloud right there. Zip waits beside it
-  k.camp0('s1', 180, 9, Math.PI / 2).add(H.bell(103, 164, { group: 'c1' }), H.giver('race', 94, 180), ...H.camp(98, 166, [['hopper', 2]], { r: 2.6 }), H.crate(90, 164), H.plat(130, 7.3, 172, 42, 5, { wait: 'c1', skin: 'cloud', h: 1.2 }));
+  k.camp0('s1', 180, 9, Math.PI / 2).add(H.bell(103, 164, { group: 'c1' }), H.giver('race', 94, 180), ...H.camp(98, 166, [['hopper', 2]], { r: 2.6 }), H.crate(90, 164), H.hay(49, 169), H.plat(130, 7.3, 172, 42, 5, { wait: 'c1', skin: 'cloud', h: 1.2 }));
   k.add(H.ring('race', 0, 106, 8.8, 174, 1.57, { start: true }), H.ring('race', 1, 162, 14.8, 116, 0, { goal: true }), { t: 'rival', m: 'race', path: [[106, 174, 2.6], [160, 172, 2.6], [162, 116, 3]], speed: 8.2 }, H.dragon('c4', 156, 126, 'free', { wait: 'mission:race' }));
   k.camp0('s2', 20, 9, Math.PI).add(H.elder(169, 178, 'Hold charge and you outrun almost anything. Jump while charging and you leap a long way, low and fast.'), ...H.camp(156, 177, [['shield', 2], ['stroller', 1]], { r: 2.8 }), H.barrel(170, 166), H.crate(153, 167, [5, 5]));
   // third spire: no bell here. It hangs on the low rock between, and an updraft there needs its lid off

@@ -206,6 +206,7 @@ export function applyFill(spec, rules) {
       }
       if (!add.length) continue;
       if (gem ? !farFromGems(x, z, rule.gap || GEM_GROUP_GAP) || !free(x, z, 1) : !free(x, z, rad)) continue;
+      if (gem && add.some((e) => !free(e.x, e.z, 0.6))) continue;      // no crumb in a wall or in a place the level keeps free
       // reject anything that would sit off reachable ground
       if (add.some((e) => !cellOk(e.x, e.z))) continue;
       put(add, x, z, rad); if (gem) groups.push([x, z], [add[add.length - 1].x, add[add.length - 1].z]);

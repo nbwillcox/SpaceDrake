@@ -39,16 +39,16 @@ class Kit {
     return (...ents) => this.add(ents.flat(3).map((e) => ({ ...e, y: e.t === 'gem' ? y0 + 0.65 : y0 })));
   }
   // A wall right across the way from a to b with one doorway in it, too high to jump and closed by a gate (o.group) or by a door
-  // that burns or breaks (o.by). The way must run square to the map. o: { f (where along it), h (height), wing (wall beyond the
+  // that burns or breaks (o.by). The way must run square to the map. o: { f (where along it), h (height), y (floor there, if it is not on the slope between the two), wing (wall beyond the
   // doorway on each side: a little in a valley, 16 or more over open lava or sky), skin, door, shortcut }
   arch(a, b, o = {}) {
-    const p = this.ramp(a, b, o.f === undefined ? 0.5 : o.f), L = this.def.links.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a)) || {}, ax = Math.abs(p.dx) > 0.5, dw = (L.w || 5) + 1.2, wing = o.wing === undefined ? 3.4 : o.wing, hh = o.h || 9, skin = o.skin || 'stone', t = o.t || 1.8, dh = o.dh || 4.2;
+    const p = this.ramp(a, b, o.f === undefined ? 0.5 : o.f), L = this.def.links.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a)) || {}, ax = Math.abs(p.dx) > 0.5, dw = (L.w || 5) + 1.2, wing = o.wing === undefined ? 3.4 : o.wing, py = o.y === undefined ? p.y : o.y, hh = o.h || 9, skin = o.skin || 'stone', t = o.t || 1.8, dh = o.dh || 4.2;
     if (Math.min(Math.abs(p.dx), Math.abs(p.dz)) > 0.03) throw new Error(`${this.def.id}: arch ${a}-${b} is not square to the map`);
     const wall = (off, len, y0, y1) => (ax ? H.block(p.x, p.z + off, t, len, y0, y1, skin) : H.block(p.x + off, p.z, len, t, y0, y1, skin)), deep = o.deep === undefined ? 3 : o.deep;
-    this.box(wall(-(dw + wing) / 2, wing, p.y - deep, p.y + hh), wall((dw + wing) / 2, wing, p.y - deep, p.y + hh), wall(0, dw, p.y + dh, p.y + hh));
+    this.box(wall(-(dw + wing) / 2, wing, py - deep, py + hh), wall((dw + wing) / 2, wing, py - deep, py + hh), wall(0, dw, py + dh, py + hh));
     const w = ax ? 0.8 : dw, d = ax ? dw : 0.8;
-    if (o.group) this.add(H.gate(p.x, p.z, w, d, o.group, { y: p.y, h: dh, shortcut: o.shortcut }));
-    if (o.by) this.add(H.wall(o.by, p.x, p.z, ax ? 1.1 : dw, ax ? dw : 1.1, { y: p.y, h: dh, skin: o.door || (o.by === 'flame' ? 'thicket' : o.by === 'charge' ? 'door' : 'rubble'), gems: o.gems }));
+    if (o.group) this.add(H.gate(p.x, p.z, w, d, o.group, { y: py, h: dh, shortcut: o.shortcut }));
+    if (o.by) this.add(H.wall(o.by, p.x, p.z, ax ? 1.1 : dw, ax ? dw : 1.1, { y: py, h: dh, id: o.id, skin: o.door || (o.by === 'flame' ? 'thicket' : o.by === 'charge' ? 'door' : 'rubble'), gems: o.gems }));
     return this;
   }
   // a platform that rides up and down between two heights. o: { wait, w, period, skin, shortcut }

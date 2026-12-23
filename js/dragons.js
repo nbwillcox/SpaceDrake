@@ -25,10 +25,10 @@ export const DRAGONS = [
   D('ch', 'c_hub', 'mistral', 'Drift', 0xffb8d8, 0xfff0f6, 0xe888b0, 0xffffff, 'whiskers', 'I am practising being a cloud.', 'Cloud Landing: glide from the wind tower hill to the little cloud beside it.', 0.9),
   D('c5', 'c5_gale', 'mistral', 'Kite', 0xe0403a, 0xffe0b0, 0xa82a28, 0xffd23e, 'crest', 'Wheee! Again!', 'Gale Run: fly through every single ring.', 0.9),
   // ---- Glimmerdeep
-  D('d1', 'd1_mushroom', 'glimmerdeep', 'Spore', 0xe060c0, 0xffe0f6, 0xa83a90, 0xfff1a8, 'spots', 'Boing. Boing. Boing. I live here now.', 'Mushroom Hollow: three bounces up, on the tallest cap.'),
+  D('d1', 'd1_mushroom', 'glimmerdeep', 'Spore', 0xe060c0, 0xffe0f6, 0xa83a90, 0xfff1a8, 'spots', 'Boing. Boing. Boing. I live here now.', 'Mushroom Hollow: all the way up, on the wide cap beside the last gate.'),
   D('d2', 'd2_prism', 'glimmerdeep', 'Prism', 0x9a7aff, 0xe8e0ff, 0x6a4ae0, 0x7ff0ff, 'crest', 'It is not dark. You just have not lit it yet.', 'Prism Caves: light every crystal and the last bridge appears.'),
   D('d3', 'd3_tide', 'glimmerdeep', 'Ripple', 0x4ad8d0, 0xe0fffb, 0x2a9a98, 0xffffff, 'fan', 'I held my breath for ages. Well, a bit.', 'Tide Chambers: drain the pool to find the cage on the floor.'),
-  D('d4', 'd4_echo', 'glimmerdeep', 'Echo', 0x3a5ad0, 0xc8d8ff, 0x2a3a90, 0xffd23e, 'curl', 'Hello! ...hello! ...hello!', 'Echo Tunnels: behind the door the two mirrors open.', 1.05),
+  D('d4', 'd4_echo', 'glimmerdeep', 'Echo', 0x3a5ad0, 0xc8d8ff, 0x2a3a90, 0xffd23e, 'curl', 'Hello! ...hello! ...hello!', "Echo Tunnels: in the singer's cell, up the passage beside the choir.", 1.05),
   D('dh', 'd_hub', 'glimmerdeep', 'Glim', 0x7ff0ff, 0xffffff, 0x3ab8d8, 0xff9aff, 'tuft', 'I glow when I am happy. I am always happy.', 'Crystal Lake: in the brambles on the island in the lake.', 0.9),
   // ---- Duskmarket
   D('e1', 'e1_rooftop', 'duskmarket', 'Shingle', 0xc8603a, 0xffe0c0, 0x9a402a, 0x3a3048, 'stripes', 'Roofs are just hills with chimneys.', 'Rooftop Run: bounce off the awnings to the bell tower roof.'),

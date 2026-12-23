@@ -1,196 +1,159 @@
-// Glimmerdeep: four hand-built levels underground. The realm's own words: bouncing mushrooms, dark you push back
-// by breathing fire on crystals, bridges made of light, water you can drain, mirrors, and the grubbles under the floor.
-import { level, FILL } from './kit.js';
+// Glimmerdeep: four hand-built levels underground. The realm's own words: mushrooms that spring up when their spore pods are lit,
+// bridges of light, water you send away, and a beam that has to be led round by mirrors.
+import { level, FILL, VALLEY } from './kit.js';
 import { THEMES, SCATTER } from './themes.js';
 
 const W = { world: 'glimmerdeep', theme: THEMES.crystal, scatter: SCATTER.crystal, music: 'crystal', fill: FILL };
-const MUSH = { skin: 'mushroom', power: 22 };
+const M = (x, z, o = {}) => ({ t: 'spring', x, z, skin: 'mushroom', power: 24, ...o });
 
-// ---------------------------------------------------------------- Mushroom Hollow: bounce, bounce, bounce
+// ---------------------------------------------------------------- Mushroom Hollow: grow your own stairs
+// Shape: a well. Three ledges climb round it, six metres at a time, and each needs a mushroom that is not there yet.
 export const d1_mushroom = level({
-  ...W, id: 'd1_mushroom', name: 'Mushroom Hollow', seed: 401,
-  premise: 'The hollow grows mushrooms as big as houses. The springy ones are the stairs.',
-  signature: { key: 'bounce', text: 'Land on a pink mushroom and it throws you up to the next ledge. Chain them.' },
-  landmark: { name: 'the giant mushroom', x: 139, y: 24, z: 63 },
-  low: { h: 0.6, amp: 0.3, scale: 0.05 }, liquid: { kind: 'water', y: -0.4 },
+  ...W, id: 'd1_mushroom', name: 'Mushroom Hollow', seed: 401, low: { ...VALLEY, h: 7 },
+  premise: 'The springy mushrooms have gone to spore. Light a pod, and one shoots up while you watch.',
+  signature: { key: 'bounce', text: 'Light a spore pod and a pink mushroom grows. Land on it and it throws you up.' },
+  landmark: { name: 'the giant mushroom', x: 108, y: 37, z: 181, from: 'cap' },
   nodes: {
-    start: { x: 30, z: 100, r: 10, h: 1.5 }, glade: { x: 68, z: 100, r: 13, h: 1.5 }, shelfA: { x: 92, z: 92, r: 8, h: 6.5, noFill: true }, shelfB: { x: 111, z: 82, r: 8, h: 11.5, noFill: true },
-    cap: { x: 130, z: 72, r: 10, h: 16.5, noFill: true }, farEast: { x: 168, z: 98, r: 11, h: 6 }, pool: { x: 100, z: 134, r: 11, h: 1.2 }, dell: { x: 140, z: 138, r: 11, h: 2.5 },
+    start: { x: 100, z: 28, r: 11, h: 2 }, glade: { x: 100, z: 76, r: 17, h: 2, bump: 0.08 }, west: { x: 50, z: 76, r: 13, h: 2 }, east: { x: 147, z: 122, r: 12, h: 8 }, ledge1: { x: 104, z: 122, r: 13, h: 8, bump: 0.08 },
+    ledge2: { x: 50, z: 136, r: 14, h: 14, bump: 0.08 }, cap: { x: 98, z: 172, r: 14, h: 20, bump: 0.08, noFill: true }, exitPad: { x: 156, z: 172, r: 11, h: 21, noFill: true },
   },
   links: [
-    { a: 'start', b: 'glade', type: 'ramp', w: 7 },
-    { a: 'glade', b: 'shelfA', type: 'gap', spring: { x: 79.4, z: 96.4, ...MUSH } }, { a: 'shelfA', b: 'shelfB', type: 'gap', spring: { x: 98.2, z: 88, ...MUSH } }, { a: 'shelfB', b: 'cap', type: 'gap', spring: { x: 116.6, z: 79, ...MUSH } },
-    { a: 'cap', b: 'farEast', type: 'gap', oneWay: true, noBot: true },                                   // the high road: three bounces and a glide
-    { a: 'glade', b: 'pool', type: 'ramp', w: 5 }, { a: 'pool', b: 'dell', type: 'ramp', w: 5 }, { a: 'dell', b: 'farEast', type: 'ramp', w: 5 },   // loop: the low road
-    { a: 'shelfA', b: 'pool', type: 'gap', oneWay: true, noBot: true },                                   // loop: glide down from the first shelf
+    { a: 'start', b: 'glade', type: 'ramp', w: 7 }, { a: 'glade', b: 'west', type: 'ramp', w: 6 }, { a: 'ledge1', b: 'east', type: 'ramp', w: 6 },
+    { a: 'glade', b: 'ledge1', type: 'cliff', w: 12 }, { a: 'ledge1', b: 'ledge2', type: 'cliff', w: 10 }, { a: 'ledge2', b: 'cap', type: 'cliff', w: 10 }, { a: 'cap', b: 'exitPad', type: 'ramp', w: 6 },
+    { a: 'ledge1', b: 'glade', type: 'gap', oneWay: true, noBot: true, solve: true, gems: false }, { a: 'ledge2', b: 'ledge1', type: 'gap', oneWay: true, noBot: true, solve: true, gems: false }, { a: 'cap', b: 'ledge2', type: 'gap', oneWay: true, noBot: true, solve: true, gems: false },   // loops: off any ledge you land on the one before
   ],
-  spawn: 'start', spawnYaw: Math.PI / 2, clear: [[30, 100, 13], [139, 63, 6], [140, 146, 7]],
-  missions: [
-    { id: 'spores', kind: 'collect', title: 'Five glow-spores', goal: 'Gather the five glow-spores before the grubbles eat them', reward: 'A Sunstone!', thanks: 'They will light the hollow for a year.' },
-    { id: 'den', kind: 'camp', title: 'The grubble den', goal: 'Send the grubbles in the dell packing', reward: 'They were sitting on treasure!', thanks: 'The dell is quiet again.' },
-  ],
+  spawn: 'start', spawnYaw: 0, clear: [[100, 28, 11], [101, 87, 8], [57, 70, 6], [148, 113, 7], [52, 142, 8], [92, 176, 8]],
+  missions: [{ id: 'spores', kind: 'collect', title: 'Four glow-spores', goal: 'Gather the four glow-spores before the grubbles eat them', reward: 'A Sunstone!', thanks: 'They will light the hollow for a year.' }],
 }, (k, H) => {
-  k.teach(27, 104);
-  k.add(H.lantern(...k.P('glade', 180, 9), Math.PI / 2), H.elder(62, 92, 'The pink mushrooms are springs. Jump on, hold jump at the top, and glide to the ledge.'), H.giver('spores', 64, 108), ...H.camp(74, 108, [['hopper', 2]], { r: 3 }), H.part('spores', 60, 98, 'toy'));
-  // the three shelves: a spore on each, and the long glide off the cap
-  k.add(H.part('spores', 94, 94, 'toy'), H.steel(88, 90, [5, 5]), H.part('spores', 112, 84, 'toy'), H.crate(108, 80, [5, 5]), H.elder(126, 76, 'Three bounces up. From here the whole hollow is one long glide away.'), H.enemy('spitter', 134, 78, 0), H.barrel(128, 68, [5, 5]));
-  // the giant mushroom over the cap: one more bounce, and Spore is sitting on top
-  k.box(H.block(139, 63, 7, 7, 20, 21.6, 'mushroom')).add(H.spring(134, 67, { skin: 'mushroom', power: 22, y: 16.5 }), H.dragon('d1', 139.6, 62.4, 'free', { y: 21.6 }), H.gem(137, 65, 25, 22.25), H.secret('bigcap', 139, 63, 3.4, { y: 21.6 }));
-  k.add(...H.arc(138, 16.5, 76, 160, 7, 92, 4, 2, 1));
-  // the pool: grubbles under the mud, a spore on the islet
-  k.add(H.enemy('burrower', 96, 130, 6), H.enemy('burrower', 106, 138, 6, { classic: true }), H.enemy('stroller', 100, 140, 4), H.part('spores', 104, 128, 'toy'), H.hay(94, 138), H.barrel(108, 130));
-  // the dell: the den (a camp), and a strongroom the roots have grown over
-  k.add(H.giver('den', 128, 130), H.lantern(...k.P('dell', 180, 9), 0));
-  k.camp('dell', [['brute', 1], ['burrower', 2], ['shield', 1]], { r: 4.2, m: 'den', ang: 0, rad: 4.5 });
-  k.add(H.chest(140, 132, [25, 25, 10, 10], 0, { wait: 'mission:den' }));
-  k.room(140, 146.4, 5, 4, 'n', 'flame')(H.ironchest(140, 147, [10, 10, 25], Math.PI), H.secret('roots', 140, 146.4, 2.4));
-  // far east: the way out
-  k.add(H.lantern(...k.P('farEast', 250, 8), 0), H.elder(172, 104, 'A grubble is only dirt until it pops up. Wait for it, then strike.'), H.enemy('totem', 174, 92, 0), H.enemy('spiked', 162, 104, 4), H.enemy('spiked', 164, 92, 4, { classic: true }), H.nest(176, 100), H.part('spores', 160, 98, 'toy'), H.steel(170, 90, [5, 10]), { t: 'exit', x: 168, z: 98 });
-  // a lever that grows a mushroom stair by the start (shortcut)
-  k.add(H.lever(160, 104, 'stair'), H.spring(44, 108, { skin: 'mushroom', power: 26, wait: 'stair', shortcut: true }), { t: 'sunstone', id: 0, x: 66, z: 104, h: 1.3, wait: 'mission:spores' });
-  k.box(H.block(50, 112, 6, 6, 6.4, 8, 'mushroom')).cache('firstcap', 50, 112, 'steelcrate', [10, 10], { y: 8 });
-  k.corners([[26, 30], [26, 172], [176, 172]], [['stroller', 2], ['hopper', 1]]);
-  k.moths([[68, 100], [100, 132], [140, 136], [168, 100], [92, 94], [130, 74]], [[30, 100], [112, 84], [150, 120]]);
+  const spore = (x, z, y) => H.part('spores', x, z, 'toy', y === undefined ? {} : { y }), pod = (x, z, g, o = {}) => H.brazier(x, z, g, { skin: 'crystal', ...o });
+  k.add(H.sign(94, 36, 'Everything up there is out of reach. Everything up there used to have a mushroom under it.'), H.barrel(107, 24), H.crate(92, 22));
+  // the glade: two arms, and the foot of the first ledge
+  k.camp0('glade', 270, 14, 0).add(H.giver('spores', 110, 66), H.elder(88, 67, 'Find the pods. They are dry as paper. One spark and up they come.'), M(101, 87.4, { wait: 'm1' }), ...H.camp(93, 82, [['hopper', 2], ['stroller', 1]], { r: 3.2 }), H.crate(113, 80, [5, 5]), H.hay(88, 76), spore(112, 72));
+  k.arch('glade', 'west', { by: 'flame', f: 0.5, h: 7 }).camp0('west', 0, 10, 0).add(pod(57, 70, 'm1'), ...H.camp(48, 82, [['burrower', 2], ['stroller', 1]], { r: 3.6 }), H.barrel(52, 66), H.steel(41, 82, [5, 10]), spore(43, 70));
+  // first ledge: the second mushroom grows here
+  k.camp0('ledge1', 0, 10, 0).add(M(95.4, 124.4, { wait: 'm2' }), ...H.camp(108, 128, [['spiked', 2], ['spitter', 1]], { r: 3 }), H.barrel(111, 115, [5, 5]), spore(103, 132), H.elder(100, 112, 'Jump on, and press jump again at the top to glide. It is the only way to travel.'));
+  k.arch('ledge1', 'east', { by: 'charge', f: 0.5, h: 7 }).camp0('east', 60, 9, Math.PI).add(pod(139.4, 117, 'm2'), ...H.camp(142, 128, [['shield', 2], ['burrower', 1]], { r: 2.6 }), H.crate(155, 118, [5, 5]), H.hay(154, 127)).room(148, 113, 5, 3.6, 's', 'flame', { h: 4.4 })(H.ironchest(148, 112.6, [10, 10, 25], 0), H.secret('roots', 148, 113, 2.2));
+  // second ledge: the third pod sits on a cap of its own, one bounce up
+  k.camp0('ledge2', 300, 11, 0).box(H.block(44, 142, 7, 7, 18.4, 20, 'mushroom'), H.block(44, 142, 2, 2, 12, 18.4, 'wood')).add(M(50.6, 146), pod(43, 142, 'm3', { y: 20 }), H.gem(45.6, 140.4, 10, 20.65), M(57.6, 141.6, { wait: 'm3' }), ...H.camp(43, 130, [['brute', 1], ['burrower', 1], ['spiked', 1]], { r: 3.4 }), H.steel(56, 146, [5, 5]), H.crate(60, 132, [5, 5]));
+  // the cap: Spore on the tallest mushroom of all, with the lever for the last gate
+  k.camp0('cap', 240, 11, 0).box(H.block(91, 177, 8, 8, 24.6, 26.2, 'mushroom'), H.block(91, 177, 2.4, 2.4, 18, 24.6, 'wood'), H.block(108, 187, 3, 3, 18, 36, 'wood'), H.block(108, 187, 12, 11, 36, 39, 'mushroom')).add(M(98.4, 179), H.lever(89, 175.4, 'door', { y: 26.2 }), H.dragon('d1', 92.6, 179, 'free', { y: 26.2 }), H.gem(93, 175, 25, 26.85), H.barrel(75, 153, [5, 5]), H.enemy('hopper', 79, 158, 3), H.secret('bigcap', 91, 177, 4, { y: 26.2 }), ...H.camp(104, 168, [['shield', 2], ['burrower', 1]], { r: 3 }), H.enemy('totem', 104, 176, 0), H.barrel(108, 178, [5, 5]));
+  k.arch('cap', 'exitPad', { group: 'door', f: 0.5, h: 14, wing: 6 });
+  k.add(H.elder(150, 165, 'A grubble is only dirt until it pops up. Wait for it, then strike.'), H.nest(162, 179), H.lever(163, 168, 'stair'), M(110, 86, { wait: 'stair', power: 36, shortcut: true }), H.thicket(152, 179, 3.6, 3.4, { h: 2.4 }), H.steel(152, 179, [10, 10]), H.secret('nook', 152, 179, 2.4), { t: 'exit', x: 158, z: 171 }, { t: 'sunstone', id: 0, x: 106, z: 60.6, h: 1.3, wait: 'mission:spores' });
+  k.moths([[100, 72], [48, 78], [146, 120], [102, 122], [54, 134], [100, 170]], [[98, 30], [112, 86], [154, 170]]);
 });
 
-// ---------------------------------------------------------------- Prism Caves: push back the dark
+// ---------------------------------------------------------------- Prism Caves: every crystal lights a bridge
+// Shape: a ring on black water. Each crystal lights the way to the next island, right round and back to the hub.
 export const d2_prism = level({
-  ...W, id: 'd2_prism', name: 'Prism Caves', seed: 402, dark: { far: 30, step: 16, max: 130 },
+  ...W, id: 'd2_prism', name: 'Prism Caves', seed: 402, dark: { far: 34, step: 18, max: 130 },
   premise: 'It is dark in the Prism Caves. The crystals will light the way, if someone breathes fire on them.',
   signature: { key: 'dark', text: 'Breathe fire on a crystal: the dark draws back and a bridge of light appears.' },
-  landmark: { name: 'the great prism', x: 174, y: 24, z: 93 },
-  low: { h: -3.2, amp: 0.4, scale: 0.05 }, liquid: { kind: 'water', y: -0.4 },
+  landmark: { name: 'the great prism', x: 108, y: 24, z: 62, from: 'north' },
+  low: { h: -4.2, amp: 0.4, scale: 0.05 }, liquid: { kind: 'water', y: -0.6 },
   nodes: {
-    start: { x: 30, z: 100, r: 10, h: 2 }, cave1: { x: 64, z: 100, r: 11, h: 2, bump: 0.05 }, cave2: { x: 104, z: 100, r: 11, h: 2, bump: 0.05 }, cave3: { x: 144, z: 100, r: 11, h: 2, bump: 0.05 },
-    exitCave: { x: 174, z: 103, r: 13, h: 4, noFill: true }, ledgeN: { x: 84, z: 62, r: 9, h: 8 }, galleryN: { x: 124, z: 60, r: 9, h: 9 }, poolS: { x: 104, z: 142, r: 11, h: 1.4 }, isle: { x: 150, z: 146, r: 7, h: 2, bump: 0.05, noFill: true },
+    start: { x: 100, z: 176, r: 11, h: 2 }, hub: { x: 100, z: 130, r: 15, h: 2.4, bump: 0.05 }, left: { x: 34, z: 130, r: 13, h: 2.4, bump: 0.05 }, gallery: { x: 34, z: 68, r: 12, h: 2.4, bump: 0.05 }, north: { x: 100, z: 68, r: 15, h: 2.4, bump: 0.05, noFill: true },
+    right: { x: 164, z: 130, r: 13, h: 2.4, bump: 0.05 }, exitCave: { x: 164, z: 68, r: 12, h: 2.4, bump: 0.05, noFill: true }, isle: { x: 164, z: 177, r: 8, h: 2.4, bump: 0.05, noFill: true },
   },
   links: [
-    { a: 'start', b: 'cave1', type: 'ramp', w: 6 }, { a: 'cave1', b: 'cave2', type: 'walk' }, { a: 'cave2', b: 'cave3', type: 'walk' }, { a: 'cave3', b: 'exitCave', type: 'ramp', w: 6 },
-    { a: 'cave1', b: 'ledgeN', type: 'ramp', w: 5 }, { a: 'ledgeN', b: 'galleryN', type: 'ramp', w: 5 }, { a: 'galleryN', b: 'cave3', type: 'gap', oneWay: true, noBot: true },     // loop: the high gallery
-    { a: 'cave2', b: 'poolS', type: 'ramp', w: 5 }, { a: 'poolS', b: 'cave3', type: 'ramp', w: 5 },                                                                              // loop: the south pool
-    { a: 'cave3', b: 'isle', type: 'walk' },
+    { a: 'start', b: 'hub', type: 'ramp', w: 6 }, { a: 'hub', b: 'left', type: 'walk', needs: 'c1' }, { a: 'left', b: 'gallery', type: 'walk', needs: 'c2' }, { a: 'gallery', b: 'north', type: 'walk', needs: 'c3' },
+    { a: 'north', b: 'hub', type: 'walk', needs: 'c5' }, { a: 'hub', b: 'right', type: 'walk', needs: 'c5' }, { a: 'right', b: 'exitCave', type: 'walk', needs: 'c4' },   // loop: the ring of light
+    { a: 'right', b: 'isle', type: 'walk', needs: 'mission:glow' }, { a: 'exitCave', b: 'north', type: 'walk', needs: 'glowpath' },                                    // loop: a last bridge back
   ],
-  spawn: 'start', spawnYaw: Math.PI / 2, clear: [[30, 100, 13], [174, 97, 14], [84, 55, 7]],
-  missions: [
-    { id: 'glow', kind: 'beacons', title: 'Wake the crystals', goal: 'Breathe fire on all five crystals', reward: 'A bridge of light to the island!', thanks: 'The caves are glowing!' },
-    { id: 'thief', kind: 'chase', title: 'Stop, thief!', goal: 'Catch the Pilferling in the dark. It has the Sunstone.', reward: 'A Sunstone!', thanks: 'Even in the dark!' },
-  ],
+  spawn: 'start', spawnYaw: Math.PI, clear: [[100, 176, 11], [108, 62, 9], [27, 124, 6], [170, 135, 7], [28, 62, 6], [40, 60, 6]],
+  missions: [{ id: 'glow', kind: 'beacons', title: 'Wake the crystals', goal: 'Breathe fire on all six crystals', reward: 'A bridge of light to the island!', thanks: 'The caves are glowing!' }],
 }, (k, H) => {
-  k.teach(27, 104);
-  k.add(H.elder(34, 94, 'Dark, is it not? Breathe on the crystals. Every one you wake pushes the dark back.'), { t: 'glow', x: 174, y: 22, z: 93, color: 0x9ff4ff, size: 22 });
-  // crystal 1 and the first bridge of light
-  k.add(H.brazier(...k.P('cave1', 20, 8), 'b1', { skin: 'crystal', m: 'glow' }), H.lantern(...k.P('cave1', 180, 7), Math.PI / 2), H.giver('glow', 60, 108), ...H.camp(60, 94, [['hopper', 2]], { r: 3 }), H.barrel(68, 108), H.steel(58, 104));
-  k.span('cave1', 'cave2', { y: 2, w: 4.4, wait: 'b1', skin: 'light', th: 0.5 });
-  // crystal 2 and the second bridge
-  k.add(H.brazier(...k.P('cave2', 20, 8), 'b2', { skin: 'crystal', m: 'glow' }), H.enemy('burrower', 100, 96, 6), H.enemy('burrower', 108, 104, 6, { classic: true }), H.crate(100, 106, [5, 5]), H.elder(108, 94, 'A bridge of light is as solid as stone, for as long as its crystal burns.'));
-  k.span('cave2', 'cave3', { y: 2, w: 4.4, wait: 'b2', skin: 'light', th: 0.5 });
-  // the high gallery: two more crystals in the dark, a strongroom
-  k.add(H.brazier(...k.P('ledgeN', 200, 5), null, { skin: 'crystal', m: 'glow' }), H.enemy('spiked', 88, 66, 4), H.enemy('spitter', 80, 58, 0), H.hay(88, 58));
-  k.room(84, 54.6, 4.6, 3.6, 's', 'charge')(H.ironchest(84, 54.4, [10, 10, 25], 0), H.secret('strongroom', 84, 54.6, 2.2));
-  k.add(H.brazier(...k.P('galleryN', 250, 5), null, { skin: 'crystal', m: 'glow' }), ...H.camp(126, 62, [['shield', 2]], { r: 3 }), H.steel(120, 56, [5, 10]), ...H.arc(128, 9, 68, 140, 3, 92, 3, 2, 0.8));
-  // the south pool: the thief, and a crystal behind thorns
-  k.add(H.giver('thief', 98, 136), { t: 'thief', x: 106, z: 144, patrol: 12, sunstone: 0, m: 'thief' }, H.enemy('burrower', 110, 138, 6), H.enemy('stroller', 98, 146, 4), H.barrel(110, 146, [5, 5]), H.crate(96, 140));
-  k.add(H.thicket(104, 150.6, 5, 4, { h: 2.2 }), H.steel(104, 150.6, [10, 10]), H.secret('thorns', 104, 150.6, 3));
-  // cave 3, the last crystal, and the island where Prism waits for the light
-  k.add(H.lantern(...k.P('cave3', 0, 7), 0), H.brazier(...k.P('cave3', 200, 8), null, { skin: 'crystal', m: 'glow' }), H.enemy('brute', 146, 96, 4), H.enemy('shield', 140, 106, 4), H.crate(150, 106));
-  k.span('cave3', 'isle', { y: 2, w: 4, wait: 'mission:glow', skin: 'light', th: 0.5 });
-  k.add(H.dragon('d2', 151, 147, 'cage'), H.gem(148, 148, 25), H.chest(152.6, 143.6, [25, 10, 10], 2.4));
-  // the great prism over the way out
-  k.box(H.tower(174, 97, 6, 4, 20, 'crystal', { start: 1, ledgeSkin: 'crystal' }), H.block(174, 97, 3, 3, 20, 24, 'crystal'));
-  k.add(H.elder(168, 110, 'Light a thing and see what it is. That works for more than crystals.'), H.enemy('totem', 182, 108, 0), H.enemy('shield', 166, 100, 4), H.enemy('spiked', 180, 98, 4), { t: 'exit', x: 174, z: 112 });
-  k.cache('prismtop', 176.2, 99.2, 'ironchest', [10, 25, 25]);
-  k.add(H.lever(180, 104, 'glowpath'), H.plat(84, 2.2, 106.4, 22, 2.6, { wait: 'glowpath', skin: 'crystal', shortcut: true, h: 0.6 }), H.plat(124, 2.2, 106.4, 22, 2.6, { wait: 'glowpath', skin: 'crystal', h: 0.6 }));
-  k.moths([[64, 100], [104, 100], [144, 100], [84, 64], [124, 62], [104, 140]], [[30, 100], [150, 146], [172, 108]]);
+  const crystal = (x, z, g, o = {}) => H.brazier(x, z, g, { skin: 'crystal', m: 'glow', ...o }), light = (a, b, g, o = {}) => k.span(a, b, { y: 2.4, w: 4.6, wait: g, skin: 'light', th: 0.5, ...o });
+  k.add({ t: 'glow', x: 108, y: 23, z: 62, color: 0x9ff4ff, size: 22 }, H.sign(94, 169, 'Dark, is it not? Breathe on a crystal and look where the light goes.'), H.barrel(107, 171), H.steel(94, 182, [5, 5]));
+  // the hub: one crystal, in the open
+  k.camp0('hub', 90, 12, Math.PI).add(crystal(91, 124, 'c1'), H.giver('glow', 108, 138), H.elder(110, 121, 'A bridge of light is as solid as stone, for as long as its crystal burns.'), ...H.camp(92, 135, [['hopper', 2], ['burrower', 1]], { r: 2.4 }), H.crate(110, 126, [5, 5]), H.barrel(97, 119, [5, 5]));
+  // the left arm: its crystal is shut in behind iron
+  light('hub', 'left', 'c1').camp0('left', 315, 10, 0).room(27, 124, 4.6, 4.6, 'e', 'charge', { h: 5, skin: 'crystal' })(crystal(26.4, 124, 'c2')).add(...H.camp(35, 136, [['burrower', 2], ['stroller', 1]], { r: 2.8 }), H.hay(44, 137), H.steel(26, 134, [5, 10]));
+  // the gallery: the third one burns on top of a column
+  light('left', 'gallery', 'c2').camp0('gallery', 60, 9.6, 0).box(H.tower(28, 62, 4.6, 2, 9.2, 'crystal', { start: 3, ledge: 2.8, ledgeSkin: 'crystal' })).add(crystal(28, 62, 'c3', { y: 9.2 }), ...H.camp(30, 73, [['shield', 2], ['spitter', 1]], { r: 2.8 }), H.hay(43, 72), H.elder(24, 70, 'Light a thing and see what it is. That works for more than crystals.')).room(40, 60, 4.6, 3.6, 's', 'charge', { h: 4.6 })(H.ironchest(40, 59.6, [10, 10, 25], 0), H.secret('strongroom', 40, 60, 2.2));
+  // north: a crystal by the water lights two ways at once, and one behind thorns is half of the last bridge
+  light('gallery', 'north', 'c3').camp0('north', 135, 12, Math.PI).box(H.block(108, 60, 5, 5, 1, 18, 'crystal'), H.block(108, 60, 2.6, 2.6, 18, 22, 'crystal')).add(crystal(105, 80, 'c5'), H.thicket(96, 57.6, 5, 4.4, { h: 2.6 }), crystal(96, 57, 'c4'), H.sign(110, 73, 'The last bridge drinks light from two crystals. One is here, in the thorns. One is over on the right arm.'), ...H.camp(100, 72, [['brute', 1], ['burrower', 1]], { r: 3 }), H.steel(112, 67, [5, 5]), H.crate(88, 62));
+  light('north', 'hub', 'c5'); light('hub', 'right', 'c5');
+  // the right arm: the other half, up on a ruined pillar
+  k.camp0('right', 180, 10, 0).box(H.tower(170, 135, 4.4, 2, 6.2, 'crystal', { start: 2, ledge: 2.8, ledgeSkin: 'crystal' })).add(crystal(170, 135, 'c4', { y: 6.2 }), ...H.camp(166, 123, [['spiked', 2], ['shield', 1]], { r: 3 }), H.enemy('spitter', 160, 138, 0), H.barrel(173, 127, [5, 5]), H.crate(156, 121)); light('right', 'exitCave', 'c4');
+  // the way out, a bridge back, and the island that only shows when every crystal burns
+  k.camp0('exitCave', 90, 9, 0).add(H.lever(156, 63, 'glowpath'), H.enemy('totem', 170, 60, 0), H.enemy('shield', 160, 60, 4), H.elder(172, 74, 'Not so dark now. You could read down here, if anybody had brought a book.'), H.chest(165, 58.4, [10, 10, 25], 0), H.plat(133.5, 2.4, 68, 39, 4.4, { wait: 'glowpath', skin: 'light', h: 0.5, shortcut: true }), { t: 'exit', x: 168, z: 67 }).cache('ledge', 173, 65, 'steelcrate', [10, 10], { yaw: -1.57, clue: [171, 62.6] });
+  light('right', 'isle', 'mission:glow').add(H.dragon('d2', 165, 179, 'cage'), H.gem(161, 175, 25), H.secret('isle', 164, 177, 4), { t: 'sunstone', id: 0, x: 168, z: 174, h: 1.3 });
+  k.moths([[102, 128], [36, 132], [162, 132], [98, 70], [36, 66], [162, 70]], [[100, 172], [104, 66], [164, 173]]);
 });
 
 // ---------------------------------------------------------------- Tide Chambers: pull the plug
+// Shape: a spiral that goes down. Four chambers, one inside the turn of the next, all under water until you let it out.
 export const d3_tide = level({
-  ...W, id: 'd3_tide', name: 'Tide Chambers', seed: 403,
+  ...W, id: 'd3_tide', name: 'Tide Chambers', seed: 403, low: { ...VALLEY, h: 6 },
   premise: 'The chambers are flooded to the brim. Somewhere under all that water is the way out.',
   signature: { key: 'drain', text: 'Ram a sluice lever and the water drops, uncovering the floor below.' },
-  landmark: { name: 'the sluice wheel', x: 140, y: 21, z: 93 },
-  low: { h: -3.4, amp: 0.4, scale: 0.05 }, liquid: { kind: 'water', y: 5.2 },
+  landmark: { name: 'the sluice wheel', x: 92, y: 28, z: 32, from: 'rim' },
+  liquid: { kind: 'water', y: 13.4 },
   nodes: {
-    start: { x: 30, z: 100, r: 10, h: 7 }, rimW: { x: 64, z: 100, r: 11, h: 7 }, basin1: { x: 102, z: 100, r: 13, h: 3.4 }, rimE: { x: 140, z: 101, r: 13, h: 7, noFill: true },
-    northWalk: { x: 102, z: 56, r: 10, h: 8 }, basin2: { x: 132, z: 144, r: 12, h: 0.8, noFill: true }, sump: { x: 168, z: 152, r: 8, h: 0.8, noFill: true },
+    start: { x: 34, z: 42, r: 11, h: 16.4 }, rim: { x: 92, z: 42, r: 14, h: 15.4 }, upper: { x: 150, z: 48, r: 14, h: 10.5, bump: 0.08 }, middle: { x: 154, z: 110, r: 15, h: 6, bump: 0.08 }, bottom: { x: 92, z: 132, r: 17, h: 1.4, bump: 0.08 },
+    balcony: { x: 92, z: 88, r: 10, h: 10.4 }, sump: { x: 34, z: 132, r: 12, h: 1.2, noFill: true },
   },
   links: [
-    { a: 'start', b: 'rimW', type: 'ramp', w: 6 }, { a: 'rimW', b: 'basin1', type: 'ramp', w: 6 }, { a: 'basin1', b: 'rimE', type: 'ramp', w: 6 },
-    { a: 'rimW', b: 'northWalk', type: 'ramp', w: 5 }, { a: 'northWalk', b: 'rimE', type: 'ramp', w: 5 },                    // loop: the dry walk round the north
-    { a: 'rimE', b: 'basin2', type: 'ramp', w: 5 }, { a: 'basin1', b: 'basin2', type: 'ramp', w: 5 }, { a: 'basin2', b: 'sump', type: 'ramp', w: 5 },   // loop: down through the chambers
+    { a: 'start', b: 'rim', type: 'ramp', w: 6 }, { a: 'rim', b: 'upper', type: 'ramp', w: 7 }, { a: 'upper', b: 'middle', type: 'ramp', w: 7 }, { a: 'middle', b: 'bottom', type: 'ramp', w: 7 }, { a: 'bottom', b: 'sump', type: 'ramp', w: 6 },
+    { a: 'rim', b: 'balcony', type: 'ramp', w: 5 }, { a: 'balcony', b: 'bottom', type: 'ramp', w: 5 },          // loop: the old stair, drowned at its foot
+    { a: 'sump', b: 'start', type: 'cliff', w: 6, solve: true, noBot: true, needs: 'overflow', gems: false },                // loop: the overflow, once it is open
   ],
-  spawn: 'start', spawnYaw: Math.PI / 2, clear: [[30, 100, 13], [140, 96, 14], [102, 49, 7]],
-  missions: [
-    { id: 'pearls', kind: 'collect', title: 'Four pearls', goal: 'Find the four pearls the water was hiding', reward: 'A Sunstone!', thanks: 'They were under our noses all along.' },
-    { id: 'crabs', kind: 'camp', title: 'Clear the low chamber', goal: 'Chase the squatters off the bottom chamber', reward: 'Their hoard is yours!', thanks: 'Home, sweet soggy home.' },
-  ],
+  spawn: 'start', spawnYaw: Math.PI / 2, clear: [[34, 42, 11], [35, 124, 5], [92, 33, 6], [157, 41, 6], [162, 116, 6], [92, 142, 6]],
+  missions: [{ id: 'pearls', kind: 'collect', title: 'Four pearls', goal: 'Find the four pearls the water was hiding', reward: 'A Sunstone!', thanks: 'They were under our noses all along.' }],
 }, (k, H) => {
-  k.teach(27, 104);
-  k.add(H.lantern(...k.P('rimW', 180, 7), Math.PI / 2), H.elder(60, 92, 'All this water has to go somewhere. Find the sluice lever. It is metal: you know what to do.'), H.giver('pearls', 60, 108), ...H.camp(68, 108, [['hopper', 2]], { r: 3 }), H.barrel(58, 96), H.crate(70, 92, [5, 5]));
-  // first sluice: the upper chamber drains, and a pearl and a road appear
-  k.add(H.lever(...k.P('rimW', 20, 8), 's1'), { t: 'tide', group: 's1', x: 102, z: 100, y: 2.6 });
-  k.add(H.part('pearls', 102, 104, 'toy'), H.enemy('burrower', 98, 96, 6), H.enemy('stroller', 106, 104, 4), H.steel(96, 104, [5, 10]), H.gem(102, 96, 10), H.gem(108, 98, 5), H.ironchest(110, 106, [10, 10, 25], 0.8));
-  // the north walk: dry, long, and guarded
-  k.add(H.enemy('spiked', 98, 60, 4), H.enemy('spiked', 106, 54, 4, { classic: true }), H.enemy('spitter', 108, 60, 0), H.hay(96, 54), H.part('pearls', 104, 62, 'toy'));
-  k.room(102, 48.6, 4.6, 3.6, 's', 'flame')(H.steel(102, 48.4, [10, 10]), H.secret('boathouse', 102, 48.6, 2.2));
-  // the east rim: the sluice wheel and the second lever
-  k.box(H.tower(140, 94, 6, 7, 19, 'slate', { start: 1 })).add({ t: 'wheel', x: 140, y: 16, z: 97.6, r: 5, w: 1.2, period: 12 }, H.lantern(...k.P('rimE', 110, 9), 0), H.elder(134, 108, 'One lever, one chamber. The trail from each shows you which water it will take.'));
-  k.add(H.lever(...k.P('rimE', 60, 10), 's2'), { t: 'tide', group: 's2', x: 132, z: 144, y: 0 }, ...H.camp(146, 106, [['shield', 2]], { r: 3 }), H.enemy('totem', 148, 96, 0), H.crate(132, 100), H.barrel(148, 110, [5, 5]));
-  k.cache('wheeltop', 142.2, 96.2, 'ironchest', [10, 25, 25]);
-  // the bottom chamber: the squatters, Ripple in a cage on the floor, two more pearls
-  k.add(H.giver('crabs', 134, 118));
-  k.camp('basin2', [['brute', 1], ['burrower', 1], ['stroller', 2]], { r: 4.4, m: 'crabs', ang: 200, rad: 3 });
-  k.add(H.dragon('d3', 136, 150, 'cage'), H.part('pearls', 126, 148, 'toy'), H.part('pearls', 138, 140, 'toy'), H.gem(128, 138, 10), H.chest(124, 142, [25, 25, 10, 10], 0.4, { wait: 'mission:crabs' }), H.secret('seabed', 136, 150, 3, { clue: false }));
-  k.add(H.elder(164, 148, 'Dry at last. Wood burns, metal gets charged, and water... water you send away.'), H.enemy('shield', 170, 146, 4), H.nest(162, 156), { t: 'exit', x: 168, z: 152 }, { t: 'sunstone', id: 0, x: 62, z: 104, h: 1.3, wait: 'mission:pearls' });
-  // a lever in the sump that opens the old overflow: an updraft straight back up to the rim (shortcut)
-  k.add(H.lever(172, 156, 'overflow'), H.vent(...k.P('basin2', 290, 9), 14.5, { wait: 'overflow', shortcut: true }));
-  k.moths([[64, 100], [102, 58], [140, 104], [102, 100], [132, 142], [166, 150]], [[30, 100], [140, 110], [100, 60]]);
+  const pearl = (x, z) => H.part('pearls', x, z, 'toy');
+  k.add(H.sign(40, 35, 'All this water has to go somewhere. Three sluices, three levers. They are metal: you know what to do.'), H.barrel(29, 36), H.crate(40, 48), H.hay(62, 40.4), H.enemy('stroller', 66, 43, 3));
+  // the rim: the first lever by the great wheel
+  k.camp0('rim', 180, 11, Math.PI / 2).box(H.block(92, 31.6, 6, 4, 14, 24, 'slate')).add({ t: 'wheel', x: 92, y: 24, z: 34.6, r: 5, w: 1.2, period: 12 }, H.lever(100, 48, 's1'), { t: 'tide', group: 's1', x: 150, z: 48, y: 8.6 }, H.giver('pearls', 84, 50), H.elder(83, 34, 'One lever, one chamber. The trail from each shows you which water it will take.'), ...H.camp(97, 38, [['hopper', 2], ['stroller', 1]], { r: 2.8 }), H.steel(103, 41, [5, 5]));
+  // the balcony: a dry look at how far down it goes
+  k.camp0('balcony', 270, 7, 0).add(H.enemy('spitter', 97, 92, 0), H.enemy('spiked', 88, 92, 3), H.hay(97, 83), H.ironchest(86, 85, [10, 10, 25], 1.2), H.secret('balcony', 86, 85, 2.4), H.crate(94, 95, [5, 5]));
+  // upper chamber: the second lever, grown over
+  k.camp0('upper', 180, 11, 0).room(157, 41, 4.6, 4.6, 'w', 'flame', { h: 5, skin: 'slate', door: { skin: 'thicket' } })(H.lever(157.6, 41, 's2')).add({ t: 'tide', group: 's2', x: 154, z: 110, y: 4 }, pearl(145, 40), ...H.camp(149, 55, [['burrower', 2], ['shield', 1]], { r: 3.4 }), H.steel(140, 53, [5, 10]), H.barrel(159, 54, [5, 5]));
+  // middle chamber: the third lever, walled in by a rock fall; a keg washed up beside it
+  k.camp0('middle', 260, 12, 0).room(163, 117, 4.4, 4.4, 'w', 'blast', { h: 5, skin: 'slate' })(H.lever(163.8, 117, 's3')).add(H.keg(157, 118.6, 'kt'), H.fuse([[146, 104], [150, 112], [156, 117.8]], 'kt'), { t: 'tide', group: 's3', x: 92, z: 132, y: -1 }, pearl(164, 106), ...H.camp(150, 118, [['brute', 1], ['stroller', 2]], { r: 3.4 }), H.enemy('burrower', 160, 101, 5), H.hay(143, 114), H.crate(156, 99, [5, 5]));
+  // the bottom: Ripple on the floor, two more pearls, an iron door
+  k.camp0('bottom', 10, 14, 0).add(H.dragon('d3', 98, 143, 'cage'), pearl(82, 124), pearl(104, 124), H.gem(88, 145, 10), ...H.camp(88, 134, [['burrower', 2], ['shield', 2]], { r: 4 }), H.enemy('totem', 86, 143, 0), H.barrel(80, 138, [5, 5]), H.secret('seabed', 98, 143, 3, { clue: false }), H.elder(94, 121, 'I held my breath the whole time. Well. A crystal helps.'));
+  k.arch('bottom', 'sump', { by: 'charge', f: 0.5, h: 9 });
+  k.arch('sump', 'start', { group: 'overflow', f: 0.8, y: 16.4, h: 8, shortcut: true }).camp0('sump', 0, 9, 0).add(H.lever(28, 124, 'overflow'), H.vent(35, 124.4, 19, { wait: 'overflow', shortcut: true, r: 2.2 }), H.elder(27, 138, 'Dry at last. Wood burns, metal gets charged, and water... water you send away.'), H.enemy('totem', 40, 141, 0), H.nest(28, 130), H.thicket(35, 141, 4, 2.6, { h: 2.4 }), H.steel(35, 141, [10, 10]), H.secret('drain', 35, 141, 2.4), { t: 'exit', x: 31, z: 133.6 }, { t: 'sunstone', id: 0, x: 88, z: 52, h: 1.3, wait: 'mission:pearls' });
+  k.moths([[92, 46], [148, 50], [152, 108], [92, 128], [92, 86], [36, 128]], [[34, 46], [104, 136], [150, 60]]);
 });
 
-// ---------------------------------------------------------------- Echo Tunnels: two mirrors and a door
+// ---------------------------------------------------------------- Echo Tunnels: lead the light round
+// Shape: a square that ends where it began. The crystal door is right beside the start; the light has to go all the way round to it.
 export const d4_echo = level({
-  ...W, id: 'd4_echo', name: 'Echo Tunnels', seed: 404,
-  premise: 'A beam of light, two brass mirrors, and a crystal door that has not opened in a hundred years.',
-  signature: { key: 'mirror', text: 'Light the lamp, then ram each mirror round: the beam bends to the crystal door.' },
-  landmark: { name: 'the sounding stone', x: 150, y: 21, z: 93 },
-  low: { h: 1.0, amp: 0.25, scale: 0.05 },
+  ...W, id: 'd4_echo', name: 'Echo Tunnels', seed: 404, low: VALLEY,
+  premise: 'A crystal door, right here, and it only opens to light. The lamp is round one corner, and the light has three more to turn.',
+  signature: { key: 'mirror', text: 'Light the lamp, then ram each mirror round: the beam bends on to the next.' },
+  landmark: { name: 'the crystal door', x: 134, y: 9.6, z: 170, from: 'start' },
   nodes: {
-    start: { x: 30, z: 100, r: 10, h: 2 }, hallA: { x: 66, z: 100, r: 12, h: 2 }, hallB: { x: 108, z: 68, r: 12, h: 2.4 }, hallC: { x: 108, z: 134, r: 12, h: 2 },
-    hallD: { x: 150, z: 101, r: 13, h: 2.6, noFill: true }, exitHall: { x: 178, z: 130, r: 8, h: 3, noFill: true },
+    start: { x: 110, z: 170, r: 14, h: 2, bump: 0.06, noFill: true }, lampHall: { x: 40, z: 170, r: 13, h: 2, bump: 0.06 }, west: { x: 40, z: 108, r: 13, h: 3, bump: 0.06 }, corner: { x: 40, z: 44, r: 13, h: 4, bump: 0.06 },
+    bend: { x: 110, z: 44, r: 14, h: 5, bump: 0.06 }, choir: { x: 110, z: 108, r: 14, h: 3.4, bump: 0.06 }, vault: { x: 162, z: 170, r: 11, h: 3, noFill: true }, side: { x: 162, z: 108, r: 11, h: 11 },
   },
   links: [
-    { a: 'start', b: 'hallA', type: 'ramp', w: 7 }, { a: 'hallA', b: 'hallB', type: 'ramp', w: 6 }, { a: 'hallB', b: 'hallD', type: 'ramp', w: 6 },     // loop: the north tunnel
-    { a: 'hallA', b: 'hallC', type: 'ramp', w: 6 }, { a: 'hallC', b: 'hallD', type: 'ramp', w: 6 },                                                    // loop: the south tunnel
-    { a: 'hallD', b: 'exitHall', type: 'ramp', w: 6 }, { a: 'hallB', b: 'hallC', type: 'ramp', w: 5 },
+    { a: 'start', b: 'lampHall', type: 'ramp', w: 7 }, { a: 'lampHall', b: 'west', type: 'ramp', w: 7 }, { a: 'west', b: 'corner', type: 'ramp', w: 7 }, { a: 'corner', b: 'bend', type: 'ramp', w: 7 }, { a: 'bend', b: 'choir', type: 'ramp', w: 7 },
+    { a: 'choir', b: 'start', type: 'ramp', w: 7 }, { a: 'start', b: 'vault', type: 'ramp', w: 6 }, { a: 'choir', b: 'side', type: 'ramp', w: 5 }, { a: 'vault', b: 'side', type: 'cliff', w: 5, solve: true, noBot: true, gems: false },     // loops: the whole square, and the singer's passage
   ],
-  spawn: 'start', spawnYaw: Math.PI / 2, clear: [[30, 100, 13], [150, 96, 14], [108, 58, 9], [66, 91, 6]],
-  missions: [
-    { id: 'echoes', kind: 'bells', title: 'Wake the echoes', goal: 'Ram the three echo bells and listen', reward: 'A Sunstone!', thanks: 'Hello... hello... hello!' },
-    { id: 'swarm', kind: 'arena', title: 'Grubble swarm', goal: 'Stand your ground in the south hall', needStart: true, reward: 'The hall chest opens!', thanks: 'Not one left under the floor.' },
-  ],
+  spawn: 'start', spawnYaw: Math.PI / 2, clear: [[110, 170, 14], [35, 175, 6], [40, 40, 7], [112, 40, 7], [163, 99, 6], [162, 161, 5]],
+  missions: [{ id: 'swarm', kind: 'arena', title: 'Grubble swarm', goal: 'Stand your ground in the choir', needStart: true, reward: 'The choir chest opens!', thanks: 'Not one left under the floor.' }],
 }, (k, H) => {
-  k.teach(27, 104);
-  k.add(H.lantern(...k.P('hallA', 180, 8), Math.PI / 2), H.elder(62, 108, 'Light travels straight until a mirror turns it. Follow the beam and you will see what to do.'), H.giver('echoes', 70, 108), H.bell(...k.P('hallA', 300, 8), { m: 'echoes' }), ...H.camp(72, 94, [['hopper', 2]], { r: 3 }));
-  // tunnel roofs over the south loop
-  k.box(H.block(86, 118, 9, 22, 7.4, 8.2, 'dark'), H.block(130, 118, 9, 22, 7.6, 8.4, 'dark'));
-  // the lamp, the two mirrors and the beams that join them up
-  k.add(H.brazier(66, 92, 'door', { skin: 'crystal', fires: 'f0' }), H.lever(108, 60, 'door', { skin: 'mirror', fires: 'f1' }), H.lever(150, 60, 'door', { skin: 'mirror', fires: 'f2', y: k.h(150, 60) }));
-  k.add({ t: 'beam', x: 66, z: 92, x1: 108, z1: 60, y: 4.4, wait: 'f0' }, { t: 'beam', x: 108, z: 60, x1: 150, z1: 60, y: 4.4, wait: 'f1' }, { t: 'beam', x: 150, z: 60, x1: 150, z1: 84, y: 4.4, wait: 'f2' });
-  k.add(...H.camp(104, 72, [['shield', 2]], { r: 3.2 }), H.enemy('spitter', 114, 64, 0), H.bell(...k.P('hallB', 200, 8), { m: 'echoes' }), H.steel(112, 74, [5, 10]), H.crate(100, 64));
-  k.box(H.block(150, 60, 5, 5, 0, k.h(150, 60) - 0.01 > 2 ? k.h(150, 60) : 2.4, 'stone'));
-  // the south hall: the swarm
-  k.add(H.giver('swarm', 100, 126), H.bell(...k.P('hallC', 30, 8), { m: 'echoes' }), H.hay(114, 140), H.barrel(102, 142, [5, 5]));
-  k.camp('hallC', [['burrower', 2], ['stroller', 1]], { m: 'swarm', wave: 0, r: 4 }).camp('hallC', [['burrower', 2], ['spiked', 1]], { m: 'swarm', wave: 1, r: 5, turn: 1.3 });
-  k.add(H.ironchest(108, 134, [25, 25, 10], 0, { wait: 'mission:swarm' }));
-  k.room(108, 144.6, 4.6, 3.6, 'n', 'flame')(H.steel(108, 145, [10, 10]), H.secret('cellar', 108, 144.6, 2.2));
-  // hall D: the sounding stone, and the crystal door with Echo behind it
-  k.box(H.tower(150, 94, 6, 2.6, 17, 'crystal', { start: 1, ledgeSkin: 'crystal' }), H.block(150, 94, 3, 3, 17, 21, 'crystal'), H.alcove(164, 100, 5, 5.4, 2.5, 5, 'w', 'crystal'));
-  k.add(H.gate(161.1, 100, 0.8, 6.8, 'door', { y: 2.6, h: 4.6 }), H.dragon('d4', 165, 101, 'cage', { y: 2.6 }), { ...H.elder(165.4, 98.4, 'A hundred years behind that door. Thank you for the light!'), y: 2.6 }, H.secret('crystalroom', 164, 100, 2.6, { y: 2.6 }));
-  k.add(H.lantern(...k.P('hallD', 120, 9), 0), H.enemy('brute', 154, 107, 4), H.enemy('totem', 142, 96, 0), H.crate(156, 110, [5, 5]), H.barrel(144, 110));
-  k.cache('stonetop', 152.2, 96.2, 'ironchest', [10, 25, 25]);
-  // the way out, and a lever that opens the old side passage (shortcut)
-  k.add(H.elder(174, 124, 'Echo is the only one who answers back down here. Do come again!'), H.enemy('shield', 180, 126, 4), H.enemy('spiked', 174, 134, 4), { t: 'exit', x: 178, z: 130 }, { t: 'sunstone', id: 0, x: 64, z: 104, h: 1.3, wait: 'mission:echoes' });
-  k.add(H.lever(182, 132, 'passage'), H.vent(...k.P('start', 300, 6), 8, { wait: 'passage', shortcut: true }), H.plat(38.6, 7, 91, 5, 5, { wait: 'passage', skin: 'crystal', h: 0.8 }), H.gem(38.6, 91, 25, 7.65));
-  k.corners([[26, 30], [26, 172], [176, 26]], [['stroller', 2], ['burrower', 1]]);
-  k.moths([[66, 100], [108, 70], [108, 132], [150, 104], [176, 130], [96, 128]], [[30, 100], [140, 112], [150, 70]]);
+  const mirror = (x, z, n, o = {}) => H.lever(x, z, 'door', { skin: 'mirror', fires: 'f' + n, ...o }), beam = (x, z, x1, z1, n, y = 5.6) => ({ t: 'beam', x, z, x1, z1, y, wait: 'f' + n });
+  // the start: the door, the last mirror, and nothing to shine at it yet
+  k.arch('start', 'vault', { group: 'door', f: 0.45, h: 9, skin: 'crystal' }).add(H.sign(103, 162, 'The door opens to light. So: find the lamp, and mind the corners.'), H.elder(116, 180, 'Light goes straight until something turns it. Ram a mirror and it swings to face the next.'), mirror(110, 165.6, 4), beam(110, 166.8, 135, 166.8, 4, 5), H.barrel(102, 178), H.steel(118, 161, [5, 5]));
+  // the lamp, behind the first thorns
+  k.arch('start', 'lampHall', { by: 'flame', f: 0.5, h: 7 }).camp0('lampHall', 0, 10, 0).add(H.brazier(40, 176, 'door', { skin: 'crystal', fires: 'f1' }), beam(40, 176, 40, 41, 1), ...H.camp(34, 165, [['burrower', 2], ['stroller', 1]], { r: 3.2 }), H.hay(48, 177), H.crate(31, 172, [5, 5]), H.barrel(48, 161));
+  // the west hall: an echo bell lifts the gate
+  k.camp0('west', 90, 10, Math.PI).add(H.bell(48, 101, { group: 'echo' }), ...H.camp(37, 104, [['shield', 2], ['spitter', 1]], { r: 3.2 }), H.steel(30, 112, [5, 10]), H.crate(48, 114, [5, 5])).arch('west', 'corner', { group: 'echo', f: 0.5, h: 7, dh: 4.4 });
+  // the corner: first mirror, in a ring of roots
+  k.camp0('corner', 60, 10, 0).add(H.thicket(40, 40.4, 5, 4.6, { h: 2.6 }), mirror(40, 40.4, 2), beam(40, 41, 110, 41, 2, 6.4), ...H.camp(33, 50, [['spiked', 2], ['burrower', 1]], { r: 3 }), H.barrel(50, 50, [5, 5]));
+  k.arch('corner', 'bend', { by: 'charge', f: 0.5, h: 7 });
+  // the bend: second mirror, on a plinth you have to climb
+  k.camp0('bend', 180, 11, 0).box(H.block(110, 37.4, 5, 5, 3, 7.2, 'crystal'), H.block(114.4, 39.4, 3.6, 3.6, 3, 6.2, 'crystal')).add(mirror(110, 38, 3, { y: 7.2 }), beam(110, 40, 110, 165.6, 3, 6.4), ...H.camp(107, 51, [['brute', 1], ['shield', 2]], { r: 3.4 }), H.enemy('totem', 102, 36, 0), H.steel(121, 48, [5, 10]), H.hay(98, 50), H.elder(103, 45, 'Two more turns and it is home. Listen: you can hear the door humming.'));
+  // the choir: the swarm, and the passage back to the start
+  k.camp0('choir', 270, 11, 0).add(H.giver('swarm', 118, 100)).camp('choir', [['burrower', 2], ['stroller', 1]], { m: 'swarm', wave: 0, r: 4 }).camp('choir', [['burrower', 2], ['spiked', 1]], { m: 'swarm', wave: 1, r: 5, turn: 1.3 });
+  k.add(H.ironchest(104, 112, [25, 25, 10], 0, { wait: 'mission:swarm' }), H.crate(119, 114, [5, 5]), H.lever(117, 117, 'back')).arch('choir', 'start', { group: 'back', f: 0.35, h: 7, shortcut: true });
+  // the singer's passage: Echo behind a door of its own, and a strongroom
+  k.arch('choir', 'side', { by: 'charge', f: 0.5, h: 7 }).camp0('side', 180, 8, 0).room(163, 99.4, 5, 4, 's', 'flame', { h: 4.8, skin: 'crystal' })(H.dragon('d4', 162, 99, 'cage'), H.gem(165, 98.6, 25), H.secret('singer', 163, 99.4, 2.6)).add(...H.camp(166, 111, [['shield', 2]], { r: 2.8 }), H.steel(170, 104, [10, 10]), H.barrel(156, 115, [5, 5]));
+  k.arch('vault', 'side', { group: 'door', f: 0.4, y: 11, h: 7, shortcut: true });
+  k.camp0('vault', 180, 8, 0).add(H.lever(155, 164, 'inside'), H.vent(162, 162, 11.4, { wait: 'inside', shortcut: true, r: 2 }), H.enemy('totem', 170, 167, 0), H.chest(162, 179, [10, 25, 25], Math.PI), H.thicket(170, 175, 2.8, 4, { h: 2.4 }), H.steel(170, 175, [10, 10]), H.secret('nook', 170, 175, 2.4), H.gem(155, 177, 10), H.secret('behind', 155, 177, 2.2), H.elder(171, 164, 'Echo is the only one who answers back down here. Do come again!'), { t: 'exit', x: 165, z: 170 }, { t: 'sunstone', id: 0, x: 158, z: 174, h: 1.3 });
+  k.moths([[40, 168], [42, 106], [42, 48], [108, 46], [110, 106], [164, 110]], [[108, 173], [112, 60], [162, 168]]);
 });

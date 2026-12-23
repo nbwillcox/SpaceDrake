@@ -55,6 +55,7 @@ export function solve(spec, world, opts = {}) {
   const tide = spec.liquid && spec.liquid.tide;
   let liquidY = spec.liquid ? spec.liquid.y - (tide ? tide.amp : 0) : undefined;
   const closedExcept = opts.keepClosed;     // one blocker forced shut (for the "does it block anything" test)
+  const later = (e) => opts.noShort && e.shortcut;                    // shortcuts opened from the far side do not count as another way in
   let R = null, F = null;
   const build = () => {
     const boxes = spec.boxes.slice();
@@ -108,7 +109,7 @@ export function solve(spec, world, opts = {}) {
       if (firedG.has(g.id) || !g.triggers.length || !g.triggers.every((t) => on.has(t))) continue;
       firedG.add(g.id); changed = true;
       for (const t of g.targets) {
-        if (t === closedExcept) continue;
+        if (t === closedExcept || later(t)) continue;
         if (t.t === 'gate') open.add(t);
         else if (t.t === 'tide') liquidY = Math.min(liquidY, t.y - (tide ? tide.amp : 0));
         else if (t.t === 'smash' || t.t === 'weight' || t.t === 'catapult') { const o = byId[t.breaks]; if (o && o !== closedExcept) open.add(o); }
@@ -120,7 +121,7 @@ export function solve(spec, world, opts = {}) {
       const tg = mTargets(m).filter((e) => e.t !== 'giver' || true);
       if (tg.length && tg.every((e) => (e.wave !== undefined ? R.near(F, e.x, e.z, yOf.get(e), 4, 2, 2) : !present.has(e) ? false : reachable(e)))) {
         doneM.add(m.id); changed = true;
-        for (const t of E) if (t.wait === 'mission:' + m.id) present.add(t); else if (t.t === 'gate' && t.group === 'mission:' + m.id && t !== closedExcept) open.add(t);
+        for (const t of E) if (t.wait === 'mission:' + m.id) present.add(t); else if (t.t === 'gate' && t.group === 'mission:' + m.id && t !== closedExcept && !later(t)) open.add(t);
         for (const t of tg) if (t.wave !== undefined) present.add(t);
       }
     }
@@ -251,11 +252,11 @@ export function validateDef(id, def, quiet, fast) {
     const Bk = R.back(F, [[spec.spawn[0], spec.spawn[2]]]), tr = R.diff(F, Bk, 3, wet);
     if (tr.count > 25) fail(id, `one-way trap: ${tr.count} m2 of ground has no way back to the start, e.g. ${tr.at.map((p) => p.join(',')).join(' | ')}`);
     // ---- 3. every blocker must seal something
-    const total = R.count(F);
     for (const b of E) {
       if (!S.isBlocker(b) || b.deco) continue;
-      const S2 = solve(spec, world, { keepClosed: b });
-      const lostN = total - S2.R.count(S2.F), cut = E.filter((e) => e !== b && e.x !== undefined && S.present.has(e) && S.reachable(e) && !(S2.present.has(e) && S2.reachable(e)));
+      const test = (full, o) => { const S2 = solve(spec, world, { keepClosed: b, ...o }); return [full.R.count(full.F) - S2.R.count(S2.F), E.filter((e) => e !== b && e.x !== undefined && full.present.has(e) && full.reachable(e) && !(S2.present.has(e) && S2.reachable(e))), S2]; };
+      let [lostN, cut, S2] = test(S, {});
+      if (lostN < 25 && !cut.length && !b.shortcut && E.some((e) => e.shortcut)) [lostN, cut, S2] = test(S.plain = S.plain || solve(spec, world, { noShort: true }), { noShort: true });
       const k2 = {}; for (const e of cut) k2[e.t] = (k2[e.t] || 0) + 1;
       if (lostN < 25 && !cut.length && b.shortcut) { out(`  ${b.t} at ${Math.round(b.x)},${Math.round(b.z)}: a shortcut, opened from the far side`); continue; }
       if (lostN < 25 && !cut.length && process.env.TRACE) { const [tx, tz, ty] = process.env.TRACE.split(',').map(Number); out('  trace: ' + JSON.stringify(S2.R.trace(tx, tz, ty))); }
