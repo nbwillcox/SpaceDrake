@@ -224,5 +224,13 @@ function run(p, secs, f) {
   ok(w.raycast(20, 5, 20, 20, -1, 20, 0) < 1, 'ray hits terrain');
 }
 
+// --- a level opens with Cinder standing on the ground, not dropping onto it
+{
+  const p = new Player(mk(() => 2), 20, 2.15, 20, 1); const got = p.settle();
+  ok(got && p.onGround && Math.abs(p.y - 2) < 0.02 && p.py === p.y && p.vy === 0 && p.yaw === 1 && !p.events.length, 'settle: standing, no landing thump');
+  p.step(DT, NONE); ok(p.onGround && !p.events.some((e) => e.type === 'land'), 'settle: stays put on the first step');
+  const q = new Player(mk(() => 2), 20, 30, 20, 1); ok(!q.settle() && q.y === 30 && !q.onGround, 'settle: a start high in the air is left alone');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

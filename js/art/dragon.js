@@ -140,7 +140,7 @@ export function createDragon(skin = 'teal') {
   const eyeGroups = head.children.filter((c) => c.isGroup && c.children.length === 4);
 
   function update(dt, p) {
-    st.t += dt;
+    dt = Math.max(0, Math.min(dt, 0.05)); st.t += dt;
     const sp = Math.hypot(p.vx, p.vz);
     const run = p.onGround && !p.sliding ? Math.min(1, sp / 6) : 0;
     st.phase += dt * (6 + sp * 1.3) * (p.onGround ? 1 : 0.2);

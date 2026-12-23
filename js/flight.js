@@ -125,6 +125,7 @@ export class FlightSession {
 
     this.fx = new Fx(scene); this.lights = new LightPool(scene, 0); this.lights.fl = new THREE.PointLight(0xffa040, 0, 18, 1.6); scene.add(this.lights.fl);
     this.dragon = createDragon(Save.cosmetic && Save.cosmetic().skin); this.flameTint = Save.cosmetic && Save.cosmetic().flame; scene.add(this.dragon.root);
+    for (let i = 0; i < 60; i++) this.dragon.update(1 / 60, { vx: 0, vy: 0, vz: 12, onGround: false, gliding: true });   // wings already spread when the picture appears
 
     this.terrain = terrain; freeze(terrain); for (const o of this.decor.children) if (!o.userData.moves) freeze(o); this.detail = new Detail(scene); this.gemMesh.sight = this.detail.sight;
 

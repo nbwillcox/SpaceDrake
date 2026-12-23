@@ -13,7 +13,7 @@ import { buildSpec } from './levelgen.js';
 import { patchMaterials } from './gfx/env.js';
 import { Post } from './gfx/post.js';
 import { Q, setQuality, setCard, affordable, stepDown, stepBack, stepUp, higher, keepStep, canvasPixels, scenePixels } from './gfx/quality.js';
-import { Pace } from './gfx/pace.js';
+import { Pace, Clock } from './gfx/pace.js';
 import { preload, manifest, prefetch, stopPrefetch, keepOnly, needsOf } from './gfx/assets.js';
 import { initSqueeze } from './gfx/squeeze.js';
 import { makeNoise } from './gfx/light.js';
@@ -89,7 +89,7 @@ const App = window.SD = {
   // (compiled for the off-screen target they are drawn to, on the driver's own threads where the browser can)
   async warm() {
     const s = App.session, t = performance.now(), mark = (n) => { if (showDbg) console.info('load', n, Math.round(performance.now() - t)); }; App.warming = true; await new Promise((r) => setTimeout(r, 30)); try { s.render(1 / 60, 1); resize(); post.sizeFor(canvas.width, canvas.height, camera); mark('update'); renderer.setRenderTarget(post.main); const p = renderer.compileAsync(s.scene, camera); renderer.setRenderTarget(null); await Promise.race([p, new Promise((r) => setTimeout(r, 15000))]); mark('shaders'); if (App.session === s) post.render(s.scene, camera, 0); } catch (e) { console.warn('warm-up', e); }
-    mark('first frame'); App.warming = false; pace.settle(); last = performance.now(); App.warmMs = Math.round(performance.now() - t);
+    mark('first frame'); App.warming = false; pace.settle(); clock.set(performance.now()); App.warmMs = Math.round(performance.now() - t);
   },
 
   // the title is a painting, so it is on screen at once; nothing heavy is loaded until a game starts
@@ -216,11 +216,11 @@ const App = window.SD = {
 };
 
 // ---------- main loop
-let last = performance.now();
+const clock = new Clock(performance.now());
 function frame(now) {
   requestAnimationFrame(frame);
-  const rawDt = (now - last) / 1000;
-  const dt = Math.min(0.1, rawDt); last = now;
+  const rawDt = clock.tick(now);
+  const dt = Math.min(0.1, rawDt);
   const inp = Input.poll();
   const s = App.session;
   adaptScale(rawDt, !!s && !App.warming && !App.busy);
@@ -313,7 +313,7 @@ async function boot() {
     App.title(true);
   }
   UI.cover(false);
-  requestAnimationFrame((n) => { last = n; frame(n); });
+  requestAnimationFrame((n) => { clock.set(n); frame(n); });
 }
 document.getElementById('hint').addEventListener('click', () => canvas.requestPointerLock && canvas.requestPointerLock());
 UI.cover(true);

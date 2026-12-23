@@ -27,7 +27,7 @@ export function hdDragon(skin = 'teal') {
   const st = { ph: 0, t: 0, sq: 0, sqv: 0, lean: 0, roll: 0, flap: 0, flapA: 0, run: 0, gal: 0, look: 0, lift: 0, tw: tail.map(() => [0, 0]), idle: 0, hy: 0, breath: 0 };
 
   function update(dt, p) {
-    dt = min(dt, 0.05); st.t += dt; const t = st.t, sp = Math.hypot(p.vx, p.vz), g = p.onGround && !p.sliding, yr = max(-8, min(8, p.yawRate || 0));
+    dt = max(0, min(dt, 0.05)); st.t += dt; const t = st.t, sp = Math.hypot(p.vx, p.vz), g = p.onGround && !p.sliding, yr = max(-8, min(8, p.yawRate || 0));
     st.run = ease(st.run, g ? min(1, sp / 5.5) : 0, 12, dt); st.gal = ease(st.gal, g && (p.charging || sp > 9.5) ? 1 : 0, 9, dt); const run = st.run, gal = st.gal;
     st.ph += dt * (g ? 5.5 + sp * (1.12 - gal * 0.22) : 3); const ph = st.ph;
     // squash and stretch on a spring

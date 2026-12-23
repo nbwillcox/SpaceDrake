@@ -67,7 +67,7 @@ export class Session {
       const por = spec.entities.find((e) => e.t === 'portal' && e.target === this.opts.fromLevel);
       if (por) { const a = por.yaw !== undefined ? por.yaw : 0; sp = [por.x + Math.sin(a) * 3.2, 0, por.z + Math.cos(a) * 3.2, a]; sp[1] = world.groundAt(sp[0], sp[2], 999, 0).y + 0.15; }
     }
-    this.player = new Player(world, sp[0], sp[1], sp[2], sp[3]);
+    this.player = new Player(world, sp[0], sp[1], sp[2], sp[3]); this.player.settle();
     this.game.checkpoint = { x: sp[0], y: sp[1], z: sp[2], yaw: sp[3] };
     this.game.safe = { ...this.game.checkpoint };
     const cos = Save.cosmetic();

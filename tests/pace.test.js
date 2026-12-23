@@ -1,6 +1,6 @@
 // Run: node tests/pace.test.js   Automatic graphics on simulated screens and graphics cards.
 const store = {}; Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } });
-const { Pace } = await import('../js/gfx/pace.js');
+const { Pace, Clock } = await import('../js/gfx/pace.js');
 const { Q, setQuality, setCard, suggest, higher, stepDown, stepBack, stepUp, keepStep } = await import('../js/gfx/quality.js');
 let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', m); };
 // share of a full High frame: fixed part and part that goes with the pixels, at 1080p (see COST in quality.js)
@@ -41,4 +41,6 @@ r = play({ gpu: 8.5, hz: () => 60, busy: (t) => (t % 4 < 0.02 ? 60 : 1) }); ok(r
 r = play({ gpu: 21, hz: () => 60, card: 0.3, secs: 300 }); ok(r.ups <= 2, 'card test too hopeful: no more than two tries upward ' + show(r));
 { const L = [1, 0.3, 0.14, 0.05].map((s) => suggest(2.07e6, s)); ok(L.join() === 'high,high,medium,low', 'card test to level: ' + L); }
 setCard('none', 0); const day = 864e5, now = Date.now; for (const k in store) delete store[k]; setQuality('auto'); stepDown(); stepDown(); keepStep(); setQuality('auto'); const same = Q.name; Date.now = () => now() + day; setQuality('auto'); ok(same === 'low' && Q.name === 'medium', 'a remembered level holds for the day, then tries one higher'); Date.now = now;
+// a level took two seconds to open: the first frames after it are stamped from before the clock was set
+{ const c = new Clock(0); c.set(5000); const d = [3000, 5000, 5016, 5010, 5033].map((n) => c.tick(n)); ok(d.every((x) => x >= 0) && d[0] === 0 && d[1] === 0 && Math.abs(d[2] - 0.016) < 1e-9, 'time never runs backwards after a load: ' + d.map((x) => x.toFixed(3))); ok(Math.abs(d.reduce((a, b) => a + b) - 0.033) < 1e-9, 'and none is counted twice'); }
 console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0);

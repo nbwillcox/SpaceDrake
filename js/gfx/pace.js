@@ -1,6 +1,15 @@
 // Decides when the picture should give up pixels or detail for speed. Pure logic (no page, no renderer), driven by
 // tests/pace.test.js. Some screens and browsers only draw 30 times a second (30 Hz TVs, battery savers): that is not
 // a slow graphics card, and turning the graphics down would not make it any faster.
+// The time between two frames, in seconds. A browser stamps a frame with the moment it was due, and after a long pause (a level
+// loading) that moment can lie before the time we last looked: seconds of negative time, which threw Cinder's wings and tail
+// about and held the game still until it was made up. Time only ever runs forward here.
+export class Clock {
+  constructor(now = 0) { this.last = now; }
+  set(now) { this.last = now; }
+  tick(now) { const dt = Math.max(0, now - this.last) / 1000; this.last = Math.max(this.last, now); return dt; }
+}
+
 export class Pace {
   constructor() { this.ms = 16; this.own = 16.7; this.seen = []; this.slowT = this.fastT = this.okT = 0; this.from = 0; this.cut = false; this.ceil = 9; this.up = 99; this.rich = 0; this.tries = 0; this.last = 0.02; this.hold = 0; }
   // nothing is being drawn (title screen): the time between frames is the display's own pace

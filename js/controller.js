@@ -42,6 +42,15 @@ export class Player {
     this.airTime = 0; this.dead = false; this.updraft = 0; this.bumpFlag = null;
   }
 
+  // set down on the ground right below, so a level opens with Cinder standing still instead of flapping down the last few centimetres
+  settle() {
+    const { x, y, z, yaw } = this, still = { mx: 0, mz: 0, jumpPressed: false, jumpHeld: false, flamePressed: false, chargePressed: false, frozen: true };
+    for (let i = 0; i < 60 && !this.onGround; i++) this.step(1 / 120, still);
+    const cx = this.x, cy = this.y, cz = this.z, box = this.groundBox, ok = this.onGround && Math.hypot(cx - x, cz - z) < 0.1;
+    this.respawn(ok ? cx : x, ok ? cy : y, ok ? cz : z, yaw); this.events.length = 0; if (ok) { this.onGround = true; this.groundBox = box; }
+    return ok;
+  }
+
   get speedH() { return Math.hypot(this.vx, this.vz); }
   get charging() { return this.chargeT > 0; }
 
