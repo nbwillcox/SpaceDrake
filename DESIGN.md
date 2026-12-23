@@ -291,3 +291,24 @@ Rules, levels and controls did not change. Everything you see, and the music, di
 
 ### Budgets
 Heaviest level about 24 MB of art before the browser cache; a model stays under 2.6 MB and 45,000 triangles. A busy view is 0.4 to 1.1 million triangles in 110 to 420 draw calls on High.
+
+## 18. The level redesign (2026-12-22)
+
+### What was wrong (tools/flow.mjs, run on the levels as they were)
+- In 19 of 23 adventure levels the exit could be reached without solving anything. The signature mechanics were side shows.
+- A jump out of a charge, turned into a glide, carried 47 m over level ground and 5.7 m up: over every gate, wall and gap in the game.
+- 16 levels started at the left edge and ran straight across (straightness 0.82 to 1.0). Every level opened with the same crate lesson.
+- In ten levels 37 to 48% of the ground was more than 12 m from anything. In eleven, a switch worked something 45 to 154 m away or out of sight.
+
+### Movement numbers every level is built on
+Best possible: 20 m over level ground, 4.5 m more per metre of drop, never 2 m up (`STRONG` in `js/reach.js`, measured by `tests/controller.test.js`). So 22 m of nothing, or a 2.2 m step, stops her. Comfortable for everyone: 9 m over level ground, 1.4 m up.
+
+### Rules (tools/validate.js fails a level that breaks one)
+1. **The way out is earned.** At least three locks stand between the start and the exit, and even a perfect jumper cannot get round any of them.
+2. **The signature is the way through**, not a side show: taught where nothing can go wrong, then tested, then twisted.
+3. **See the lock before the key.** A trigger's effect is within 45 m and in sight.
+4. **No walking back.** A side arm ends in a drop, a lift or a door back to where it began.
+5. **No two levels of a realm share a shape**, and none is a straight line (straightness 0.75 or less).
+6. **No empty ground.** At most 25% of it is more than 12 m from anything; never more than 22 m of the main road with nothing to do.
+7. **Later is higher.** The road climbs, so gliding always leads back to places already opened, never forward.
+8. The crate-and-steel lesson is told once, in the first level. Every other level opens with its own idea.

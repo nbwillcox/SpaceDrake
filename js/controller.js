@@ -9,7 +9,10 @@ export const P = {
   glideFall: -2.1, glideSpeed: 9.5, glideRate: 4, glideMinVy: 3,
   // charge: runs for as long as the button is held. chargeMin = shortest dash from a tap, chargeEase = ease-out on release,
   // chargeAirTime = longest a charge lasts off the ground (then momentum carries), chargeTime kept as an alias for old callers.
-  chargeSpeed: 19, chargeMin: 0.25, chargeEase: 0.06, chargeAirTime: 0.675, chargeTime: 0.675, chargeTurn: 2.2, chargeCool: 0.3, chargeAirGrav: 0.3, carryTime: 1.1,
+  // chargeJumpV: a jump out of a charge is long and flat, not high. Together with chargeAirTime, chargeAirGrav and glideCarry it
+  // sets the furthest Cinder can ever get over level ground (tests/controller.test.js measures it: about 19 m). Every gap and
+  // wall in the levels is built against that number, so change it only together with STRONG in reach.js.
+  chargeSpeed: 19, chargeMin: 0.25, chargeEase: 0.06, chargeAirTime: 0.45, chargeTime: 0.45, chargeTurn: 2.2, chargeCool: 0.3, chargeAirGrav: 0.5, chargeJumpV: 7.4, chargeAirV: 1.5, glideCarry: 3.2, carryTime: 1.1,
   flameTime: 0.28, flameCool: 0.28, flameSlow: 0.85,
   stepUp: 0.5, snapDown: 0.45, walkN: 0.64, slideSpeed: 9,
   bumpTime: 0.35, margin: 0.4,
@@ -71,7 +74,7 @@ export class Player {
       this.chargeT = P.chargeMin; this.chargeAir = 0; this.chargeDur = 0;
       this.chargeYaw = hasIn ? Math.atan2(mx, mz) : this.yaw;
       this.gliding = false;
-      this.events.push({ type: 'charge' });
+      if (!this.onGround) this.vy = Math.min(this.vy, P.chargeAirV); this.events.push({ type: 'charge' });
     }
     // press = instant flame; holding the button keeps breathing the moment the cooldown ends
     if ((inp.flamePressed || inp.flameHeld) && !inp.frozen && this.flameCool <= 0 && this.chargeT <= 0) {
@@ -115,7 +118,7 @@ export class Player {
       } else if (this.gliding) {
         if (hasIn) { tx = mx * P.glideSpeed; tz = mz * P.glideSpeed; }
         else { tx = Math.sin(this.yaw) * P.glideSpeed * 0.55; tz = Math.cos(this.yaw) * P.glideSpeed * 0.55; }
-        rate = this.carryT > 0 ? 1.1 : P.glideRate;
+        rate = this.carryT > 0 ? P.glideCarry : P.glideRate;
       } else {
         tx = mx * P.runSpeed * slow; tz = mz * P.runSpeed * slow;
         rate = this.carryT > 0 ? 1.0 : P.airRate;
@@ -132,7 +135,7 @@ export class Player {
 
     // ---- jump / glide
     if (this.jumpBuf > 0 && (this.onGround || this.coyote > 0) && !this.sliding && !inp.frozen) {
-      this.vy = P.jumpV; this.onGround = false; this.coyote = 0; this.jumpBuf = 0;
+      this.vy = this.chargeT > 0 ? P.chargeJumpV : P.jumpV; this.onGround = false; this.coyote = 0; this.jumpBuf = 0;
       this.jumping = true; this.groundBox = null;
       this.events.push({ type: 'jump' });
     } else if (inp.jumpPressed && !this.onGround && this.coyote <= 0 && this.vy < P.glideMinVy && !this.gliding && !inp.frozen) {

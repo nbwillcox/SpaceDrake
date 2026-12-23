@@ -16,7 +16,7 @@ import { makeWorld, flood } from '../js/levelfill.js';
 import { World, buildHeights } from '../js/collide.js';
 import { Player } from '../js/controller.js';
 import { Bot } from '../js/bot.js';
-import { Reach } from '../js/reach.js';
+import { Reach, STRONG } from '../js/reach.js';
 import { Groups } from '../js/rules.js';
 import { DRAGON } from '../js/dragons.js';
 
@@ -62,8 +62,8 @@ export function solve(spec, world, opts = {}) {
     const nd = (k) => { const q = spec.nodes[k]; return [q.x, q.z, q.h]; };
     // jumps and bridges are proven by the bot below, so the solve may trust them. Rides (ferries, wheels) are NOT
     // trusted: the solve has to find its own way across on the moving platforms.
-    const links = spec.links.filter((l) => (l.type === 'gap' || l.type === 'bridge' || l.type === 'walk') && !l.ride && !l.solve && (!l.needs || firedG.has(l.needs))).map((l) => ({ a: nd(l.a), b: nd(l.b), oneWay: l.oneWay }));
-    R = new Reach(spec, world, { boxes, liquidY, links, springs: [...present].filter((e) => e.t === 'spring').map((e) => ({ x: e.x, z: e.z, y: yOf.get(e), power: e.power || 19 })), vents: [...present].filter((e) => e.t === 'vent' && !e.pulse || e.t === 'vent').map((e) => ({ x: e.x, z: e.z, y: yOf.get(e), h: e.h || 12 })) });
+    const links = opts.strong ? [] : spec.links.filter((l) => (l.type === 'gap' || l.type === 'bridge' || l.type === 'walk') && !l.ride && !l.solve && (!l.needs || firedG.has(l.needs))).map((l) => ({ a: nd(l.a), b: nd(l.b), oneWay: l.oneWay }));
+    R = new Reach(spec, world, { cap: opts.strong ? STRONG : undefined, boxes, liquidY, links, springs: [...present].filter((e) => e.t === 'spring').map((e) => ({ x: e.x, z: e.z, y: yOf.get(e), power: e.power || 19 })), vents: [...present].filter((e) => e.t === 'vent' && !e.pulse || e.t === 'vent').map((e) => ({ x: e.x, z: e.z, y: yOf.get(e), h: e.h || 12 })) });
     F = R.flood([[spec.spawn[0], spec.spawn[2]]]);
     return boxes;
   };

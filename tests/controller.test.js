@@ -41,6 +41,17 @@ function run(p, secs, f) {
   ok(maxT < 0.7 * maxY && maxT > 0.15, `tap jump is shorter (${maxT.toFixed(2)})`);
 }
 
+// --- the furthest and highest she can get, over every timing of jump, charge and glide. All gaps and walls in the levels are
+// built against these numbers (STRONG in js/reach.js): a level may count on 22 m or a 2.2 m step stopping her
+{
+  const w = new World({ n: 160, cs: 1, heights: buildHeights(160, 1, (x) => (x < 60 ? 20 : -60)), boxes: [], killY: -90 }); let far = 0, high = 0, drop5 = 0;
+  for (const mode of ['walk', 'ground', 'air']) for (const edge of [59.2, 59.9, 60.3]) for (const gAt of [0.1, 0.25, 0.4, 0.55, 0.75, 1.0]) for (const cAt of mode === 'air' ? [0.05, 0.2, 0.35] : [0]) {
+    const p = new Player(w, mode === 'ground' ? 40 : 50, 20.1, 80, Math.PI / 2); let t = 0, tj = -1, g = false, c = false;
+    for (let i = 0; i < 900 && p.y > 12; i++) { let jp = false, cp = mode === 'ground' && i === 12; if (tj < 0 && p.x > edge) { jp = true; tj = t; } const a = tj < 0 ? -1 : t - tj; if (mode === 'air' && !c && a >= cAt) { cp = true; c = true; } if (!g && a >= gAt) { jp = true; g = true; } p.step(DT, Object.assign({}, NONE, { mx: 1, jumpPressed: jp, jumpHeld: tj >= 0, chargePressed: cp, chargeHeld: (mode === 'ground' || c) && !g })); t += DT; if (tj >= 0) { high = Math.max(high, p.y - 20); if (p.y >= 20) far = Math.max(far, p.x - 60); if (p.y >= 15) drop5 = Math.max(drop5, p.x - 60); } }
+  }
+  ok(far > 17 && far < 20.6, `best jump over level ground: ${far.toFixed(1)} m`); ok(high < 2.05, `never higher than ${high.toFixed(2)} m`); ok(drop5 < 43.5, `with a 5 m drop: ${drop5.toFixed(1)} m`);
+}
+
 // --- coyote time: jump allowed just after walking off a ledge
 {
   const w = mk((x) => (x < 32 ? 3 : 0));

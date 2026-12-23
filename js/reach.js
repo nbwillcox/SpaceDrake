@@ -13,12 +13,15 @@
 import { P } from './controller.js';
 
 export const CAP = { jumpUp: 1.7, apex: 2.0, run: 2.8, glide: 4.5, safety: 0.8, max: 30, hop: 3.3, hopUp: 1.5 };
+// The other way round: everything the best player could do, with a little to spare. Used to prove that a lock cannot be skipped.
+// Over level ground a charged jump and a glide carry 20 m; 4.5 m more for every metre of drop; nothing gets her 2 m up.
+export const STRONG = { jumpUp: 2.1, max: 44, hop: 5, hopUp: 1.9, strong: true };
 const MAXL = 5;
 
 export class Reach {
   // o: { boxes (active collision boxes), liquidY, springs:[{x,z,y,power}], vents:[{x,z,y,h}] }
   constructor(spec, world, o = {}) {
-    const n = this.n = spec.n, cs = this.cs = spec.cs, N = n * n;
+    const n = this.n = spec.n, cs = this.cs = spec.cs, N = n * n, CP = this.cap = Object.assign({}, CAP, o.cap);
     this.size = spec.size;
     const liq = o.liquidY === undefined ? (spec.liquid ? spec.liquid.y : -1e9) : o.liquidY;
     this.cnt = new Uint8Array(N); this.H = new Float32Array(N * MAXL); this.T = new Float32Array(N); this.O = new Float32Array(N);
@@ -65,10 +68,10 @@ export class Reach {
     this.tele = new Map(); this.teleBack = new Map();
     for (const l of o.links || []) { const a = baseNode(l.a[0], l.a[1], l.a[2]), b = baseNode(l.b[0], l.b[1], l.b[2]); if (a < 0 || b < 0) continue; const link = (u, v) => { (this.tele.get(u) || this.tele.set(u, []).get(u)).push(v); (this.teleBack.get(v) || this.teleBack.set(v, []).get(v)).push(u); }; link(a, b); if (!l.oneWay) link(b, a); }
     // offsets for long edges, nearest first
-    const R = CAP.max; this.offs = [];
+    const R = CP.max; this.offs = [];
     for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) { const d = Math.hypot(di, dj) * cs; if (d > 1.5 && d <= R) this.offs.push([di, dj, d]); }
     this.offs.sort((a, b) => a[2] - b[2]);
-    this.hops = this.offs.filter((o2) => o2[2] <= CAP.hop);
+    this.hops = this.offs.filter((o2) => o2[2] <= CP.hop);
   }
   // does a move between surfaces u and v fit under whatever roof is over either of them?
   _fits(u, v) { const top = Math.max(this.H[u], this.H[v]) + 0.9; return top <= this.C[u] && top <= this.C[v]; }
@@ -89,6 +92,7 @@ export class Reach {
   }
   // can a jump+glide (or a launch to `apexH`) carry from height h at distance d to a surface at h2?
   _far(h, h2, d, apexH) {
+    if (this.cap.strong) { const e = h2 - (apexH === undefined ? h : apexH); return apexH === undefined ? e <= 1.9 && d <= Math.min(this.cap.max, 20.5 - (e > 0 ? 6 : 4.6) * e) : e <= 0.5 && d <= Math.min(this.cap.max, 14 - 4.6 * e); }
     if (apexH !== undefined) return h2 <= apexH - 0.4 && d <= Math.min(CAP.max, 1 + CAP.safety * CAP.glide * (apexH - h2));
     const dh = h2 - h; return dh <= 1.4 && d <= Math.min(CAP.max, CAP.safety * (CAP.run + CAP.glide * (CAP.apex - dh)));
   }
@@ -96,7 +100,7 @@ export class Reach {
     const n = this.n, c = (u / MAXL) | 0, h = this.H[u];
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       if (!di && !dj) continue; const c2 = c + dj * n + di; let best = -1e9;
-      for (let k = 0; k < this.cnt[c2]; k++) { const h2 = this.H[c2 * MAXL + k]; if (h2 <= h + CAP.jumpUp && h2 > best) best = h2; }
+      for (let k = 0; k < this.cnt[c2]; k++) { const h2 = this.H[c2 * MAXL + k]; if (h2 <= h + this.cap.jumpUp && h2 > best) best = h2; }
       if (best < h - 0.6) return true;
     }
     return false;
@@ -114,14 +118,14 @@ export class Reach {
       const u = q.pop(), c = (u / MAXL) | 0, h = H[u]; cur = u;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue; const c2 = c + dj * n + di;
-        for (let k = 0; k < cnt[c2]; k++) { const v = c2 * MAXL + k; if (!F[v] && H[v] - h <= (sl[v] ? 0.3 : sl[u] ? 0.1 : CAP.jumpUp) && this._fits(u, v)) push(v); }
+        for (let k = 0; k < cnt[c2]; k++) { const v = c2 * MAXL + k; if (!F[v] && H[v] - h <= (sl[v] ? 0.3 : sl[u] ? 0.1 : this.cap.jumpUp) && this._fits(u, v)) push(v); }
       }
       if (sl[u]) continue;     // sliding: no jumping, no gliding, only down
       const tl = this.tele.get(u); if (tl) for (const v of tl) push(v);
       for (const [di, dj, d] of this.hops) {
         const i = (c % n) + di, j = ((c / n) | 0) + dj; if (i < 1 || j < 1 || i >= n - 1 || j >= n - 1) continue;
         const c2 = j * n + i;
-        for (let k = 0; k < cnt[c2]; k++) { const v = c2 * MAXL + k; if (!F[v] && !sl[v] && H[v] - h <= CAP.hopUp && this._fits(u, v) && this._clear(c, c2, Math.max(h, H[v]) + 1.9, H[v], d, 0.01, h)) push(v); }
+        for (let k = 0; k < cnt[c2]; k++) { const v = c2 * MAXL + k; if (!F[v] && !sl[v] && H[v] - h <= this.cap.hopUp && this._fits(u, v) && this._clear(c, c2, Math.max(h, H[v]) + 1.9, H[v], d, 0.01, h)) push(v); }
       }
       const apexH = this.boost.get(u), tk = this._takeoff(u);
       if (tk) this.tk[u] = 1;
@@ -153,11 +157,11 @@ export class Reach {
       for (const [di, dj, d] of this.hops) {
         const i = i0 + di, j = j0 + dj; if (i < 1 || j < 1 || i >= n - 1 || j >= n - 1) continue;
         const c1 = j * n + i;
-        for (let k = 0; k < cnt[c1]; k++) { const u = c1 * MAXL + k; if (F[u] && !B[u] && !sl[u] && !sl[v] && h2 - H[u] <= CAP.hopUp && this._fits(u, v) && this._clear(c1, c, Math.max(h2, H[u]) + 1.9, h2, d, 0.01, H[u])) push(u); }
+        for (let k = 0; k < cnt[c1]; k++) { const u = c1 * MAXL + k; if (F[u] && !B[u] && !sl[u] && !sl[v] && h2 - H[u] <= this.cap.hopUp && this._fits(u, v) && this._clear(c1, c, Math.max(h2, H[u]) + 1.9, h2, d, 0.01, H[u])) push(u); }
       }
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue; const c1 = c + dj * n + di;
-        for (let k = 0; k < cnt[c1]; k++) { const u = c1 * MAXL + k; if (F[u] && !B[u] && h2 - H[u] <= (sl[v] ? 0.3 : sl[u] ? 0.1 : CAP.jumpUp) && this._fits(u, v)) push(u); }
+        for (let k = 0; k < cnt[c1]; k++) { const u = c1 * MAXL + k; if (F[u] && !B[u] && h2 - H[u] <= (sl[v] ? 0.3 : sl[u] ? 0.1 : this.cap.jumpUp) && this._fits(u, v)) push(u); }
       }
       if (sl[v] || this.C[v] < 1e8) continue;     // nothing jumps or glides onto a slide, or in under a roof
       for (const [di, dj, d] of this.offs) {
