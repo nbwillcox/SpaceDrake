@@ -9,6 +9,7 @@ export const U = {
   uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.4) }, uFogSun: { value: new THREE.Color(1, 0.9, 0.7) }, uFogSunAmt: { value: 0.4 },
   uFogH: { value: new THREE.Vector3(0, 0.0, 14) },   // base height, extra density near it, fall-off (m)
   uWind: { value: new THREE.Vector3(1, 0, 0.35) }, uPlayer: { value: new THREE.Vector3(0, -99, 0) }, uRim: { value: new THREE.Color(0.35, 0.45, 0.6) },
+  uPix: { value: 0.0015 },   // size of one drawn pixel one metre from the camera
 };
 
 let patched = false;
@@ -69,9 +70,9 @@ export class Env {
     this.hemi = new THREE.HemisphereLight(L.hemiSky, L.hemiGround, L.hemi); scene.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight(L.sun, L.sunI); sun.position.copy(dir).multiplyScalar(60); scene.add(sun, sun.target);
     const sh = Q.shadow;
+    this.flight = !!opts.flight;
     if (sh) {
-      const R = this.shR = opts.flight ? 60 : Q.shadowDist; sun.castShadow = true; const c = sun.shadow.camera; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 190;
-      sun.shadow.mapSize.set(sh, sh); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2.2; sun.shadow.intensity = L.shadowI === undefined ? 0.92 : L.shadowI;
+      sun.castShadow = true; this.regrade(); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2.2; sun.shadow.intensity = L.shadowI === undefined ? 0.92 : L.shadowI;
     }
     // sky
     const pano = tex('sky_' + (LOOK_OF[world] || 'mossgate'));
@@ -85,6 +86,13 @@ export class Env {
     scene.environment = this.envRT.texture; scene.environmentIntensity = L.env === undefined ? 0.7 : L.env;
     this._t = new THREE.Vector3(); this.dark = !!opts.dark;
     if (this.dark) { this.hemi.intensity *= 0.55; sun.intensity *= 0.45; scene.environmentIntensity *= 0.6; }
+  }
+
+  // shadow size and reach for the current graphics level (also when it changes in the middle of a level)
+  regrade() {
+    const s = this.sun.shadow, c = s.camera, R = this.shR = this.flight ? 60 : Q.shadowDist; if (!this.sun.castShadow) return;
+    c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 190; c.updateProjectionMatrix(); if (s.mapSize.x === Q.shadow) return;
+    s.mapSize.set(Q.shadow, Q.shadow); if (s.map) { s.map.dispose(); s.map = null; }
   }
 
   // keep the shadow map centred just ahead of the camera, snapped to whole texels so shadows never crawl

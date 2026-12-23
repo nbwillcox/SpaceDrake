@@ -33,7 +33,8 @@ export function hdDecor(spec, theme, look) {
   }
   let n = 0;
   group.userData.update = (t) => { for (const a of anims) a(t); };
-  group.userData.view = (cam) => { const force = n++ < 2; for (const f of fields) f.view(cam, force || (n + f.k) % 5 === 0); };
+  group.userData.view = (cam, hero) => { const force = n++ < 2; for (const f of fields) f.view(cam, force || (n + f.k) % 5 === 0, hero); };
+  group.userData.regrade = () => { for (const f of fields) f.grade(); };
   group.userData.lights = lights;
   return group;
 }
@@ -43,7 +44,7 @@ function poolMat() {
   if (!poolM) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 2, 64, 64, 62); g.addColorStop(0, 'rgba(255,190,110,.9)'); g.addColorStop(0.35, 'rgba(255,165,80,.45)'); g.addColorStop(1, 'rgba(255,140,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true; poolM = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }); poolM.userData.keep = true; }
   return poolM;
 }
-let fk = 0;
+let fk = 0; const GHOSTS = 12;   // see-through plants of one kind at a time (the size of uFade in mat.js)
 class Field {
   constructor(group, id, list, look) {
     this.k = fk++ % 5; const M = model(id), o = Object.assign({}, FOLIAGE[id]); const tint = look.tint && look.tint[id]; if (tint) o.tint = tint; if (look.plantGlow && !o.glow) o.glow = 2.2;
@@ -51,13 +52,38 @@ class Field {
     this.near = new THREE.InstancedMesh(p0.geo, mat, n); this.far = new THREE.InstancedMesh(p1.geo, mat, n); this.near.castShadow = true; this.near.receiveShadow = this.far.receiveShadow = true; this.far.castShadow = false; this.small = !!FAR[id];
     if (this.small) this.near.castShadow = Q.name === 'high';
     for (const m of [this.near, this.far]) { m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(m); m.setColorAt(0, new THREE.Color(1, 1, 1)); }
+    // plants that stand between the camera and Cinder are drawn apart, see-through: first their depth, then their colour
+    // once, so only the front leaves show and nothing looks grainy
+    if (o.wind) {
+      this.gd = new THREE.InstancedMesh(p0.geo, pbr(p0.mat, Object.assign({}, o, { ghost: 'depth' })), GHOSTS); this.gc = new THREE.InstancedMesh(p0.geo, pbr(p0.mat, Object.assign({}, o, { ghost: 'colour' })), GHOSTS);
+      this.gd.setColorAt(0, new THREE.Color(1, 1, 1)); this.gc.instanceMatrix = this.gd.instanceMatrix; this.gc.instanceColor = this.gd.instanceColor; this.gd.castShadow = this.near.castShadow; this.gc.receiveShadow = true;
+      for (const m of [this.gd, this.gc]) { m.frustumCulled = false; m.count = 0; m.visible = false; group.add(m); } this.gd.renderOrder = 960; this.gc.renderOrder = 961; this.act = 0; this.t0 = 0;
+    }
+    if (!p0.geo.boundingBox) p0.geo.computeBoundingBox(); const bb = p0.geo.boundingBox, bw = (bb.max.x - bb.min.x + bb.max.z - bb.min.z) / 4;
     const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), r = p0.geo.boundingSphere.radius, cy = p0.geo.boundingSphere.center.y;
-    this.it = list.map((d) => { q.setFromAxisAngle(up, d.ry); P.set(d.x, d.y - 0.06, d.z); S.set(d.s * (0.92 + d.v * 0.16), d.s * (0.9 + d.v * 0.25), d.s * (0.92 + d.v * 0.16)); const w = (d.v * 7.13) % 1; return { m: new THREE.Matrix4().compose(P, q, S), x: d.x, y: d.y + cy * d.s, z: d.z, r: r * d.s * 1.2, c: new THREE.Color().setRGB(0.88 + w * 0.2, 0.9 + d.v * 0.16, 0.86 + (1 - w) * 0.18) }; });
-    this.maxD = (FAR[id] || 190) * Q.cull; this.lodD = (this.small ? 18 : 34) * Q.cull; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.sp = new THREE.Sphere();
+    this.it = list.map((d) => { q.setFromAxisAngle(up, d.ry); P.set(d.x, d.y - 0.06, d.z); S.set(d.s * (0.92 + d.v * 0.16), d.s * (0.9 + d.v * 0.25), d.s * (0.92 + d.v * 0.16)); const w = (d.v * 7.13) % 1; return { f: 0, w: bw * S.x, y0: P.y, y1: P.y + bb.max.y * S.y, m: new THREE.Matrix4().compose(P, q, S), x: d.x, y: d.y + cy * d.s, z: d.z, r: r * d.s * 1.2, c: new THREE.Color().setRGB(0.88 + w * 0.2, 0.9 + d.v * 0.16, 0.86 + (1 - w) * 0.18) }; });
+    this.id = id; this.grade(); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.sp = new THREE.Sphere();
   }
-  view(cam, now) {
+  grade() { this.maxD = (FAR[this.id] || 190) * Q.cull; this.lodD = (this.small ? 18 : 34) * Q.cull; }
+  // which plants hide Cinder (or swallow the camera)? Fades them in and out; true when the solid set changed
+  ghosts(c, p) {
+    const now = performance.now(), k = 1 - Math.exp(-Math.min(0.1, (now - this.t0) / 1000) * 10); this.t0 = now;
+    const ax = p.x - c.x, ay = p.y + 0.7 - c.y, az = p.z - c.z, L = ax * ax + az * az, fade = [this.gd.material.userData.u.uFade.value, this.gc.material.userData.u.uFade.value]; let n = 0, changed = false;
+    for (const t of this.it) {
+      const dx = t.x - c.x, dz = t.z - c.z; if (!t.f && dx * dx + dz * dz > 900) continue;
+      const u = L > 0.01 && L < 900 ? Math.min(1, Math.max(0, (dx * ax + dz * az) / L)) : 0, ex = dx - ax * u, ez = dz - az * u, y = c.y + ay * u, tall = t.y1 - t.y0;
+      const r = tall > 2.5 && y < t.y0 + tall * 0.3 ? t.w * 0.3 + 0.3 : t.w * 0.9 + 0.2, want = u < 0.93 && y > t.y0 - 0.3 && y < t.y1 + 0.4 && ex * ex + ez * ez < r * r ? 1 : 0;
+      if (want !== t.f) { if (!t.f) { if (this.act >= GHOSTS) continue; this.act++; changed = true; } t.f += (want - t.f) * k; if (Math.abs(want - t.f) < 0.02) t.f = want; if (!t.f) { this.act--; changed = true; } }
+      if (t.f) { this.gd.setMatrixAt(n, t.m); this.gd.setColorAt(n, t.c); fade[0][n] = fade[1][n] = 1 - 0.8 * t.f; n++; }
+    }
+    this.gd.count = this.gc.count = n; this.gd.visible = this.gc.visible = n > 0; if (n) this.gd.instanceMatrix.needsUpdate = this.gd.instanceColor.needsUpdate = true;
+    return changed;
+  }
+  view(cam, now, hero) {
+    if (this.gd && hero && this.ghosts(cam.position, hero)) now = true;
     if (!now) return; const c = cam.position; this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let a = 0, b = 0;
     for (const t of this.it) {
+      if (t.f) continue;
       const d = Math.hypot(t.x - c.x, t.y - c.y, t.z - c.z); if (d - t.r > this.maxD) continue; this.sp.center.set(t.x, t.y, t.z); this.sp.radius = t.r + 4; const near = d < this.lodD;
       // close trees stay in even when just off screen: their shadows reach into view
       if (!(near && d < 26) && !this.fr.intersectsSphere(this.sp)) continue;

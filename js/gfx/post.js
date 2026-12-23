@@ -1,6 +1,7 @@
 // HDR frame: scene -> half-float target -> ambient occlusion, sun shafts, bloom -> tone map, colour grade, vignette.
 // Every stage can be switched off by the quality level; with everything off the scene is drawn straight to the screen.
 import * as THREE from 'three';
+import { U } from './env.js';
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const tri = new THREE.BufferGeometry();
@@ -57,7 +58,7 @@ void main(){ vec2 st = (sun - vUv) / 22.0 * 0.75, uv = vUv + st * h(gl_FragCoord
   float fall = smoothstep(1.15, 0.1, distance(vUv, sun));
   gl_FragColor = vec4(c / tw * fall * amt, 1.0); }`;
 const FINAL = `varying vec2 vUv; uniform sampler2D tex; uniform sampler2D bloom; uniform sampler2D ao; uniform sampler2D rays;
-uniform float exposure, bloomAmt, vig, sat, con, time, aoAmt, hurt, speed; uniform vec3 lift, gain, rayCol; uniform vec2 px;
+uniform float exposure, bloomAmt, vig, sat, con, aoAmt, hurt, speed, sharp; uniform vec3 lift, gain, rayCol; uniform vec2 px, rpx;
 // Khronos PBR Neutral: keeps the painted colours saturated and only rolls off the highlights, with a soft shoulder of our own
 vec3 tone(vec3 c){ float x = min(c.r, min(c.g, c.b)), off = x < 0.08 ? x - 6.25 * x * x : 0.04; c -= off; float p = max(c.r, max(c.g, c.b)); if (p < 0.62) return c; float d = 1.0 - 0.62, np = 1.0 - d * d / (p + d - 0.62); c *= np / p; return mix(c, vec3(np), 1.0 - 1.0 / (0.12 * (p - np) + 1.0)); }
 vec3 get(vec2 uv){
@@ -74,16 +75,24 @@ vec3 get(vec2 uv){
   return texture2D(tex, uv).rgb;
 #endif
 }
+float mx3(vec3 c){ return max(c.r, max(c.g, c.b)); } float mn3(vec3 c){ return min(c.r, min(c.g, c.b)); }
+vec3 sq(vec3 c){ c = clamp(c, 0.0, 30.0); return c / (1.0 + mx3(c)); }
 void main(){
   vec2 c = vUv - 0.5; float r2 = dot(c, c);
   vec3 col = min(get(vUv), 30.0);
+  // contrast-adaptive sharpening: crisp edges, limited by the neighbours so it never rings or lifts noise
+  if (sharp > 0.0) {
+    vec3 m = sq(col), a = sq(texture2D(tex, vUv + vec2(px.x, 0.)).rgb), b = sq(texture2D(tex, vUv - vec2(px.x, 0.)).rgb), d = sq(texture2D(tex, vUv + vec2(0., px.y)).rgb), e = sq(texture2D(tex, vUv - vec2(0., px.y)).rgb);
+    vec3 lo = min(min(a, b), min(d, e)), hi = max(max(a, b), max(d, e)), k0 = min(lo, m) / (4.0 * hi + 1e-4), k1 = (1.0 - max(hi, m)) / (4.0 * lo - 4.0 - 1e-4);
+    float k = clamp(mx3(max(-k0, k1)), -0.1875, 0.0) * sharp; m = clamp((k * (a + b + d + e) + m) / (4.0 * k + 1.0), 0.0, 0.967); col = m / (1.0 - mx3(m));
+  }
   // a trace of colour separation toward the edges while charging
   if (speed > 0.01) { vec2 o = c * r2 * 0.035 * speed; col.r = mix(col.r, texture2D(tex, vUv + o).r, 0.8); col.b = mix(col.b, texture2D(tex, vUv - o).b, 0.8); }
 #ifdef USE_AO
   float a = texture2D(ao, vUv).r; float lum = dot(col, vec3(0.3, 0.6, 0.1)); col *= mix(vec3(1.0), vec3(a, a, mix(a, 1.0, 0.12)), aoAmt * smoothstep(3.0, 0.4, lum));
 #endif
 #ifdef USE_RAYS
-  col += texture2D(rays, vUv).rgb * rayCol;
+  col += (texture2D(rays, vUv + rpx).rgb + texture2D(rays, vUv - rpx).rgb + texture2D(rays, vUv + vec2(rpx.x, -rpx.y)).rgb + texture2D(rays, vUv + vec2(-rpx.x, rpx.y)).rgb) * 0.25 * rayCol;   // four soft taps: smooth shafts
 #endif
 #ifdef USE_BLOOM
   col += texture2D(bloom, vUv).rgb * bloomAmt;
@@ -96,7 +105,7 @@ void main(){
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722)); col = mix(vec3(l), col, sat);
   col *= 1.0 - vig * smoothstep(0.12, 0.62, r2);
   col = mix(col, vec3(0.75, 0.06, 0.05), hurt * smoothstep(0.08, 0.5, r2));
-  col += (fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;   // under one step of colour: stops banding in the sky, cannot be seen
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 
@@ -104,19 +113,19 @@ export class Post {
   constructor(renderer) {
     this.r = renderer; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(tri, null); this.quad.frustumCulled = false; this.sc = new THREE.Scene(); this.sc.add(this.quad);
-    this.o = { msaa: 4, bloom: true, ao: true, rays: true, fxaa: false };
+    this.o = { msaa: 4, bloom: true, ao: true, rays: true, fxaa: false, sharp: 0.3 }; this.scale = 1;
     const N = null, v2 = () => new THREE.Vector2();
     this.mDown = pass(DOWN, { tex: { value: N }, px: { value: v2() }, first: { value: 0 }, knee: { value: 0.9 } });
     this.mUp = pass(UP, { tex: { value: N }, add: { value: N }, px: { value: v2() }, w: { value: 0.8 } });
     this.mAO = pass(AO, { depth: { value: N }, invProj: { value: new THREE.Matrix4() }, proj: { value: new THREE.Matrix4() }, px: { value: v2() }, radius: { value: 0.75 } });
     this.mBlur = pass(AOBLUR, { tex: { value: N }, dir: { value: v2() } });
     this.mRays = pass(RAYS, { tex: { value: N }, depth: { value: N }, sun: { value: v2() }, amt: { value: 0 } });
-    this.mFinal = pass(FINAL, { tex: { value: N }, bloom: { value: N }, ao: { value: N }, rays: { value: N }, exposure: { value: 1 }, bloomAmt: { value: 0.55 }, vig: { value: 0.35 }, sat: { value: 1.1 }, con: { value: 1.08 }, time: { value: 0 }, aoAmt: { value: 0.9 }, hurt: { value: 0 }, speed: { value: 0 },
+    this.mFinal = pass(FINAL, { tex: { value: N }, bloom: { value: N }, ao: { value: N }, rays: { value: N }, exposure: { value: 1 }, bloomAmt: { value: 0.55 }, vig: { value: 0.35 }, sat: { value: 1.1 }, con: { value: 1.08 }, sharp: { value: 0.3 }, rpx: { value: v2() }, aoAmt: { value: 0.9 }, hurt: { value: 0 }, speed: { value: 0 },
       lift: { value: new THREE.Vector3() }, gain: { value: new THREE.Vector3(1, 1, 1) }, rayCol: { value: new THREE.Vector3(1, 0.9, 0.7) }, px: { value: v2() } });
-    this.sunDir = new THREE.Vector3(0.5, 0.7, 0.4); this._v = new THREE.Vector3(); this.w = this.h = 0;
+    this.sunDir = new THREE.Vector3(0.5, 0.7, 0.4); this._v = new THREE.Vector3(); this.w = this.h = 0; this.key = '';
   }
 
-  set(o) { Object.assign(this.o, o); this.w = 0; const d = this.mFinal.defines; for (const [k, n] of [['bloom', 'USE_BLOOM'], ['ao', 'USE_AO'], ['rays', 'USE_RAYS'], ['fxaa', 'USE_FXAA']]) { if (this.o[k]) d[n] = 1; else delete d[n]; } this.mFinal.needsUpdate = true; }
+  set(o) { Object.assign(this.o, o); this.key = ''; const d = this.mFinal.defines; for (const [k, n] of [['bloom', 'USE_BLOOM'], ['ao', 'USE_AO'], ['rays', 'USE_RAYS'], ['fxaa', 'USE_FXAA']]) { if (this.o[k]) d[n] = 1; else delete d[n]; } this.mFinal.needsUpdate = true; }
 
   // look: { exposure, bloom, vig, sat, con, lift:[r,g,b], gain:[r,g,b], ray:[r,g,b], rays }
   look(l = {}) {
@@ -127,9 +136,10 @@ export class Post {
     this.mDown.uniforms.knee.value = l.knee === undefined ? 0.9 : l.knee;
   }
 
-  _size(w, h) {
-    if (w === this.w && h === this.h) return;
-    this.w = w; this.h = h; this._free();
+  // cw, ch: the canvas. The scene itself is drawn at 'scale' times that
+  _size(cw, ch) {
+    const w = Math.max(1, Math.round(cw * this.scale)), h = Math.max(1, Math.round(ch * this.scale)), key = w + 'x' + h; if (key === this.key) return;
+    this.key = key; this.w = w; this.h = h; this._free();
     const H = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false };
     const rt = (a, b, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), Object.assign({}, H, o));
     this.main = rt(w, h, { depthBuffer: true, samples: this.o.msaa || 0 });
@@ -142,8 +152,8 @@ export class Post {
 
   _draw(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.sc, this.cam); }
 
-  render(scene, camera, time = 0) {
-    const r = this.r, cv = r.domElement; this._size(cv.width, cv.height);
+  render(scene, camera) {
+    const r = this.r, cv = r.domElement; this._size(cv.width, cv.height); U.uPix.value = 2 * Math.tan(camera.fov * Math.PI / 360) / this.h;
     const auto = r.autoClear; r.setRenderTarget(this.main); r.clear(); r.render(scene, camera);
     r.shadowMap.autoUpdate = false; r.autoClear = false;
     const src = this.main.texture, u = this.mFinal.uniforms;
@@ -158,7 +168,7 @@ export class Post {
       const v = this._v.copy(this.sunDir).multiplyScalar(1000).add(camera.position), front = this._v.clone().sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3())) > 0; v.project(camera);
       const q = this.mRays.uniforms, off = Math.max(Math.abs(v.x), Math.abs(v.y)), k = front ? Math.max(0, 1 - Math.max(0, off - 0.7) / 0.9) : 0;
       q.amt.value = k * this.rayAmt; q.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5); q.tex.value = src; q.depth.value = this.main.depthTexture;
-      this._draw(this.mRays, this.ray); u.rays.value = this.ray.texture;
+      this._draw(this.mRays, this.ray); u.rays.value = this.ray.texture; u.rpx.value.set(1 / this.ray.width, 1 / this.ray.height);
     }
     if (this.o.bloom) {
       const d = this.mDown.uniforms; let t = src, tw = this.w, th = this.h;
@@ -167,7 +177,7 @@ export class Post {
       for (let i = this.dn.length - 1; i > 0; i--) { const g = this.up[i - 1]; p.tex.value = t; p.add.value = this.dn[i - 1].texture; p.px.value.set(1 / this.dn[i].width, 1 / this.dn[i].height); this._draw(this.mUp, g); t = g.texture; }
       u.bloom.value = t;
     }
-    u.tex.value = src; u.time.value = time % 10; u.px.value.set(1 / this.w, 1 / this.h);
+    u.tex.value = src; u.sharp.value = this.o.sharp * (this.scale < 0.99 ? 1.8 : 1); u.px.value.set(1 / this.w, 1 / this.h);
     this._draw(this.mFinal, null);
     r.shadowMap.autoUpdate = true; r.autoClear = auto;
   }

@@ -36,6 +36,7 @@ export function pbr(src, opts = {}) {
   if (opts.alpha !== undefined) { o.transparent = true; o.opacity = opts.alpha; o.depthWrite = false; }
   m = new THREE.MeshStandardMaterial(o);
   m.userData.keep = true; m.userData.opts = opts;
+  if (opts.ghost) { m.transparent = true; if (opts.ghost === 'depth') m.colorWrite = false; else m.depthWrite = false; }
   dress(m, opts, !!(src && src.normal));
   cache.set(key, m);
   return m;
@@ -45,6 +46,7 @@ const lin = (hex) => { const c = new THREE.Color(hex); return new THREE.Vector3(
 
 export function dress(m, opts, hasN) {
   const own = { uGlow: { value: opts.glow === undefined ? 2.2 : opts.glow }, uBurn: { value: 0 }, uHeat: { value: 0 }, uGlowC: { value: new THREE.Color(opts.glowC === undefined ? 0xffffff : opts.glowC) } };
+  if (opts.ghost) own.uFade = { value: new Float32Array(12).fill(1) };
   if (opts.remap) { const c = opts.colors || {}; own.uBody = { value: lin(c.body) }; own.uWing = { value: lin(c.wing) }; own.uHorn = { value: lin(c.horn || 0xffffff) }; own.uBelly = { value: lin(c.belly || 0xffffff) }; }
   m.userData.u = own;
   const noN = hasN && !Q.normals;
@@ -75,12 +77,11 @@ ${opts.remap ? REMAP.replace('REMAP_BODY', opts.remap === 'hero' ? KEY_HERO : KE
       f = f.replace('#include <normal_fragment_maps>', `{ vec3 nt = texture2D( normalMap, vNormalMapUv ).xyz; glowMask = nt.z;
         ${noN ? '' : `vec2 nxy = (nt.xy * 2.0 - 1.0) * normalScale; vec3 mapN = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.05))); normal = normalize( tbn * mapN );`} }`);
     }
-    // plants right in front of the camera dissolve in a fine dot pattern, so a tree never blocks the view
-    if (opts.wind) f = f.replace('#include <common>', '#include <common>\nuniform vec3 uPlayer;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      { float nd = smoothstep(1.6, 5.0, length(vViewPosition));
-        // anything between the camera and Cinder clears a tunnel of view
-        vec3 cp = (viewMatrix * vec4(uPlayer + vec3(0.0, 0.7, 0.0), 1.0)).xyz, vp = -vViewPosition; float tc = clamp(dot(vp, cp) / max(dot(cp, cp), 0.01), 0.0, 1.0); if (tc > 0.02 && tc < 0.93 && dot(cp, cp) < 400.0) nd = min(nd, smoothstep(1.3, 2.6, length(vp - cp * tc)));
-        if (nd < 1.0 && nd < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) + 0.004) discard; }`);
+    // a plant that blocks the view turns to clear glass (see Field in decor.js): one smooth value for the whole plant
+    if (opts.ghost) {
+      v = v.replace('#include <common>', '#include <common>\nuniform float uFade[12]; varying float vFade;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vFade = uFade[gl_InstanceID];');
+      f = f.replace('#include <common>', '#include <common>\nvarying float vFade;').replace('#include <opaque_fragment>', 'diffuseColor.a *= vFade;\n#include <opaque_fragment>');
+    }
     // burning: char spreads through the wood behind a bright edge; hot metal glows dull red
     f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += diffuseColor.rgb * uGlowC * glowMask * uGlow;
@@ -100,7 +101,7 @@ ${opts.remap ? REMAP.replace('REMAP_BODY', opts.remap === 'hero' ? KEY_HERO : KE
     sh.vertexShader = v; sh.fragmentShader = f;
     m.userData.shader = sh;
   };
-  const ck = ['pbr', opts.wind ? opts.wind + '/' + (opts.windH || 4) : 0, opts.remap || 0, opts.trans || 0, opts.rim === undefined ? 'r' : opts.rim, hasN, noN].join('|');
+  const ck = ['pbr', opts.wind ? opts.wind + '/' + (opts.windH || 4) : 0, opts.remap || 0, opts.trans || 0, opts.rim === undefined ? 'r' : opts.rim, hasN, noN, opts.ghost ? 'g' : 0].join('|');
   m.customProgramCacheKey = () => ck;
   return m;
 }

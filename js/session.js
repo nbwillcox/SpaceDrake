@@ -266,7 +266,7 @@ export class Session {
     if (this.freeCam) { cam3.position.set(...this.freeCam.pos); cam3.lookAt(...this.freeCam.look); }
     cam3.updateMatrixWorld();
     if (this.env.follow) this.env.follow(this.freeCam ? this._fc || (this._fc = new THREE.Vector3(...this.freeCam.look)) : dragon.root.position, cam3);
-    if (this.decor.userData.view) this.decor.userData.view(cam3);
+    if (this.decor.userData.view) this.decor.userData.view(cam3, this.freeCam ? this._fc : dragon.root.position);
     if (this.grass) this.grass.update(this.freeCam ? this._fc : dragon.root.position);
     if (((this.lt = (this.lt || 0) + 1) % 120) === 0) this.scanLights();
     this.lights.update(this.freeCam ? this._fc : dragon.root.position, this.vt);

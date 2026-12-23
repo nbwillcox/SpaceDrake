@@ -280,6 +280,7 @@ Rules, levels and controls did not change. Everything you see, and the music, di
 - **123 models** (`assets/models/*.glb`): Cinder, Wick, the Elders, six hatchlings, every monster and boss, held weapons, props, plants, rocks and landmarks. Characters are skinned and moved by small procedural rigs in `js/art/chars.js`; the game code drives the same handles as before.
 - **Textures and skies** (`assets/tex`): painted ground, cliff and building surfaces with normal maps, six painted panoramas, a painted title and new HUD icons.
 - **Light** (`js/gfx`): one look per realm (`looks.js`), soft sun shadows, image-based light, height fog that glows toward the sun, bloom, ambient occlusion, light shafts, colour grade, real water, cracked glowing lava, moving grass, soft clouds.
+- **Clean picture:** the canvas always has the screen's own pixels and the final pass sharpens gently. High, Medium and Low picked by hand always draw the 3D scene at full size (up to 5.2 million pixels); only Automatic may draw fewer, and it sheds detail (effects, grass, shadows) before it goes below each level's `floor` (`js/gfx/quality.js`, `js/gfx/pace.js`). Plants that hide Cinder fade to clear glass as a whole (`Field.ghosts` in `js/gfx/decor.js`); no dot patterns. Grass blades never get thinner than a pixel.
 - **Score:** 18 orchestral tunes (`assets/music/*.m4a`) (108 to 175 s each); 7 loop at a beat-matched point, the other 11 play to their natural ending and cross-fade back to the start; the synthesized score stays as a setting and as the fallback.
 
 ### How a model is made

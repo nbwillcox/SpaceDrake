@@ -128,7 +128,7 @@ export class Grass {
   constructor(scene, world, terrain, look, theme, spec) {
     this.on = false; const L = look.grass; if (!L || !Q.grass || !terrain) return;
     this.w = world; this.wt = terrain.userData.wt; this.W = terrain.userData.W; this.theme = theme; this.L = L; this.spec = spec; this.size = 9; this.tiles = new Map(); this.free = []; this.group = new THREE.Group(); scene.add(this.group); this.on = true;
-    this.per = Math.round(860 * Q.grass * L.n);
+    this.q0 = Q.grass; this.per = Math.round(860 * Q.grass * L.n);
     this.geos = [blade(Q.name === 'high' ? 3 : 2, 5, 1), blade(2, 4, 1.25), blade(1, 3, 1.9)];   // close, middle, far: the eye cannot tell, the graphics card can
     this.keep = [1, 0.78, 0.6]; this.geo = this.geos[2]; this.mat = grassMat(L);
     this.boxes = (spec && spec.boxes ? spec.boxes : []).filter((b) => !b.move && !b.plank && b.min[1] < 60);
@@ -161,26 +161,29 @@ export class Grass {
   }
   update(p) {
     if (!this.on || (this.t++ % 6 && this.tiles.size)) return;
+    const dens = Math.min(1, Q.grass / this.q0); this.mat.userData.gFar.value = Q.grassDist;   // a lower graphics level thins the grass at once
     const S = this.size, R = Q.grassDist, a = Math.floor(p.x / S), b = Math.floor(p.z / S), n = Math.ceil(R / S); let made = 0;
     for (const [k, im] of this.tiles) { const d = Math.hypot((im.userData.x + 0.5) * S - p.x, (im.userData.z + 0.5) * S - p.z); if (d > R + S * 1.5) { this.group.remove(im); this.free.push(im); this.tiles.delete(k); } }
     const want = []; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const x = a + i, z = b + j, d = Math.hypot((x + 0.5) * S - p.x, (z + 0.5) * S - p.z); if (d < R && !this.tiles.has(x + ',' + z)) want.push([d, x, z]); }
     want.sort((q, w) => q[0] - w[0]);
     for (const [, x, z] of want) { if (made++ > (this.tiles.size < 20 ? 60 : 3)) break; const im = this._fill(x, z); im.userData.x = x; im.userData.z = z; this.tiles.set(x + ',' + z, im); this.group.add(im); }
-    for (const im of this.tiles.values()) { const d = Math.hypot((im.userData.x + 0.5) * S - p.x, (im.userData.z + 0.5) * S - p.z), l = d < 15 ? 0 : d < 28 ? 1 : 2; if (l !== im.userData.lod) { im.userData.lod = l; im.geometry = this.geos[l]; im.count = Math.ceil(im.userData.n * this.keep[l]); } }
+    for (const im of this.tiles.values()) { const d = Math.hypot((im.userData.x + 0.5) * S - p.x, (im.userData.z + 0.5) * S - p.z), l = d < 15 ? 0 : d < 28 ? 1 : 2; if (l !== im.userData.lod || dens !== im.userData.dens) { im.userData.lod = l; im.userData.dens = dens; im.geometry = this.geos[l]; im.count = Math.ceil(im.userData.n * this.keep[l] * dens); } }
   }
 }
 function blade(seg, count, fat) {
   // three crossed tufts of tapering blades, in one small mesh
-  let left = count; const P = [], I = [], add = (ox, oz, a, h, w, bend) => { if (left-- <= 0) return; w *= fat; const b = P.length / 3, c = Math.cos(a), s = Math.sin(a); for (let i = 0; i <= seg; i++) { const t = i / seg, ww = w * (1 - t * t * 0.92), y = h * t, off = bend * t * t; for (const q of i === seg ? [0] : [-1, 1]) P.push(ox + c * ww * q + s * off, y, oz - s * ww * q + c * off); } for (let i = 0; i < seg - 1; i++) { const k = b + i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } const k = b + (seg - 1) * 2; I.push(k, k + 1, k + 2); };
+  let left = count; const P = [], I = [], D = [], add = (ox, oz, a, h, w, bend) => { if (left-- <= 0) return; w *= fat; const b = P.length / 3, c = Math.cos(a), s = Math.sin(a); for (let i = 0; i <= seg; i++) { const t = i / seg, ww = w * (1 - t * t * 0.92), y = h * t, off = bend * t * t; for (const q of i === seg ? [0] : [-1, 1]) { P.push(ox + c * ww * q + s * off, y, oz - s * ww * q + c * off); D.push(c * ww * q, -s * ww * q); } } for (let i = 0; i < seg - 1; i++) { const k = b + i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } const k = b + (seg - 1) * 2; I.push(k, k + 1, k + 2); };
   add(0, 0, 0.2, 0.42, 0.02, 0.14); add(0.1, 0.05, 2.1, 0.33, 0.018, 0.17); add(-0.09, 0.07, 4.0, 0.38, 0.019, 0.12); add(0.03, -0.11, 5.4, 0.29, 0.017, 0.18); add(-0.12, -0.06, 1.1, 0.25, 0.017, 0.13);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const N = new Float32Array(P.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('sd', new THREE.Float32BufferAttribute(D, 2)); const N = new Float32Array(P.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); return g;
 }
 function grassMat(L) {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), u = { g0: { value: new THREE.Color(L.c0) }, g1: { value: new THREE.Color(L.c1) }, g2: { value: new THREE.Color(L.c2) }, gGlow: { value: L.glow || 0 }, gFar: { value: Q.grassDist } };
   m.onBeforeCompile = (sh) => {
     shareUniforms(sh); Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, gFar; uniform vec3 uWind, uPlayer; varying float vT; varying float vV;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, gFar, uPix; uniform vec3 uWind, uPlayer; attribute vec2 sd; varying float vT; varying float vV; varying float vF;')
       .replace('#include <begin_vertex>', `vec3 transformed = position; vec3 ip = instanceMatrix[3].xyz; float t = clamp(position.y / 0.42, 0.0, 1.0); vT = t;
+        float gd = max(-(viewMatrix * vec4(ip, 1.0)).z, 0.5), gw = length(sd) * 2.0 * length(instanceMatrix[0].xyz) / (uPix * gd); vF = smoothstep(9.0, 32.0, gd);
+        if (gw > 0.0) transformed.xz += sd * (clamp(1.1 / gw, 1.0, 5.0) - 1.0);
         vV = fract(sin(dot(floor(ip.xz * 0.6), vec2(12.98, 78.23))) * 43758.5) * 0.6 + 0.4 * sin(ip.x * 0.09 + ip.z * 0.07) * 0.5 + 0.2;
         float fade = 1.0 - smoothstep(gFar * 0.72, gFar, distance(ip.xz, uPlayer.xz)); transformed.y *= fade; transformed.xz *= mix(0.4, 1.0, fade);`)
       .replace('#include <project_vertex>', `vec4 wp = instanceMatrix * vec4(transformed, 1.0);
@@ -188,12 +191,12 @@ function grassMat(L) {
         vec2 away = ip.xz - uPlayer.xz; float pd = length(away), push = (1.0 - smoothstep(0.25, 1.15, pd)) * step(abs(ip.y - uPlayer.y), 0.9); wp.xz += away / max(pd, 0.05) * push * t * 0.34; wp.y -= push * t * 0.2;
         vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;`)
       .replace('#include <worldpos_vertex>', '#if defined( USE_ENVMAP ) || defined( DISTANCE ) || defined ( USE_SHADOWMAP ) || defined ( USE_TRANSMISSION ) || NUM_SPOT_LIGHT_COORDS > 0\n vec4 worldPosition = wp;\n#endif');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#ifndef SD_SUN\n#define SD_SUN\nuniform vec3 uSunDir, uFogSun;\n#endif\nuniform vec3 g0, g1, g2; uniform float gGlow; varying float vT; varying float vV;')
-      .replace('#include <map_fragment>', 'diffuseColor.rgb = mix(g0, mix(g1, g2, clamp(vV, 0.0, 1.0) * 0.55), vT * 0.85 + 0.1);')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#ifndef SD_SUN\n#define SD_SUN\nuniform vec3 uSunDir, uFogSun;\n#endif\nuniform vec3 g0, g1, g2; uniform float gGlow; varying float vT; varying float vV; varying float vF;')
+      .replace('#include <map_fragment>', 'diffuseColor.rgb = mix(g0, mix(g1, g2, clamp(vV, 0.0, 1.0) * 0.55), mix(vT * 0.85 + 0.1, 0.6, vF * 0.75));')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * gGlow * vT * vT;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);')
-      .replace('#include <opaque_fragment>', `{ float back = pow(clamp(dot(normalize(vViewPosition), -(viewMatrix * vec4(uSunDir, 0.0)).xyz) * 0.5 + 0.5, 0.0, 1.0), 3.0); outgoingLight += diffuseColor.rgb * uFogSun * back * vT * 0.55; outgoingLight *= 0.78 + 0.32 * vT; }
+      .replace('#include <opaque_fragment>', `{ float back = pow(clamp(dot(normalize(vViewPosition), -(viewMatrix * vec4(uSunDir, 0.0)).xyz) * 0.5 + 0.5, 0.0, 1.0), 3.0); outgoingLight += diffuseColor.rgb * uFogSun * back * mix(vT, 0.55, vF * 0.75) * 0.55; outgoingLight *= 0.78 + 0.32 * mix(vT, 0.6, vF * 0.75); }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'grass'; return m;
+  m.userData.gFar = u.gFar; m.customProgramCacheKey = () => 'grass'; return m;
 }
