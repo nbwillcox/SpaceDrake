@@ -11,6 +11,7 @@ import { Grass } from './gfx/terrain.js';
 import { makeLiquid } from './gfx/water.js';
 import { keep } from './gfx/assets.js';
 import { Q } from './gfx/quality.js';
+import { Detail, freeze } from './gfx/detail.js';
 import { Game } from './game.js';
 import { Input } from './input.js';
 import { Save } from './save.js';
@@ -45,9 +46,10 @@ export class Session {
     this.terrain = buildTerrain(world, th, look, spec); scene.add(this.terrain);
     this.boxGroup = new THREE.Group(); scene.add(this.boxGroup); buildBoxes(world, this.boxGroup);
     this.decor = buildDecor(spec, th, look); scene.add(this.decor);
-    scene.add(buildBridges(spec, spec.def.bridgeColor));
+    const bridges = buildBridges(spec, spec.def.bridgeColor); scene.add(bridges);
     if (spec.liquid) { this.water = makeLiquid(world, spec.liquid, look); scene.add(this.water); }
     this.grass = this.terrain.userData.wt ? new Grass(scene, world, this.terrain, look, th, spec) : null;
+    if (this.grass && this.grass.group) freeze(this.grass.group); for (const o of this.boxGroup.children) if (!world.boxes.some((b) => b.mesh === o)) freeze(o); freeze(this.terrain);
     if (look.motes) scene.add(makeMotes(look.motes, Q.name === 'low' ? 0.4 : 1));
 
     const prog = Save.level(this.id);
@@ -72,6 +74,8 @@ export class Session {
     this.dragon = createDragon(cos.skin); scene.add(this.dragon.root); this.flameTint = cos.flame;
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, map: blobTex() }));
     this.shadow.rotation.x = -Math.PI / 2; scene.add(this.shadow);
+    // everything that can be thinned out with distance
+    this.detail = new Detail(scene, this.game.group); if (this.game.gemMesh) this.game.gemMesh.sight = this.detail.sight; freeze(bridges); for (const o of this.decor.children) if (!o.userData.moves) freeze(o);
     this.cam = new FollowCam(this.app.camera); this.cam.snapTo(sp[3]);
     if (spec.kind === 'hub' && Save.cur) Save.cur.hub = this.id;
     this._gg = {};
@@ -265,8 +269,8 @@ export class Session {
     }
     if (this.freeCam) { cam3.position.set(...this.freeCam.pos); cam3.lookAt(...this.freeCam.look); }
     cam3.updateMatrixWorld();
-    if (this.env.follow) this.env.follow(this.freeCam ? this._fc || (this._fc = new THREE.Vector3(...this.freeCam.look)) : dragon.root.position, cam3);
-    if (this.decor.userData.view) this.decor.userData.view(cam3, this.freeCam ? this._fc : dragon.root.position);
+    if (this.env.follow) this.env.follow(this.freeCam ? this._fc || (this._fc = new THREE.Vector3(...this.freeCam.look)) : dragon.root.position, cam3, dt);
+    this.detail.update(cam3, this.env.sunDir, this.env.sun.target.position, this.env.shR); if (this.terrain.userData.view) this.terrain.userData.view(this.detail.sight); if (this.decor.userData.view) this.decor.userData.view(this.detail.sight, this.freeCam ? this._fc : dragon.root.position);
     if (this.grass) this.grass.update(this.freeCam ? this._fc : dragon.root.position);
     if (((this.lt = (this.lt || 0) + 1) % 120) === 0) this.scanLights();
     this.lights.update(this.freeCam ? this._fc : dragon.root.position, this.vt);

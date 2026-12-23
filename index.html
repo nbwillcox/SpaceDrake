@@ -4,17 +4,95 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SpaceDrake</title>
-<link rel="stylesheet" href="css/style.css?v=27">
-<link rel="stylesheet" href="css/hd.css?v=27">
+<link rel="stylesheet" href="css/style.css?v=28">
+<link rel="stylesheet" href="css/hd.css?v=28">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js" } }
 </script>
+<!-- preload -->
+<link rel="modulepreload" href="lib/three.module.min.js">
+<link rel="modulepreload" href="js/input.js">
+<link rel="modulepreload" href="js/session.js">
+<link rel="modulepreload" href="js/controller.js">
+<link rel="modulepreload" href="js/camera.js">
+<link rel="modulepreload" href="js/levelgen.js">
+<link rel="modulepreload" href="js/levelfill.js">
+<link rel="modulepreload" href="js/collide.js">
+<link rel="modulepreload" href="js/art/all.js">
+<link rel="modulepreload" href="js/art/props.js">
+<link rel="modulepreload" href="js/art/kit.js">
+<link rel="modulepreload" href="js/art/props2.js">
+<link rel="modulepreload" href="js/art/enemies.js">
+<link rel="modulepreload" href="js/art/hd.js">
+<link rel="modulepreload" href="js/gfx/rig.js">
+<link rel="modulepreload" href="js/gfx/assets.js">
+<link rel="modulepreload" href="js/gfx/quality.js">
+<link rel="modulepreload" href="js/gfx/squeeze.js">
+<link rel="modulepreload" href="js/gfx/mat.js">
+<link rel="modulepreload" href="js/gfx/env.js">
+<link rel="modulepreload" href="js/gfx/looks.js">
+<link rel="modulepreload" href="js/gfx/light.js">
+<link rel="modulepreload" href="js/gfx/struct.js">
+<link rel="modulepreload" href="js/art/dragon.js">
+<link rel="modulepreload" href="js/art/bosses.js">
+<link rel="modulepreload" href="js/art/structs.js">
+<link rel="modulepreload" href="js/art/bridges.js">
+<link rel="modulepreload" href="js/art/terrain.js">
+<link rel="modulepreload" href="js/art/decor.js">
+<link rel="modulepreload" href="js/art/landmarks.js">
+<link rel="modulepreload" href="js/gfx/terrain.js">
+<link rel="modulepreload" href="js/gfx/decor.js">
+<link rel="modulepreload" href="js/gfx/detail.js">
+<link rel="modulepreload" href="js/art/chars.js">
+<link rel="modulepreload" href="js/art/fx.js">
+<link rel="modulepreload" href="js/gfx/water.js">
+<link rel="modulepreload" href="js/game.js">
+<link rel="modulepreload" href="js/boss_golem.js">
+<link rel="modulepreload" href="js/boss.js">
+<link rel="modulepreload" href="js/rules.js">
+<link rel="modulepreload" href="js/foes.js">
+<link rel="modulepreload" href="js/dragons.js">
+<link rel="modulepreload" href="js/save.js">
+<link rel="modulepreload" href="js/levels/index.js">
+<link rel="modulepreload" href="js/levels/m_hub.js">
+<link rel="modulepreload" href="js/levels/helpers.js">
+<link rel="modulepreload" href="js/levels/m1_brookside.js">
+<link rel="modulepreload" href="js/levels/m2_stones.js">
+<link rel="modulepreload" href="js/levels/m3_mill.js">
+<link rel="modulepreload" href="js/levels/m4_quarry.js">
+<link rel="modulepreload" href="js/levels/m5_skylark.js">
+<link rel="modulepreload" href="js/levels/m6_golem.js">
+<link rel="modulepreload" href="js/levels/m7_roost.js">
+<link rel="modulepreload" href="js/levels/worlds.js">
+<link rel="modulepreload" href="js/levels/hubFactory.js">
+<link rel="modulepreload" href="js/levels/themes.js">
+<link rel="modulepreload" href="js/levels/flightFactory.js">
+<link rel="modulepreload" href="js/levels/bossFactory.js">
+<link rel="modulepreload" href="js/levels/world_b.js">
+<link rel="modulepreload" href="js/levels/kit.js">
+<link rel="modulepreload" href="js/levels/world_c.js">
+<link rel="modulepreload" href="js/levels/world_d.js">
+<link rel="modulepreload" href="js/levels/world_e.js">
+<link rel="modulepreload" href="js/levels/world_f.js">
+<link rel="modulepreload" href="js/flight.js">
+<link rel="modulepreload" href="js/gfx/clouds.js">
+<link rel="modulepreload" href="js/hud.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/tunes.js">
+<link rel="modulepreload" href="js/music.js">
+<link rel="modulepreload" href="js/menus.js">
+<link rel="modulepreload" href="js/gfx/post.js">
+<link rel="modulepreload" href="js/gfx/pace.js">
+<link rel="modulepreload" href="js/gfx/speed.js">
+<link rel="modulepreload" href="js/gfx/needs.js">
+<!-- /preload -->
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="hint">Click to play &middot; WASD move &middot; Space jump / glide &middot; J flame &middot; K charge &middot; or use a gamepad</div>
 <pre id="dbg"></pre>
-<script type="module" src="js/main.js?v=27"></script>
+<script type="module" src="js/main.js?v=28"></script>
   <script src="js/fs.js?v=1"></script>
 </body>
 </html>

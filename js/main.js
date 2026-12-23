@@ -12,9 +12,15 @@ import { dragonForLevel, DRAGON } from './dragons.js';
 import { buildSpec } from './levelgen.js';
 import { patchMaterials } from './gfx/env.js';
 import { Post } from './gfx/post.js';
-import { Q, setQuality, stepDown, stepBack, keepStep, canvasPixels, scenePixels } from './gfx/quality.js';
+import { Q, setQuality, setCard, affordable, stepDown, stepBack, stepUp, higher, keepStep, canvasPixels, scenePixels } from './gfx/quality.js';
 import { Pace } from './gfx/pace.js';
-import { preload, manifest } from './gfx/assets.js';
+import { preload, manifest, prefetch, stopPrefetch, keepOnly, needsOf } from './gfx/assets.js';
+import { initSqueeze } from './gfx/squeeze.js';
+import { makeNoise } from './gfx/light.js';
+import { hookShadows } from './gfx/detail.js';
+import { retier } from './gfx/mat.js';
+import { dropSurf } from './gfx/struct.js';
+import { measure, cardName, shortName, software } from './gfx/speed.js';
 import { needs } from './gfx/needs.js';
 
 const q = new URLSearchParams(location.search);
@@ -22,8 +28,11 @@ const canvas = document.getElementById('c');
 patchMaterials();
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.info.autoReset = false;
-setQuality(q.get('q') || Save.settings.quality || 'auto', renderer);
-const post = new Post(renderer); const applyQ = () => post.set({ msaa: Q.msaa, bloom: Q.bloom, ao: Q.ao, rays: Q.rays, fxaa: Q.fxaa, sharp: Q.sharp }); applyQ();
+initSqueeze(renderer); makeNoise(renderer); hookShadows(renderer);
+const card = cardName(renderer), wanted = () => q.get('q') || Save.settings.quality || 'auto', screenPx = () => { const [w, h] = size(), p = Math.min(devicePixelRatio || 1, 2); return w * h * p * p; };
+const known = setCard(card); let testing = null;   // resolves once this card's speed is known
+setQuality(wanted(), screenPx());
+const post = new Post(renderer); const applyQ = () => post.set({ msaa: Q.msaa, bloom: Q.bloom, ao: Q.ao, rays: Q.rays, fxaa: Q.fxaa, sharp: Q.sharp, lean: Q.lean }); applyQ();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
 Input.init(canvas);
 
@@ -38,12 +47,21 @@ const App = window.SD = {
 
   // download what a level needs; the loading screen shows the realm's painting and a progress bar
   async ready(id, opts = {}) {
-    const def = LEVELS[id]; await manifest(); const spec = def.kind === 'flight' ? null : (opts.spec = buildSpec(def)), n = needs(def, spec, (d) => DRAGON[d]);
+    if (testing) await testing; const def = LEVELS[id]; await manifest(); const spec = def.kind === 'flight' ? null : (opts.spec = buildSpec(def)), n = needs(def, spec, (d) => DRAGON[d]);
     if (spec && Save.cur && spec.entities.some((e) => e.t === 'roost')) n.models.push('nest');
+    stopPrefetch(); if (!App.session) { keepOnly(n.models, n.tex); dropSurf(); }
     const t = performance.now(); await preload(n.models, n.tex, (f) => UI.progress(f)); if (showDbg) console.info('load files', Math.round(performance.now() - t), 'of', Math.round(performance.now())); return opts;
   },
   // graphics level picked in the settings menu: textures and materials follow on the next level load
-  setGraphics(mode) { setQuality(mode, renderer); regrade(); },
+  // while you play: fetch the files of the places you can go to next (from a hub every open portal, from a level its hub)
+  async ahead(id) {
+    const n = await needsOf(id); if (!n || !App.session || App.session.id !== id) return; const hub = App.hubFor(LEVELS[id]), go = n.next.length ? n.next : hub ? [hub] : [], done = (k) => (Save.cur && Save.level(k).done ? 1 : 0), m = new Set(), t = new Set();
+    for (const k of [...go].sort((a, b) => done(a) - done(b))) { const q = await needsOf(k); if (q) { q.m.forEach((x) => m.add(x)); q.t.forEach((x) => t.add(x)); } }
+    await prefetch(m, t);
+  },
+  setGraphics(mode) { setQuality(mode, screenPx()); regrade(); },
+  // for the settings menu: which card is drawing, and what to do when it is none at all
+  cardNote: () => (software(card) ? 'This browser is not using your graphics card. Turn on graphics acceleration in its settings.' : card ? 'Drawn by ' + shortName(card) : ''),
 
   make(id, opts) { return LEVELS[id].kind === 'flight' ? new FlightSession(App, id) : new Session(App, id, opts); },
 
@@ -62,7 +80,7 @@ const App = window.SD = {
       Snd.music(App.session.def.music || 'meadow');
       App.paused = false;
       const s = App.session.spec;
-      hud.banner(s.name, App.worldName(s), 2800);
+      hud.banner(s.name, App.worldName(s), 2800); setTimeout(() => App.ahead(id).catch(() => {}), 5000);
     });
     App.busy = false;
   },
@@ -70,8 +88,8 @@ const App = window.SD = {
   // compile shaders and upload textures behind the loading screen, so the first steps do not stutter
   // (compiled for the off-screen target they are drawn to, on the driver's own threads where the browser can)
   async warm() {
-    const s = App.session, t = performance.now(), mark = (n) => { if (showDbg) console.info('load', n, Math.round(performance.now() - t)); }; App.warming = true; await new Promise((r) => setTimeout(r, 30)); try { s.render(1 / 60, 1); resize(); post._size(canvas.width, canvas.height); mark('update'); renderer.setRenderTarget(post.main); const p = renderer.compileAsync(s.scene, camera); renderer.setRenderTarget(null); await Promise.race([p, new Promise((r) => setTimeout(r, 15000))]); mark('shaders'); if (App.session === s) post.render(s.scene, camera, 0); } catch (e) { console.warn('warm-up', e); }
-    mark('first frame'); App.warming = false; last = performance.now(); App.warmMs = Math.round(performance.now() - t);
+    const s = App.session, t = performance.now(), mark = (n) => { if (showDbg) console.info('load', n, Math.round(performance.now() - t)); }; App.warming = true; await new Promise((r) => setTimeout(r, 30)); try { s.render(1 / 60, 1); resize(); post.sizeFor(canvas.width, canvas.height, camera); mark('update'); renderer.setRenderTarget(post.main); const p = renderer.compileAsync(s.scene, camera); renderer.setRenderTarget(null); await Promise.race([p, new Promise((r) => setTimeout(r, 15000))]); mark('shaders'); if (App.session === s) post.render(s.scene, camera, 0); } catch (e) { console.warn('warm-up', e); }
+    mark('first frame'); App.warming = false; pace.settle(); last = performance.now(); App.warmMs = Math.round(performance.now() - t);
   },
 
   // the title is a painting, so it is on screen at once; nothing heavy is loaded until a game starts
@@ -79,7 +97,9 @@ const App = window.SD = {
     UI.close(); UI.loaded(); App.paused = false; if (App.session) { App.session.dispose(); App.session = null; }
     document.body.classList.add('at-title'); document.getElementById('hud').style.display = 'none';
     Snd.music('title'); if (initial) Menus.splash(); else Menus.title();
-    manifest().then(() => preload(['cinder', 'cinderwing'], []));   // a head start while the menu is up
+    // a head start while the menu is up: everything the next place needs, so Play opens it almost at once
+    const s = Save.slots()[Save.lastSlot()], id = (s && s.hub && LEVELS[s.hub] && s.hub) || 'm_hub';
+    Promise.resolve(testing).then(() => needsOf(id)).then((n) => { if (!App.session && !App.busy && n) return preload(n.m, n.t); }).catch(() => {});
   },
 
   beginSlot() {
@@ -224,20 +244,21 @@ function frame(now) {
 }
 
 // Adaptive resolution: keep roughly 60 fps on weak laptop GPUs and 4K TVs by trading pixels for frames.
-const size = () => [canvas.clientWidth || 1280, canvas.clientHeight || 720];
+function size() { return [canvas.clientWidth || innerWidth || 1280, canvas.clientHeight || innerHeight || 720]; }
 function canvasRatio() { const [w, h] = size(); return Math.min(devicePixelRatio || 1, 2, Math.sqrt(canvasPixels() / (w * h))); }
 // post.scale: how much of the canvas resolution the 3D scene is drawn with
 const fit = (px) => { const [w, h] = size(), p = canvasRatio(); return Math.min(1, Math.sqrt(px / (w * h * p * p))); };
 const scaleMax = () => fit(scenePixels());
 // a new graphics level takes hold at once: effects, picture size, shadows, plants and grass (textures follow on the next level)
-function regrade() { applyQ(); post.scale = scaleMax(); const s = App.session; if (!s) return; if (s.env && s.env.regrade) s.env.regrade(); if (s.decor && s.decor.userData.regrade) s.decor.userData.regrade(); }
+function regrade() { applyQ(); post.scale = Math.min(scaleMax(), Q.mode === 'auto' ? fit(affordable()) : 1); const s = App.session; if (!s) return; if (s.env && s.env.regrade) s.env.regrade(); if (s.decor && s.decor.userData.regrade) s.decor.userData.regrade(); retier(); s.scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (!m.isShaderMaterial) m.needsUpdate = true; }); }
 const pace = new Pace(); let lastMax = 0;
 function adaptScale(rawDt, drawing) {
-  const max = scaleMax(); if (max !== lastMax) { if (post.scale >= lastMax - 0.001) post.scale = max; lastMax = max; }
-  if (Q.mode !== 'auto') { post.scale = max; return; }
+  const max = scaleMax(); if (max !== lastMax) { if (post.scale >= lastMax - 0.001) post.scale = Q.mode === 'auto' ? Math.min(max, fit(affordable())) : max; lastMax = max; }
+  if (rawDt > 0.2 && (document.hidden || !document.hasFocus())) return;   // a window in the background is slowed down by the browser, not by the card
   if (!drawing) { if (!App.busy && !App.session) pace.rest(rawDt); return; }
-  const act = pace.tick(rawDt, post.scale, max, true, Q.name === 'low', Math.min(max, fit(Q.floor))); if (!act) return;
+  const auto = Q.mode === 'auto', act = pace.tick(rawDt, post.scale, max, auto, Q.name === 'low', Math.min(max, auto ? fit(Q.floor) : Math.max(max * 0.7, fit(Q.floor))), auto && higher(screenPx())); if (!act) return;
   if (act === 'keep') return keepStep();
+  if (act === 'up') { stepUp(); regrade(); return; }
   if (act === 'down') { stepDown(); regrade(); } else if (act === 'undo') { stepBack(); regrade(); } else post.scale = act.pr;
 }
 
@@ -250,7 +271,7 @@ function updateDbg() {
   const s = Input.state, p = App.session && App.session.player;
   dbg.textContent =
     `pad: ${s.padName || 'none'}${s.usingPad ? ' (active)' : ''}\n` +
-    `${Q.name}/${Q.mode}  ${post.w}x${post.h} on ${canvas.width}x${canvas.height}  ${pace.ms.toFixed(1)} ms  calls ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n` +
+    `${shortName(card)}\n${Q.name}/${Q.mode}  ${post.w}x${post.h} on ${canvas.width}x${canvas.height}  ${pace.ms.toFixed(1)} ms  calls ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n` +
     `move ${s.mx.toFixed(2)},${s.my.toFixed(2)}  cam ${s.csx.toFixed(2)},${s.csy.toFixed(2)}\n` +
     `btn ${s.buttons.join('')}\naxes ${s.axes.map((a) => a.toFixed(2)).join(' ')}\n` +
     (p ? `pos ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} spd ${p.speedH.toFixed(1)} vy ${p.vy.toFixed(1)}\n${p.onGround ? 'GROUND ' : ''}${p.gliding ? 'GLIDE ' : ''}${p.charging ? 'CHARGE ' : ''}${p.sliding ? 'SLIDE ' : ''}` : '');
@@ -268,10 +289,15 @@ App.step = (n = 1, inp = {}) => {
   s.acc = 0; s.lastInp = Object.assign({ csx: 0, csy: 0, cdx: 0, cdy: 0 }, base, inp); s.render(STEP, 1); hud.update(); if (s.stats) hud.flight(s.stats); resize(); renderer.info.reset(); post.render(s.scene, camera, s.time);
 };
 
+// the graphics driver was reset (sleep, a driver update, switching cards): start again from the last save rather than show a black world
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); App.paused = true; if (App.session) { try { App.session.commit(false); Save.flush(); } catch (x) { /* nothing to save */ } } });
+canvas.addEventListener('webglcontextrestored', () => location.reload());
+
 // ---------- boot
 const Menus = installMenus(App);
 App.Menus = Menus; App.Snd = Snd;
 async function boot() {
+  if (!known) testing = measure(renderer).then((s) => { setCard(card, s); if (wanted() === 'auto' && !App.session) { setQuality('auto', screenPx()); regrade(); } }).catch(() => {}).finally(() => { testing = null; });
   applySettings(); if (q.get('level')) { UI.cover(false); UI.loading(null); }
   for (const ev of ['keydown', 'mousedown', 'pointerdown', 'touchstart']) addEventListener(ev, () => Snd.unlock(), { passive: true });
   Input.onUnlock = () => { if (App.session && !App.paused && !UI.active() && !App.busy && !App.session.attract) App.pause(); };

@@ -8,13 +8,20 @@ import http.server, os, sys
 from urllib.parse import urlsplit, parse_qs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OLD = os.path.join(os.path.dirname(ROOT), 'Arcades', 'games', 'drake')   # /old/ shows the arcade's copy: the last published build, for comparisons
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=ROOT, **k)
+    def translate_path(self, path):
+        if path.startswith('/old/'):
+            keep, self.directory = self.directory, OLD
+            try: return super().translate_path(path[4:])
+            finally: self.directory = keep
+        return super().translate_path(path)
     def do_GET(self):
         u = urlsplit(self.path)
-        page = u.path == '/' or u.path.endswith('.html')
+        page = u.path.endswith('/') or u.path.endswith('.html')
         if page and parse_qs(u.query).get('mute') != ['1']:
             q = (u.query + '&' if u.query else '') + 'mute=1'
             self.send_response(302); self.send_header('Location', u.path + '?' + q); self.end_headers(); return

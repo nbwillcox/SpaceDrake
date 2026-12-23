@@ -2,15 +2,15 @@
 // so shore colour, foam and the glow at lava edges need no extra render pass.
 import * as THREE from 'three';
 import { shareUniforms } from './env.js';
+import { NOISE_GLSL, tierKey } from './light.js';
 import { Q } from './quality.js';
 import { tex } from './assets.js';
 
 function heightTex(world) {
   const W = world.n + 1, t = new THREE.DataTexture(new Float32Array(world.H), W, W, THREE.RedFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 }
-const NOISE = `
-float wh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1., 0.)), f.x), mix(wh(i + vec2(0., 1.)), wh(i + 1.0), f.x), f.y); }
+const NOISE = `${NOISE_GLSL}
+#define wn sdNoise
 float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * wn(p); p = p * 2.03 + 17.0; a *= 0.5; } return s; }
 float groundH(vec2 xz){ vec2 g = (xz - uOrg) / uCs; vec2 i = clamp(floor(g), vec2(0.0), vec2(uN - 1.0)), f = clamp(g - i, 0.0, 1.0); ivec2 k = ivec2(i);
   float a = texelFetch(uH, k, 0).r, b = texelFetch(uH, k + ivec2(1, 0), 0).r, c = texelFetch(uH, k + ivec2(0, 1), 0).r, d = texelFetch(uH, k + 1, 0).r; return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }`;
@@ -41,7 +41,7 @@ export function makeLiquid(world, liquid, look, opts = {}) {
       #endif
       ${NOISE}
       vec3 lqE = vec3(0.0); vec2 lqN = vec2(0.0); float lqA = 1.0;
-      vec2 ripple(vec2 p){ float e = 0.12; float a = wn(p) , b = wn(p + vec2(e, 0.)), c = wn(p + vec2(0., e)); return vec2(a - b, a - c) / e; }`)
+      vec2 ripple(vec2 p){ return -sdNoise3(p).gb; }`)
       .replace('#include <map_fragment>', `
       vec2 P = vW.xz; vec2 gi = (P - uOrg) / uCs; float inside = step(0.0, min(min(gi.x, gi.y), min(uN - gi.x, uN - gi.y)));
       float dep = mix(8.0, max(vW.y - groundH(P), 0.0), inside);
@@ -86,7 +86,7 @@ export function makeLiquid(world, liquid, look, opts = {}) {
       #endif
       #include <opaque_fragment>`);
   };
-  const ck = 'liq' + (lava ? 'L' : cloud ? 'C' : 'W') + Q.water + (m.defines.LTEX ? 't' : ''); m.customProgramCacheKey = () => ck;
+  const ck = 'liq' + (lava ? 'L' : cloud ? 'C' : 'W') + Q.water + (m.defines.LTEX ? 't' : ''); m.customProgramCacheKey = () => tierKey() + ck;
   const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = !lava && Q.name === 'high'; mesh.renderOrder = cloud ? 0 : 1;
   mesh.position.set(ox + (world.n * world.cs) / 2, liquid.y, oz + (world.n * world.cs) / 2);
   mesh.userData.hd = true; mesh.userData.setY = (y) => { u.uY.value = y; };

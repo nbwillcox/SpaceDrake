@@ -956,8 +956,9 @@ export class Game {
     gm.instanceMatrix.needsUpdate = true;
     for (const tr of this.trails) tr.userData.tick(t);
     if (this.wick.userData.anim) this.wick.userData.anim(t);
+    this.fr = (this.fr || 0) + 1; let turn = 0;
     for (const th of this.things) {
-      if (th.mesh && th.mesh.visible && !th.asleep) { const an = th.mesh.userData.anim; if (an) an(t); }
+      turn++; if (th.mesh && th.mesh.visible && !th.asleep && !th.mesh.userData.far && !(th.mesh.userData.slow > 1 && (this.fr + turn) % th.mesh.userData.slow)) { const an = th.mesh.userData.anim; if (an) an(t); }
       if (th.kind === 'chest' || th.kind === 'ironchest') { const k = th.alive ? 0 : Math.min(1, (t - (th.openAt || 0)) / 0.6); th.mesh.userData.setOpen(k, t); if (th.alive) th.mesh.userData.shimmer(t); }
       else if (th.kind === 'dragon' && th.freed) {
         // a freed dragon bounces for joy, then flies off home

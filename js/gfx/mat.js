@@ -4,7 +4,7 @@
 //   wind (plants), remap (recoloured dragons), rim light and soft back-light, dissolve (burning wood)
 import * as THREE from 'three';
 import { U, shareUniforms } from './env.js';
-import { Q } from './quality.js';
+import { tierKey } from './light.js';
 
 const cache = new Map();
 let seq = 0;
@@ -27,7 +27,7 @@ const KEY_HERO = `float teal = sat * smoothstep(0.36, 0.42, h) * smoothstep(0.60
 
 // opts: { wind, windH, remap: 'hero'|'baby', colors: {body,wing,horn,belly}, tint, trans, glow, rim, double, rough, metal, alpha, inst, skin }
 export function pbr(src, opts = {}) {
-  const key = (src ? src.uid || (src.uid = 'm' + ++seq) : 'none') + JSON.stringify(opts) + Q.normals;
+  const key = (src ? src.uid || (src.uid = 'm' + ++seq) : 'none') + JSON.stringify(opts);
   let m = cache.get(key); if (m) return m;
   const o = { color: opts.tint === undefined ? 0xffffff : opts.tint, roughness: opts.rough === undefined ? 1 : opts.rough, metalness: opts.metal === undefined ? 0.62 : opts.metal, side: opts.double ? THREE.DoubleSide : THREE.FrontSide };
   if (src && src.map) o.map = src.map;
@@ -35,12 +35,18 @@ export function pbr(src, opts = {}) {
   if (src && src.normal) { o.normalMap = src.normal; o.normalScale = new THREE.Vector2(1, -1); }
   if (opts.alpha !== undefined) { o.transparent = true; o.opacity = opts.alpha; o.depthWrite = false; }
   m = new THREE.MeshStandardMaterial(o);
-  m.userData.keep = true; m.userData.opts = opts;
+  m.userData.keep = true; m.userData.opts = opts; m.userData.src = src && src.uid;
   if (opts.ghost) { m.transparent = true; if (opts.ghost === 'depth') m.colorWrite = false; else m.depthWrite = false; }
   dress(m, opts, !!(src && src.normal));
   cache.set(key, m);
   return m;
 }
+
+// a model has left the graphics card: its materials go too
+export function dropMats(uid) { if (uid) for (const [k, m] of cache) if (m.userData.src === uid) { m.dispose(); cache.delete(k); } }
+
+// the graphics level changed: every shader is built again for it
+export function retier() { for (const m of cache.values()) m.needsUpdate = true; }
 
 const lin = (hex) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };
 
@@ -49,7 +55,6 @@ export function dress(m, opts, hasN) {
   if (opts.ghost) own.uFade = { value: new Float32Array(12).fill(1) };
   if (opts.remap) { const c = opts.colors || {}; own.uBody = { value: lin(c.body) }; own.uWing = { value: lin(c.wing) }; own.uHorn = { value: lin(c.horn || 0xffffff) }; own.uBelly = { value: lin(c.belly || 0xffffff) }; }
   m.userData.u = own;
-  const noN = hasN && !Q.normals;
   m.onBeforeCompile = (sh) => {
     shareUniforms(sh); Object.assign(sh.uniforms, own);
     let v = sh.vertexShader, f = sh.fragmentShader;
@@ -75,7 +80,10 @@ ${opts.remap ? REMAP.replace('REMAP_BODY', opts.remap === 'hero' ? KEY_HERO : KE
     if (hasN) {
       // z is rebuilt from xy; the blue channel is the glow mask
       f = f.replace('#include <normal_fragment_maps>', `{ vec3 nt = texture2D( normalMap, vNormalMapUv ).xyz; glowMask = nt.z;
-        ${noN ? '' : `vec2 nxy = (nt.xy * 2.0 - 1.0) * normalScale; vec3 mapN = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.05))); normal = normalize( tbn * mapN );`} }`);
+        #if SD_TIER > 0
+          vec2 nxy = (nt.xy * 2.0 - 1.0) * normalScale; vec3 mapN = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.05))); normal = normalize( tbn * mapN );
+        #endif
+        }`);
     }
     // a plant that blocks the view turns to clear glass (see Field in decor.js): one smooth value for the whole plant
     if (opts.ghost) {
@@ -101,8 +109,8 @@ ${opts.remap ? REMAP.replace('REMAP_BODY', opts.remap === 'hero' ? KEY_HERO : KE
     sh.vertexShader = v; sh.fragmentShader = f;
     m.userData.shader = sh;
   };
-  const ck = ['pbr', opts.wind ? opts.wind + '/' + (opts.windH || 4) : 0, opts.remap || 0, opts.trans || 0, opts.rim === undefined ? 'r' : opts.rim, hasN, noN, opts.ghost ? 'g' : 0].join('|');
-  m.customProgramCacheKey = () => ck;
+  const ck = ['pbr', opts.wind ? opts.wind + '/' + (opts.windH || 4) : 0, opts.remap || 0, opts.trans || 0, opts.rim === undefined ? 'r' : opts.rim, hasN, opts.ghost ? 'g' : 0].join('|');
+  m.customProgramCacheKey = () => tierKey() + ck;
   return m;
 }
 

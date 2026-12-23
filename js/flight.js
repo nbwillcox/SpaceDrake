@@ -7,6 +7,7 @@ import { Env, LightPool, U } from './gfx/env.js';
 import { makeLiquid } from './gfx/water.js';
 import { keep } from './gfx/assets.js';
 import { Q } from './gfx/quality.js';
+import { Detail, freeze } from './gfx/detail.js';
 import { makeClouds } from './gfx/clouds.js';
 import { vnoise, rng } from './levelgen.js';
 import { Input } from './input.js';
@@ -124,6 +125,8 @@ export class FlightSession {
 
     this.fx = new Fx(scene); this.lights = new LightPool(scene, 0); this.lights.fl = new THREE.PointLight(0xffa040, 0, 18, 1.6); scene.add(this.lights.fl);
     this.dragon = createDragon(Save.cosmetic && Save.cosmetic().skin); this.flameTint = Save.cosmetic && Save.cosmetic().flame; scene.add(this.dragon.root);
+
+    this.terrain = terrain; freeze(terrain); for (const o of this.decor.children) if (!o.userData.moves) freeze(o); this.detail = new Detail(scene); this.gemMesh.sight = this.detail.sight;
 
     // player state
     this.s = 0; this.vo = V(0, 0, 0); this.off = V(0, 0, 0); this.speed = 16;
@@ -305,7 +308,7 @@ export class FlightSession {
     for (const tg of this.targets) if (tg.alive) { tg.mesh.position.y = tg.pos.y + Math.sin(t * 2 + tg.t) * 0.25; tg.mesh.userData.spin && tg.mesh.userData.spin(t); }
     for (const rg of this.rings) rg.mesh.userData.tick && rg.mesh.userData.tick(t);
     this.cloudMesh.position.x = Math.sin(t * 0.01) * 40; this.cloudMesh.userData.sort(cam); U.uTime.value = this.vt = (this.vt || 0) + dt; U.uPlayer.value.copy(this.pos); cam.updateMatrixWorld();
-    this.env.follow(this.pos, cam); if (this.decor.userData.view) this.decor.userData.view(cam, this.pos); if (this.decor.userData.update) this.decor.userData.update(t);
+    this.env.follow(this.pos, cam, dt); this.detail.update(cam, this.env.sunDir, this.env.sun.target.position, this.env.shR); if (this.terrain.userData.view) this.terrain.userData.view(this.detail.sight); if (this.decor.userData.view) this.decor.userData.view(this.detail.sight, this.pos); if (this.decor.userData.update) this.decor.userData.update(t);
     this.lights.flame(this.pos.x + f.tan.x * 2.4, this.pos.y, this.pos.z + f.tan.z * 2.4, this.flameT > 0);
     // vapour curls off the wingtips
     this.glT = (this.glT || 0) - dt; if (this.glT <= 0) { this.glT = 0.03; for (const q of [1, -1]) this.fx.emit({ x: this.pos.x + f.right.x * 1.2 * q, y: this.pos.y + 0.45, z: this.pos.z + f.right.z * 1.2 * q, life: 0.55, s0: 0.06, s1: 0.01, r: 0.85, gc: 0.95, b: 1, hot: 0.8 }); if (this.dash > 0) for (let i = 0; i < 3; i++) { const a = Math.random() * 6.283; this.fx.emit({ x: this.pos.x + f.tan.x * 6 + f.right.x * Math.cos(a) * 3, y: this.pos.y + Math.sin(a) * 3, z: this.pos.z + f.tan.z * 6 + f.right.z * Math.cos(a) * 3, vx: -f.tan.x * 40, vy: 0, vz: -f.tan.z * 40, life: 0.25, s0: 0.12, s1: 0.05, r: 0.8, gc: 0.95, b: 1, hot: 1.4, k: 3 }); } }

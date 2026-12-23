@@ -26,7 +26,7 @@ function glowTex() {
   x.putImageData(im, 0, 0);
   return (_glow = new THREE.CanvasTexture(c));
 }
-export const glow = (color, scale, opacity = 1) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity })); s.scale.setScalar(scale); return s; };
+export const glow = (color, scale, opacity = 1) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity })); s.material.userData.glow = true; s.scale.setScalar(scale); return s; };
 
 // a big wooden waterwheel: two rims, spokes and a hub, turning about the z axis (scenery; the paddles are separate platforms)
 export function makeWheel(r = 5, w = 5) {

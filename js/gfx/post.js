@@ -19,6 +19,10 @@ void main(){
   if (first > 0.5) { float l = max(c.r, max(c.g, c.b)); float k = max(l - knee, 0.0); c *= min(k * k / (k + 0.35), l) / max(l, 1e-4); }
   gl_FragColor = vec4(max(c, 0.0), 1.0);
 }`;
+// straight to a quarter: sixteen pixels in four filtered reads, for the lighter levels
+const DOWN4 = `varying vec2 vUv; uniform sampler2D tex; uniform vec2 px; uniform float knee;
+vec3 s(vec2 o){ vec3 c = min(texture2D(tex, vUv + o * px).rgb, 14.0); return c / (1.0 + max(c.r, max(c.g, c.b)) * 0.12); }
+void main(){ vec3 c = (s(vec2(-1.)) + s(vec2(1., -1.)) + s(vec2(-1., 1.)) + s(vec2(1.))) * 0.25; float l = max(c.r, max(c.g, c.b)), k = max(l - knee, 0.0); gl_FragColor = vec4(max(c * min(k * k / (k + 0.35), l) / max(l, 1e-4), 0.0), 1.0); }`;
 const UP = `varying vec2 vUv; uniform sampler2D tex; uniform sampler2D add; uniform vec2 px; uniform float w;
 void main(){
   vec3 c = texture2D(tex, vUv).rgb * 4.0;
@@ -27,16 +31,17 @@ void main(){
   gl_FragColor = vec4(c / 16.0 * w + texture2D(add, vUv).rgb, 1.0);
 }`;
 // ambient occlusion from depth alone: normals are rebuilt from the depth buffer
-const AO = `varying vec2 vUv; uniform sampler2D depth; uniform mat4 invProj; uniform mat4 proj; uniform vec2 px; uniform float radius;
-vec3 vp(vec2 uv){ vec4 p = invProj * vec4(vec3(uv, texture2D(depth, uv).x) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+const AO = `varying vec2 vUv; uniform sampler2D depth; uniform vec4 lens; uniform vec2 px; uniform float radius;   // lens: 1 / projection x, 1 / projection y, projection z terms
+vec3 at(vec2 uv, float d){ float z = lens.w / (d * 2.0 - 1.0 + lens.z); return vec3((uv * 2.0 - 1.0) * lens.xy * z, -z); }
+vec3 vp(vec2 uv){ return at(uv, texture2D(depth, uv).x); }
 float h(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 void main(){
   float d0 = texture2D(depth, vUv).x; if (d0 > 0.9999) { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); return; }
-  vec3 p = vp(vUv);
+  vec3 p = at(vUv, d0);
   vec3 r = vp(vUv + vec2(px.x, 0.)), l = vp(vUv - vec2(px.x, 0.)), u = vp(vUv + vec2(0., px.y)), b = vp(vUv - vec2(0., px.y));
   vec3 dx = abs(r.z - p.z) < abs(l.z - p.z) ? r - p : p - l, dy = abs(u.z - p.z) < abs(b.z - p.z) ? u - p : p - b;
   vec3 n = normalize(cross(dx, dy));
-  float a0 = h(gl_FragCoord.xy) * 6.2831853, occ = 0.0, rs = radius * proj[1][1] * 0.5 / max(-p.z, 0.5);
+  float a0 = h(gl_FragCoord.xy) * 6.2831853, occ = 0.0, rs = radius / lens.y * 0.5 / max(-p.z, 0.5);
   rs = min(rs, 0.12);
   for (int i = 0; i < 10; i++) {
     float f = (float(i) + 0.5) / 10.0, a = a0 + f * 15.08;
@@ -109,6 +114,13 @@ void main(){
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 
+// a smaller picture drawn up to the canvas: Catmull-Rom in five reads, kept within its neighbours so edges stay crisp and never ring
+const GROW = `varying vec2 vUv; uniform sampler2D tex; uniform vec2 size; uniform float sharp;
+void main(){ vec2 p = vUv * size, c = floor(p - 0.5) + 0.5, f = p - c, k = vec2(0.5 + sharp * 0.25), w0 = f * (-k + f * (2.0 * k - k * f)), w1 = 1.0 + f * f * ((k - 3.0) + (2.0 - k) * f), w2 = f * (k + f * ((3.0 - 2.0 * k) + (k - 2.0) * f)), w3 = f * f * (-k + k * f), w = w1 + w2, o = w2 / w;
+  vec2 a = (c - 1.0) / size, b = (c + o) / size, d = (c + 2.0) / size; vec3 m = texture2D(tex, b).rgb, n = texture2D(tex, vec2(b.x, a.y)).rgb, e = texture2D(tex, vec2(a.x, b.y)).rgb, g = texture2D(tex, vec2(d.x, b.y)).rgb, s = texture2D(tex, vec2(b.x, d.y)).rgb;
+  float wm = w.x * w.y, wn = w.x * w0.y, we = w0.x * w.y, wg = w3.x * w.y, ws = w.x * w3.y; vec3 r = (m * wm + n * wn + e * we + g * wg + s * ws) / (wm + wn + we + wg + ws);
+  gl_FragColor = vec4(clamp(r, min(m, min(min(n, s), min(e, g))), max(m, max(max(n, s), max(e, g)))), 1.0); }`;
+
 export class Post {
   constructor(renderer) {
     this.r = renderer; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -116,8 +128,9 @@ export class Post {
     this.o = { msaa: 4, bloom: true, ao: true, rays: true, fxaa: false, sharp: 0.3 }; this.scale = 1;
     const N = null, v2 = () => new THREE.Vector2();
     this.mDown = pass(DOWN, { tex: { value: N }, px: { value: v2() }, first: { value: 0 }, knee: { value: 0.9 } });
+    this.mDown4 = pass(DOWN4, { tex: { value: N }, px: { value: v2() }, knee: this.mDown.uniforms.knee }); this.mGrow = pass(GROW, { tex: { value: N }, size: { value: v2() }, sharp: { value: 0.4 } });
     this.mUp = pass(UP, { tex: { value: N }, add: { value: N }, px: { value: v2() }, w: { value: 0.8 } });
-    this.mAO = pass(AO, { depth: { value: N }, invProj: { value: new THREE.Matrix4() }, proj: { value: new THREE.Matrix4() }, px: { value: v2() }, radius: { value: 0.75 } });
+    this.mAO = pass(AO, { depth: { value: N }, lens: { value: new THREE.Vector4() }, px: { value: v2() }, radius: { value: 0.75 } });
     this.mBlur = pass(AOBLUR, { tex: { value: N }, dir: { value: v2() } });
     this.mRays = pass(RAYS, { tex: { value: N }, depth: { value: N }, sun: { value: v2() }, amt: { value: 0 } });
     this.mFinal = pass(FINAL, { tex: { value: N }, bloom: { value: N }, ao: { value: N }, rays: { value: N }, exposure: { value: 1 }, bloomAmt: { value: 0.55 }, vig: { value: 0.35 }, sat: { value: 1.1 }, con: { value: 1.08 }, sharp: { value: 0.3 }, rpx: { value: v2() }, aoAmt: { value: 0.9 }, hurt: { value: 0 }, speed: { value: 0 },
@@ -138,27 +151,29 @@ export class Post {
 
   // cw, ch: the canvas. The scene itself is drawn at 'scale' times that
   _size(cw, ch) {
-    const w = Math.max(1, Math.round(cw * this.scale)), h = Math.max(1, Math.round(ch * this.scale)), key = w + 'x' + h; if (key === this.key) return;
+    const w = Math.max(1, Math.round(cw * this.scale)), h = Math.max(1, Math.round(ch * this.scale)), key = w + 'x' + h + (w < cw * 0.99 ? '<' : ''); if (key === this.key) return;
     this.key = key; this.w = w; this.h = h; this._free();
-    const H = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false };
+    const H = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }, F = this.r.extensions.has('EXT_color_buffer_float') ? { format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' } : {};   // 32 bits a pixel instead of 64: half the traffic, same range
     const rt = (a, b, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), Object.assign({}, H, o));
-    this.main = rt(w, h, { depthBuffer: true, samples: this.o.msaa || 0 });
+    this.main = rt(w, h, Object.assign({ depthBuffer: true, samples: this.o.msaa || 0 }, this.o.lean ? F : {})); if (w < cw * 0.99) this.ldr = rt(w, h, { type: THREE.UnsignedByteType });
     if (this.o.ao || this.o.rays) { this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); }
-    if (this.o.bloom) { this.dn = []; this.up = []; let a = w / 2, b = h / 2; for (let i = 0; i < 6 && b > 6; i++) { this.dn.push(rt(a, b)); if (i) this.up.push(rt(this.dn[i - 1].width, this.dn[i - 1].height)); a /= 2; b /= 2; } }
+    if (this.o.bloom) { this.dn = []; this.up = []; const q = this.o.lean ? 4 : 2; let a = w / q, b = h / q; for (let i = 0; i < (q > 2 ? 5 : 6) && b > 6; i++) { this.dn.push(rt(a, b, F)); if (i) this.up.push(rt(this.dn[i - 1].width, this.dn[i - 1].height, F)); a /= 2; b /= 2; } }
     if (this.o.ao) { this.ao1 = rt(w / 2, h / 2); this.ao2 = rt(w / 2, h / 2); }
-    if (this.o.rays) this.ray = rt(w / 4, h / 4);
+    if (this.o.rays) this.ray = rt(w / 4, h / 4, F);
   }
-  _free() { for (const t of [this.main, this.ao1, this.ao2, this.ray, ...(this.dn || []), ...(this.up || [])]) if (t) { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); } this.main = this.ao1 = this.ao2 = this.ray = null; this.dn = this.up = null; }
+  _free() { for (const t of [this.main, this.ldr, this.ao1, this.ao2, this.ray, ...(this.dn || []), ...(this.up || [])]) if (t) { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); } this.main = this.ldr = this.ao1 = this.ao2 = this.ray = null; this.dn = this.up = null; }
 
   _draw(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.sc, this.cam); }
 
+  sizeFor(w, h, camera) { this._size(w, h); U.uPix.value = 2 * Math.tan(camera.fov * Math.PI / 360) / this.h; }
+
   render(scene, camera) {
-    const r = this.r, cv = r.domElement; this._size(cv.width, cv.height); U.uPix.value = 2 * Math.tan(camera.fov * Math.PI / 360) / this.h;
+    const r = this.r, cv = r.domElement; this.sizeFor(cv.width, cv.height, camera);
     const auto = r.autoClear; r.setRenderTarget(this.main); r.clear(); r.render(scene, camera);
     r.shadowMap.autoUpdate = false; r.autoClear = false;
     const src = this.main.texture, u = this.mFinal.uniforms;
     if (this.o.ao) {
-      const a = this.mAO.uniforms; a.depth.value = this.main.depthTexture; a.proj.value.copy(camera.projectionMatrix); a.invProj.value.copy(camera.projectionMatrixInverse); a.px.value.set(1 / this.ao1.width, 1 / this.ao1.height);
+      const a = this.mAO.uniforms; a.depth.value = this.main.depthTexture; { const e = camera.projectionMatrix.elements; a.lens.value.set(1 / e[0], 1 / e[5], e[10], e[14]); } a.px.value.set(1 / this.ao1.width, 1 / this.ao1.height);
       this._draw(this.mAO, this.ao1);
       const b = this.mBlur.uniforms; b.tex.value = this.ao1.texture; b.dir.value.set(1 / this.ao1.width, 0); this._draw(this.mBlur, this.ao2);
       b.tex.value = this.ao2.texture; b.dir.value.set(0, 1 / this.ao1.height); this._draw(this.mBlur, this.ao1);
@@ -167,18 +182,20 @@ export class Post {
     if (this.o.rays) {
       const v = this._v.copy(this.sunDir).multiplyScalar(1000).add(camera.position), front = this._v.clone().sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3())) > 0; v.project(camera);
       const q = this.mRays.uniforms, off = Math.max(Math.abs(v.x), Math.abs(v.y)), k = front ? Math.max(0, 1 - Math.max(0, off - 0.7) / 0.9) : 0;
-      q.amt.value = k * this.rayAmt; q.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5); q.tex.value = src; q.depth.value = this.main.depthTexture;
-      this._draw(this.mRays, this.ray); u.rays.value = this.ray.texture; u.rpx.value.set(1 / this.ray.width, 1 / this.ray.height);
+      q.amt.value = k * this.rayAmt; const lit = q.amt.value > 0.004; q.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5); q.tex.value = src; q.depth.value = this.main.depthTexture;
+      if (lit || this.rayOn !== false) { if (lit) this._draw(this.mRays, this.ray); else { r.setRenderTarget(this.ray); r.clear(); } } this.rayOn = lit;   // sun behind the camera: nothing to smear
+      u.rays.value = this.ray.texture; u.rpx.value.set(1 / this.ray.width, 1 / this.ray.height);
     }
     if (this.o.bloom) {
       const d = this.mDown.uniforms; let t = src, tw = this.w, th = this.h;
-      this.dn.forEach((g, i) => { d.tex.value = t; d.px.value.set(1 / tw, 1 / th); d.first.value = i ? 0 : 1; this._draw(this.mDown, g); t = g.texture; tw = g.width; th = g.height; });
+      if (this.o.lean) { const f = this.mDown4.uniforms; f.tex.value = t; f.px.value.set(1 / tw, 1 / th); this._draw(this.mDown4, this.dn[0]); t = this.dn[0].texture; tw = this.dn[0].width; th = this.dn[0].height; }
+      this.dn.forEach((g, i) => { if (!i && this.o.lean) return; d.tex.value = t; d.px.value.set(1 / tw, 1 / th); d.first.value = i ? 0 : 1; this._draw(this.mDown, g); t = g.texture; tw = g.width; th = g.height; });
       const p = this.mUp.uniforms;
       for (let i = this.dn.length - 1; i > 0; i--) { const g = this.up[i - 1]; p.tex.value = t; p.add.value = this.dn[i - 1].texture; p.px.value.set(1 / this.dn[i].width, 1 / this.dn[i].height); this._draw(this.mUp, g); t = g.texture; }
       u.bloom.value = t;
     }
-    u.tex.value = src; u.sharp.value = this.o.sharp * (this.scale < 0.99 ? 1.8 : 1); u.px.value.set(1 / this.w, 1 / this.h);
-    this._draw(this.mFinal, null);
+    u.tex.value = src; u.sharp.value = this.o.sharp * (this.ldr ? 1.5 : 1); u.px.value.set(1 / this.w, 1 / this.h);
+    this._draw(this.mFinal, this.ldr || null); if (this.ldr) { const g = this.mGrow.uniforms; g.tex.value = this.ldr.texture; g.size.value.set(this.w, this.h); this._draw(this.mGrow, null); }
     r.shadowMap.autoUpdate = true; r.autoClear = auto;
   }
 }

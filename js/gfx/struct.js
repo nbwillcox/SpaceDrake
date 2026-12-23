@@ -2,7 +2,7 @@
 // projected in object space, so a block of any proportions shows bricks, boards and tiles at their true size.
 import * as THREE from 'three';
 import { U, shareUniforms } from './env.js';
-import { Q } from './quality.js';
+import { NOISE_GLSL, tierKey } from './light.js';
 import { tex, has } from './assets.js';
 import { still } from './rig.js';
 
@@ -52,8 +52,8 @@ const SURF = {
 };
 const mats = new Map();
 export function surf(name, o = {}) {
-  const S = SURF[name] || SURF.stone, key = name + JSON.stringify(o) + Q.normals; let m = mats.get(key); if (m) return m;
-  const c = S[0] && tex('s_' + S[0] + '_c'), n = S[0] && Q.normals && tex('s_' + S[0] + '_n');
+  const S = SURF[name] || SURF.stone, key = name + JSON.stringify(o); let m = mats.get(key); if (m) return m;
+  const c = S[0] && tex('s_' + S[0] + '_c'), n = S[0] && tex('s_' + S[0] + '_n');
   m = new THREE.MeshStandardMaterial({ color: o.color !== undefined ? o.color : S[2] === undefined ? 0xffffff : S[2], roughness: S[3] === undefined ? 0.88 : S[3], metalness: S[4] || 0, vertexColors: true });
   if (name === 'crystal') { m.emissive.set(0x1a6a90); m.emissiveIntensity = 0.55; } if (name === 'ingot') { m.emissive.set(0xff5a10); m.emissiveIntensity = 0.7; }
   m.userData.keep = true; const u = { tC: { value: c || null }, tN: { value: n || null }, uS: { value: 1 / S[1] } };
@@ -62,16 +62,24 @@ export function surf(name, o = {}) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position; vON = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vOP; varying vec3 vON; uniform sampler2D tC, tN; uniform float uS; uniform vec3 uRim;
-      float sh_(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float sn_(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sh_(i), sh_(i + vec2(1., 0.)), f.x), mix(sh_(i + vec2(0., 1.)), sh_(i + 1.0), f.x), f.y); }`)
-      .replace('#include <map_fragment>', `vec3 on = normalize(vON), bw = pow(abs(on), vec3(8.0)); bw /= bw.x + bw.y + bw.z; vec2 uX = vOP.zy * uS, uY = vOP.xz * uS, uZ = vOP.xy * uS;
-        ${c ? 'diffuseColor.rgb *= texture2D(tC, uX).rgb * bw.x + texture2D(tC, uY).rgb * bw.y + texture2D(tC, uZ).rgb * bw.z;' : ''}
-        diffuseColor.rgb *= 0.84 + 0.32 * sn_((vOP.xz + vOP.y * 0.7) * 0.45);`)
-      .replace('#include <normal_fragment_maps>', n ? `{ vec2 a = texture2D(tN, uX).xy * 2.0 - 1.0, b = texture2D(tN, uY).xy * 2.0 - 1.0, c = texture2D(tN, uZ).xy * 2.0 - 1.0; vec3 d = vec3(0.0, -a.y, a.x) * bw.x + vec3(b.x, 0.0, -b.y) * bw.y + vec3(c.x, -c.y, 0.0) * bw.z; normal = normalize(normal + normalize(vViewPosition) * 0.0 + mat3(vNM0, vNM1, vNM2) * d * 0.95); }` : '')
+      ${NOISE_GLSL}`)
+      .replace('#include <map_fragment>', `// blocks have flat sides: each pixel takes its picture from the one side it lies on
+        vec3 on = abs(vON), sp = vOP * uS, gx = dFdx(sp), gy = dFdy(sp); int side = on.x > on.y ? (on.x > on.z ? 0 : 2) : (on.y > on.z ? 1 : 2);
+        vec2 sUv = side == 0 ? sp.zy : side == 1 ? sp.xz : sp.xy, sGx = side == 0 ? gx.zy : side == 1 ? gx.xz : gx.xy, sGy = side == 0 ? gy.zy : side == 1 ? gy.xz : gy.xy;
+        ${c ? 'diffuseColor.rgb *= textureGrad(tC, sUv, sGx, sGy).rgb;' : ''}
+        diffuseColor.rgb *= 0.84 + 0.32 * sdNoise((vOP.xz + vOP.y * 0.7) * 0.45);`)
+      .replace('#include <normal_fragment_maps>', n ? `
+        #if SD_TIER > 0
+        { vec2 a = textureGrad(tN, sUv, sGx, sGy).xy * 2.0 - 1.0; vec3 d = side == 0 ? vec3(0.0, -a.y, a.x) : side == 1 ? vec3(a.x, 0.0, -a.y) : vec3(a.x, -a.y, 0.0); normal = normalize(normal + mat3(vNM0, vNM1, vNM2) * d * 0.95); }
+        #endif
+` : '')
       .replace('#include <opaque_fragment>', '{ float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.5); outgoingLight += uRim * fr * 0.22 * (0.3 + diffuseColor.rgb); }\n#include <opaque_fragment>');
     if (n) { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNM0, vNM1, vNM2;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vNM0 = normalMatrix[0]; vNM1 = normalMatrix[1]; vNM2 = normalMatrix[2];'); sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vOP;', 'varying vec3 vNM0, vNM1, vNM2; varying vec3 vOP;'); }
   };
-  const ck = 'surf' + (c ? 1 : 0) + (n ? 1 : 0); m.customProgramCacheKey = () => ck; mats.set(key, m); return m;
+  const ck = 'surf' + (c ? 1 : 0) + (n ? 1 : 0); m.customProgramCacheKey = () => tierKey() + ck; mats.set(key, m); return m;
 }
+// between levels: the pictures may leave the graphics card, so the surfaces are made afresh
+export function dropSurf() { for (const m of mats.values()) m.dispose(); mats.clear(); }
 
 // ---------------------------------------------------------------- shapes
 // Adds a w x h x d block (centred on x,y,z) in the given skin to a map of Geo buffers: { surfaceName: Geo }
@@ -127,7 +135,7 @@ let _cm = null;
 export function cloudMat() {
   if (_cm) return _cm; _cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }); _cm.userData.keep = true;
   _cm.onBeforeCompile = (sh) => { shareUniforms(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#ifndef SD_SUN\n#define SD_SUN\nuniform vec3 uSunDir, uFogSun;\n#endif\n').replace('#include <opaque_fragment>', '{ vec3 V = normalize(vViewPosition); float fr = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 2.0); outgoingLight = outgoingLight * 0.8 + vec3(0.16, 0.19, 0.25) + uFogSun * fr * 0.35; }\n#include <opaque_fragment>'); };
-  _cm.customProgramCacheKey = () => 'cloud'; return _cm;
+  _cm.customProgramCacheKey = () => tierKey() + 'cloud'; return _cm;
 }
 function lightMesh(w, h, d, tint) {
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, uniforms: { uTime: U.uTime, c: { value: new THREE.Color(tint || 0x7fe8ff) }, s: { value: new THREE.Vector3(w, h, d) } }, vertexShader: 'varying vec3 p; varying vec3 n; void main(){ p = position; n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',

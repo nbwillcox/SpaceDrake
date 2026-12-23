@@ -8,6 +8,7 @@ import { pbr } from '../gfx/mat.js';
 import { U, shareUniforms } from '../gfx/env.js';
 import { glow } from './props2.js';
 import { hdStruct } from '../gfx/struct.js';
+import { tierKey } from '../gfx/light.js';
 
 const TAU = Math.PI * 2, R = Math.random;
 const G = (...k) => { const g = new THREE.Group(); for (const q of k) if (q) g.add(q); return g; };
@@ -45,7 +46,7 @@ export function makeGemInstances(count) {
   const COL = { 0xff4d6a: 1, 0x3ee07f: 2, 0x4da6ff: 5, 0xffd23e: 10, 0xd36bff: 25 };
   for (const [v, id] of Object.entries(GEM_ID)) { const M = model(id), p = M.parts[0], im = new THREE.InstancedMesh(p.geo, gemMat(v), count); im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.castShadow = true; ims[v] = im; g.add(im); }
   g.setColorAt = (i, c) => { val[i] = COL[c.getHex()] || 1; };
-  g.setMatrixAt = (i, m) => { const e = m.elements; if (e[13] < -900 || (e[0] === 0 && e[10] === 0)) return; const im = ims[val[i]] || ims[1]; if (im.n === undefined || im.f !== g.f) { im.n = 0; im.f = g.f; } im.setMatrixAt(im.n++, m); };
+  g.setMatrixAt = (i, m) => { const e = m.elements; if (e[13] < -900 || (e[0] === 0 && e[10] === 0) || (g.sight && g.sight.eye && !g.sight.sees(e[12], e[13], e[14], 1.6))) return; const im = ims[val[i]] || ims[1]; if (im.n === undefined || im.f !== g.f) { im.n = 0; im.f = g.f; } im.setMatrixAt(im.n++, m); };
   g.instanceMatrix = { set needsUpdate(v) { for (const im of g.children) { im.count = im.f === g.f ? im.n || 0 : 0; im.instanceMatrix.needsUpdate = true; } g.f = (g.f || 0) + 1; }, setUsage() {} };
   g.instanceColor = { needsUpdate: false }; g.f = 1;
   return g;
@@ -60,7 +61,7 @@ function gemMat(v) {
       // light bouncing about inside: facets flash as the stone turns
       .replace('#include <emissivemap_fragment>', `{ vec3 V = normalize(vViewPosition), rf = refract(-V, normal, 0.62), r2 = reflect(rf, -normal); float fa = pow(max(dot(normalize(r2 + vec3(0.2, 0.5, 0.3)), vec3(0.3, 0.8, 0.52)), 0.0), 3.0), fr = 1.0 - max(dot(normal, V), 0.0);
         float tw = pow(abs(sin(dot(normal, vec3(7.0, 11.0, 5.0)) + uTime * 1.4)), 26.0); totalEmissiveRadiance += gA * (0.16 + 0.8 * fa) + gB * (pow(fr, 4.0) * 0.22 + tw * 1.3); }`); };
-  m.customProgramCacheKey = () => 'gem'; return (gemMats[v] = m);
+  m.customProgramCacheKey = () => tierKey() + 'gem'; return (gemMats[v] = m);
 }
 
 export function makeSunstone() {
@@ -151,7 +152,7 @@ export function makeCrystalLamp() {
 function tintGlow(g, color) {
   g.traverse((o) => { if (!o.isMesh || !o.material.userData.u) return; const m = o.material, prev = m.onBeforeCompile, c = new THREE.Color(color); m.userData.u.uCore = { value: 0 };
     m.onBeforeCompile = (sh) => { prev(sh); sh.uniforms.uCore = m.userData.u.uCore; sh.uniforms.uCoreC = { value: c }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCore; uniform vec3 uCoreC;').replace('#include <opaque_fragment>', '{ float f = pow(clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 1.5); outgoingLight += (uCoreC * 0.8 + diffuseColor.rgb * 0.6) * uCore * (0.25 + f * 0.9); }\n#include <opaque_fragment>'); };
-    const k = m.customProgramCacheKey(); m.customProgramCacheKey = () => k + '|core'; });
+    const k = m.customProgramCacheKey; m.customProgramCacheKey = () => k() + '|core'; });
 }
 export function makeMarketLantern() {
   const s = still('marketlantern', { glow: 0 }); if (!s) return null; const S = sizeOf('marketlantern'), bb = box('marketlantern'), g = G(s); let lit = false; const L = model('marketlantern').extras.lamp || [bb.max.x * 0.6, S.y * 0.62, 0]; const u = own(g);

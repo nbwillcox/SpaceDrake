@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Q } from './quality.js';
 import { lookFor, LOOK_OF } from './looks.js';
 import { tex } from './assets.js';
+import { L, patchLights, bakeSky, sunTarget, defineTier, tierKey } from './light.js';
 
 // ---- uniforms shared by every material in the game (see patchMaterials)
 export const U = {
@@ -10,12 +11,13 @@ export const U = {
   uFogH: { value: new THREE.Vector3(0, 0.0, 14) },   // base height, extra density near it, fall-off (m)
   uWind: { value: new THREE.Vector3(1, 0, 0.35) }, uPlayer: { value: new THREE.Vector3(0, -99, 0) }, uRim: { value: new THREE.Color(0.35, 0.45, 0.6) },
   uPix: { value: 0.0015 },   // size of one drawn pixel one metre from the camera
+  uSunMap: L.uSunMap, uNoise: L.uNoise, uSH: L.uSH,
 };
 
 let patched = false;
 // distance fog that glows toward the sun and pools in low ground; every built-in material gets it
 export function patchMaterials() {
-  if (patched) return; patched = true;
+  if (patched) return; patched = true; patchLights();
   const C = THREE.ShaderChunk;
   C.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vFogV;\n#endif';
   C.fog_vertex = '#ifdef USE_FOG\n vFogV = transpose(mat3(viewMatrix)) * mvPosition.xyz;\n#endif';
@@ -33,9 +35,9 @@ export function patchMaterials() {
 #endif`;
   C.fog_fragment = '#ifdef USE_FOG\n vec4 fg_ = fogAt(); gl_FragColor.rgb = mix(gl_FragColor.rgb, fg_.rgb, fg_.a);\n#endif';
   THREE.Material.prototype.onBeforeCompile = function (sh) { shareUniforms(sh); };
-  THREE.Material.prototype.customProgramCacheKey = function () { return this.onBeforeCompile === THREE.Material.prototype.onBeforeCompile ? 'sd' : this.onBeforeCompile.toString(); };
+  THREE.Material.prototype.customProgramCacheKey = function () { return tierKey() + (this.onBeforeCompile === THREE.Material.prototype.onBeforeCompile ? 'sd' : this.onBeforeCompile.toString()); };
 }
-export function shareUniforms(sh) { for (const k in U) sh.uniforms[k] = U[k]; }
+export function shareUniforms(sh) { for (const k in U) sh.uniforms[k] = U[k]; defineTier(sh); }
 
 // ---- sky dome: a painted panorama (upper half of the sphere) over a gradient, with a sun and drifting cloud wisps
 const SKY_V = 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }';
@@ -54,6 +56,7 @@ void main(){
   float sd = max(dot(v, sunDir), 0.0);
   c += sunCol * (pow(sd, 900.0 / sunSize) * 9.0 + pow(sd, 60.0) * 0.35 * sunGlow + pow(sd, 7.0) * 0.16 * sunGlow);
   c = mix(fog, c, smoothstep(-0.02, 0.1, h));                              // the horizon melts into the fog
+  c *= 1.0 + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.012;   // far too little to see; keeps the lean picture formats free of bands
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -72,7 +75,7 @@ export class Env {
     const sh = Q.shadow;
     this.flight = !!opts.flight;
     if (sh) {
-      sun.castShadow = true; this.regrade(); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2.2; sun.shadow.intensity = L.shadowI === undefined ? 0.92 : L.shadowI;
+      sun.castShadow = true; sun.shadow.autoUpdate = false; this.regrade(); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2.2; sun.shadow.intensity = L.shadowI === undefined ? 0.92 : L.shadowI;
     }
     // sky
     const pano = tex('sky_' + (LOOK_OF[world] || 'mossgate'));
@@ -82,7 +85,7 @@ export class Env {
     // reflections and ambient colour baked from this very sky
     const es = new THREE.Scene(), em = this.skyMat.clone(); em.uniforms = Object.assign({}, this.skyMat.uniforms, { sunSize: { value: 40 }, sunGlow: { value: 0.6 }, stars: { value: 0 } });
     es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), em), new THREE.Mesh(new THREE.CircleGeometry(49, 24).rotateX(-Math.PI / 2).translate(0, -1.5, 0), new THREE.MeshBasicMaterial({ color: L.ground, fog: false })));
-    const pm = new THREE.PMREMGenerator(renderer); this.envRT = pm.fromScene(es, 0.02, 0.1, 100); pm.dispose();
+    bakeSky(renderer, es); const pm = new THREE.PMREMGenerator(renderer); this.envRT = pm.fromScene(es, 0.02, 0.1, 100); pm.dispose();
     scene.environment = this.envRT.texture; scene.environmentIntensity = L.env === undefined ? 0.7 : L.env;
     this._t = new THREE.Vector3(); this.dark = !!opts.dark;
     if (this.dark) { this.hemi.intensity *= 0.55; sun.intensity *= 0.45; scene.environmentIntensity *= 0.6; }
@@ -91,14 +94,14 @@ export class Env {
   // shadow size and reach for the current graphics level (also when it changes in the middle of a level)
   regrade() {
     const s = this.sun.shadow, c = s.camera, R = this.shR = this.flight ? 60 : Q.shadowDist; if (!this.sun.castShadow) return;
-    c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 190; c.updateProjectionMatrix(); if (s.mapSize.x === Q.shadow) return;
-    s.mapSize.set(Q.shadow, Q.shadow); if (s.map) { s.map.dispose(); s.map = null; }
+    c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 190; c.updateProjectionMatrix(); s.needsUpdate = true; if (s.map && s.mapSize.x === Q.shadow) return;
+    s.mapSize.set(Q.shadow, Q.shadow); if (s.map) { s.map.depthTexture.dispose(); s.map.dispose(); } s.map = sunTarget(Q.shadow); L.uSunMap.value = s.map.depthTexture;
   }
 
   // keep the shadow map centred just ahead of the camera, snapped to whole texels so shadows never crawl
-  follow(p, cam) {
+  follow(p, cam, dt = 1) {
     this.sky.position.copy(cam.position);
-    if (!this.sun.castShadow) return;
+    const s = this.sun.shadow; this.st = (this.st || 0) + dt; if (!this.sun.castShadow || (this.st < Q.shadowGap && !s.needsUpdate)) return; this.st = 0; s.needsUpdate = true;   // the light only moves when its picture is drawn again
     const R = this.shR, t = this._t, d = this.sunDir; cam.getWorldDirection(t); t.y = 0; t.normalize().multiplyScalar(R * 0.42).add(p);
     const step = (2 * R) / this.sun.shadow.mapSize.x, right = this._r || (this._r = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), d).normalize()), up = this._u || (this._u = new THREE.Vector3().crossVectors(d, right).normalize());
     const a = Math.round(t.dot(right) / step) * step, b = Math.round(t.dot(up) / step) * step, c = t.dot(d);
@@ -106,7 +109,7 @@ export class Env {
     this.sun.target.position.copy(t); this.sun.position.copy(t).addScaledVector(d, 90); this.sun.target.updateMatrixWorld();
   }
 
-  dispose() { if (this.envRT) this.envRT.dispose(); if (this.sun.shadow && this.sun.shadow.map) this.sun.shadow.map.dispose(); }
+  dispose() { if (this.envRT) this.envRT.dispose(); const m = this.sun.shadow && this.sun.shadow.map; if (m) { if (L.uSunMap.value === m.depthTexture) L.uSunMap.value = null; m.depthTexture.dispose(); m.dispose(); } }
 }
 
 // ---- a few real lights shared by all the lanterns, braziers and flames: the nearest and brightest win
