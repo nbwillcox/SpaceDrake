@@ -72,7 +72,10 @@ export class Game {
     let cap = 0;
     for (const e of ents) cap += e.t === 'gem' ? 1 : (e.gems ? e.gems.length : 0) + ((e.t === 'enemy' || e.t === 'thief') ? (e.drop || ENEMY[e.kind || 'thief'].drop).length : 0) + (e.t === 'nest' ? 2 : 0);
     this.gemMesh = Props.makeGemInstances(cap + 16); this.group.add(this.gemMesh);
+    // where everything stands, worked out before any door or thicket is up: what is hidden in a thicket is in it, not on top of it
+    this._floor = new Map(); for (const e of ents) if (e.x !== undefined && e.y === undefined) this._floor.set(e, this.gy(e.x, e.z));
     for (const e of ents) this._spawn(e);
+    this._floor = null;
     // saved gem indices only count if they were saved against this exact layout
     this.rev = gemRev(this.gems);
     if (this.prog.gemRev === this.rev) for (const s of this.prog.gemSlots || []) { const g = this.gems[s]; if (g) { this.collected.add(s); g.state = 0; g.saved = true; this.state.gems += g.v; } }
@@ -102,14 +105,14 @@ export class Game {
   }
 
   _spawn(e) {
-    const w = this.world;
+    const w = this.world, floor = this._floor && this._floor.get(e);
     if (e.t === 'thief') e = Object.assign({}, e, { t: 'enemy', kind: 'thief' });
     if (e.t === 'golem') { this.things.push(new GolemBoss(this, e)); return null; }
     if (e.t === 'boss') { this.things.push(new Boss(this, e, BOSSES[e.boss])); return null; }
     if (e.t === 'ending') { this.events.push({ type: 'ending' }); this.finished = true; return null; }
-    if (e.t === 'gem') { const y = e.y !== undefined ? e.y : this.gy(e.x, e.z) + 0.65; this._newGem(e.x, y, e.z, e.v || 1, 1); return null; }
+    if (e.t === 'gem') { const y = e.y !== undefined ? e.y : (floor !== undefined ? floor : this.gy(e.x, e.z)) + 0.65; this._newGem(e.x, y, e.z, e.v || 1, 1); return null; }
     if (e.t === 'dragon') { this.state.dragonsTotal++; if (this.owned.has(e.id)) { this.state.dragons++; return null; } }
-    const y = e.y !== undefined ? e.y : this.gy(e.x, e.z);
+    const y = e.y !== undefined ? e.y : floor !== undefined ? floor : this.gy(e.x, e.z);
     const th = { kind: e.t, x: e.x, y, z: e.z, alive: true, r: 0.6, ry: e.yaw || 0, drops: [], id: e.id, m: e.m, e, mat: MATERIAL[e.t] };
     const drops = (list, dy = 0.5) => { for (const v of list || []) th.drops.push(this._newGem(e.x, y + dy, e.z, v, 0)); };
     const boxOf = (w0, h0, d0, yb = y - 0.5) => ({ min: [e.x - w0 / 2, yb, e.z - d0 / 2], max: [e.x + w0 / 2, y + h0, e.z + d0 / 2] });

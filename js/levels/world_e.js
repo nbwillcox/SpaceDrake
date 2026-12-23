@@ -30,7 +30,7 @@ export const e1_rooftop = level({
   ],
 }, (k, H) => {
   const UP = { power: 24 };
-  const house = (x, z, w, d, y) => k.box(H.block(x, z, w, d, -5, y - 0.5, 'brick'), H.block(x, z, w + 1, d + 1, y - 0.5, y, 'roof'));
+  const house = (x, z, w, d, y) => k.box(H.block(x, z, w, d, -5, y - 0.5, 'house'), H.block(x, z, w + 1, d + 1, y - 0.5, y, 'roof'));
   k.add(H.sign(32, 30, 'All bridges up by order of the Lamp Gang. Awnings may be used at your own risk.'), H.barrel(20, 32), H.crate(24, 43));
   // the market: an open awning, a row of roofs, and one roof off to the side
   k.camp0('market', 180, 10, Math.PI / 2).add(H.elder(88, 46, 'Striped awnings are springy. Bounce up to the roof, and the whole town is your road.'), H.giver('dash', 74, 46), ...H.camp(83, 43, [['masker', 2], ['stroller', 1]], { r: 2.6 }), H.barrel(71, 28), H.steel(89, 28), AWN(89.4, 36, UP)).room(80, 26, 5, 3.6, 's', 'flame', { h: 4.4 })(H.ironchest(80, 25.6, [10, 10, 25], 0), H.secret('cellar', 80, 26, 2.2));
@@ -42,7 +42,7 @@ export const e1_rooftop = level({
   house(152, 60.6, 11, 12, 6.4); house(152, 78, 12, 12, 6.4); k.add(H.gem(152, 60, 5, 7.05), H.barrel(154, 64, [5, 5], { y: 6.4 }), H.gem(152, 80, 5, 7.05), H.enemy('masker', 152, 76, 2, { y: 6.4 }));
   // the bell tower: beat the gang, then up the shop front, up the tower, and a long glide west. Shingle lives at the top
   k.camp0('bell', 300, 10, 0).add(H.giver('gang', 137, 94)).camp('bell', [['masker', 3], ['shield', 1]], { r: 3.6, m: 'gang', ang: 50, rad: 5 });
-  k.box(H.block(128, 114.5, 8, 9, -5, 5.9, 'brick'), H.block(128, 114.5, 9, 10, 5.9, 6.4, 'roof'), H.block(128, 104, 8, 8, -5, 13.5, 'stone'), H.block(128, 104, 9, 9, 13.5, 14, 'roof'), H.block(130, 102, 2.4, 2.4, 14, 20, 'stone'));
+  k.box(H.block(128, 114.5, 8, 9, -5, 5.9, 'house'), H.block(128, 114.5, 9, 10, 5.9, 6.4, 'roof'), H.block(128, 104, 8, 8, -5, 13.5, 'stone'), H.block(128, 104, 9, 9, 13.5, 14, 'roof'), H.block(130, 102, 2.4, 2.4, 14, 20, 'stone'));
   k.add(AWN(135.4, 114.4, { ...UP, wait: 'mission:gang' }), AWN(128, 112, { y: 6.4, power: 26 }), H.dragon('e1', 129.6, 106.4, 'free', { y: 14 }), H.gem(126, 102, 25, 14.65), H.secret('belltower', 128, 104, 3.4, { y: 14 }), H.elder(150, 107, 'From the top of the bell tower you can glide to anywhere that is lower. Which is everywhere.'), H.steel(149, 98, [5, 10]), H.hay(131, 95), ...H.arc(124, 15, 104, 96, 3, 104, 4, 5, 1));
   // the weavers: the last awning's lever is under a heap of thorns
   k.camp0('weavers', 0, 11, 0).add(H.lever(80, 95, 'awn4'), H.thicket(80, 95, 4.6, 4.2, { h: 2.6 }), AWN(68.8, 104, { ...UP, wait: 'awn4' }), ...H.camp(78, 109, [['brute', 1], ['stroller', 2]], { r: 3 }), H.enemy('spiked', 71, 97, 3), H.barrel(88, 113, [5, 5]), H.crate(69, 110, [5, 5]), H.lever(90, 96, 'bridge'), H.plat(80, 1.3, 69.5, 4.4, 41, { wait: 'bridge', skin: 'wood', shortcut: true, h: 0.8 }));
@@ -75,11 +75,11 @@ export const e2_alleys = level({
 }, (k, H) => {
   k.add(H.sign(94, 20, 'Notice: the north gate stays shut until the stolen goods are back. Signed, the Night Watch.'), H.barrel(107, 22), H.crate(93, 32));
   // the plaza: the Golden Goose, the thief, and the first stall
-  k.box(H.block(91, 72.4, 11, 9, -1, 10, 'brick'), H.block(91, 72.4, 12, 10, 10, 10.6, 'roof'), H.block(95, 72.4, 3, 3, 10.6, 18, 'brick'));
+  k.box(H.block(91, 72.4, 11, 9, -1, 10, 'house'), H.block(91, 72.4, 12, 10, 10, 10.6, 'roof'), H.block(95, 72.4, 3, 3, 10.6, 18, 'brick'));
   k.camp0('plaza', 330, 14, 0).add(H.giver('return', 109, 72), H.giver('keys', 89, 94), H.elder(108, 96, 'Thieves run, but a charge is faster. Hold the button and keep after it!'), { t: 'thief', x: 100, z: 90, patrol: 13, m: 'return' }, H.stall('return', 113.4, 88), AWN(82.8, 75, { power: 28 }), H.ironchest(88, 72, [10, 25, 25], 1.57, { y: 10.6 }), H.secret('gooseroof', 89, 72, 3, { y: 10.6 }), ...H.camp(94, 86, [['masker', 2], ['stroller', 1]], { r: 3 }), H.hay(82, 90), H.steel(103, 98, [5, 5]), H.dragon('e2', 88, 82, 'free', { wait: 'mission:return' }));
   k.arch('plaza', 'court', { group: 'mission:return', f: 0.5, h: 15 });
   // west: through the thorns. A stall, and a key on a roof
-  k.arch('plaza', 'west', { by: 'flame', f: 0.5, h: 15 }).box(H.block(33, 74, 8, 8, -1, 6, 'brick'), H.block(33, 74, 9, 9, 6, 6.5, 'roof'));
+  k.arch('plaza', 'west', { by: 'flame', f: 0.5, h: 15 }).box(H.block(33, 74, 8, 8, -1, 6, 'house'), H.block(33, 74, 9, 9, 6, 6.5, 'roof'));
   k.camp0('west', 0, 10, -Math.PI / 2).add(H.stall('return', 35, 90, { color: 0x5aa0e0 }), AWN(41, 73), H.part('keys', 33, 74, 'gear', { y: 6.5 }), ...H.camp(42, 91, [['masker', 2], ['spiked', 1]], { r: 2.6 }), H.barrel(31, 83, [5, 5]), H.steel(48, 74, [5, 10]));
   // east: through the iron gate. A stall, and a larder
   k.arch('plaza', 'east', { by: 'charge', f: 0.5, h: 15 }).camp0('east', 180, 10, Math.PI / 2).add(H.stall('return', 165, 89, { color: 0x6fd08a }), ...H.camp(162, 80, [['shield', 2], ['spitter', 1]], { r: 3 }), H.crate(152, 91, [5, 5]), H.hay(169, 80)).room(158, 71.4, 5, 3.6, 's', 'flame', { h: 4.6 })(H.steel(157, 71, [10, 10]), H.part('keys', 159.4, 71.2, 'gear'), H.secret('larder', 158, 71.4, 2.2));
@@ -161,9 +161,9 @@ export const e4_bazaar = level({
   booth(171, 107, 7, 5.4, 4); k.camp0('brass', 215, 10, 0).add(H.giver('gang', 160, 108), H.thicket(175, 95, 4.6, 4.6, { h: 2.6 }), lamp(175, 95, 'L3')).camp('brass', [['masker', 3], ['brute', 1]], { r: 3.4, m: 'gang', ang: 20, rad: 2 });
   k.add({ t: 'sunstone', id: 0, x: 163, z: 104, h: 1.3, wait: 'mission:gang' }, H.steel(168, 89, [5, 10]), H.crate(155, 104, [5, 5]), H.gem(171, 107, 10, 10.65), H.elder(178, 103, 'The brass-sellers say the top of the spice tower is the only quiet place in town.')); stair('brass', 'lampsq', 'L3');
   // the lamp square: two lanterns, one on a roof and one behind iron
-  k.box(H.block(107, 174, 7, 7, 8, 15.3, 'brick'), H.block(107, 174, 8, 8, 15.3, 15.8, 'roof')); k.camp0('lampsq', 330, 10.6, 0).add(AWN(100.6, 174), lamp(108, 175, 'L4', { y: 15.8 }), H.gem(105.4, 172.6, 10, 16.45)).room(90, 170, 4.6, 4.6, 'e', 'charge', { h: 5 })(lamp(89.4, 170, 'L4')).add(H.sign(100, 159, 'The tower road needs two lights. One is on the roof. One is in the lock-up.'), ...H.camp(98, 164, [['shield', 2], ['masker', 1]], { r: 2.8 }), H.enemy('totem', 92, 161, 0), H.barrel(96, 177, [5, 5]), H.hay(112, 167)); stair('lampsq', 'tower', 'L4', { r1: 7 });
+  k.box(H.block(107, 174, 7, 7, 8, 15.3, 'house'), H.block(107, 174, 8, 8, 15.3, 15.8, 'roof')); k.camp0('lampsq', 330, 10.6, 0).add(AWN(100.6, 174), lamp(108, 175, 'L4', { y: 15.8 }), H.gem(105.4, 172.6, 10, 16.45)).room(90, 170, 4.6, 4.6, 'e', 'charge', { h: 5 })(lamp(89.4, 170, 'L4')).add(H.sign(100, 159, 'The tower road needs two lights. One is on the roof. One is in the lock-up.'), ...H.camp(98, 164, [['shield', 2], ['masker', 1]], { r: 2.8 }), H.enemy('totem', 92, 161, 0), H.barrel(96, 177, [5, 5]), H.hay(112, 167)); stair('lampsq', 'tower', 'L4', { r1: 7 });
   // the spice tower: the way out, and a lamp stair straight home
-  k.box(H.block(100, 100, 14, 14, -5, 13.6, 'brick'), H.block(104.4, 95.6, 3, 3, 13.6, 21, 'brick'));
+  k.box(H.block(100, 100, 14, 14, -5, 13.6, 'house'), H.block(104.4, 95.6, 3, 3, 13.6, 21, 'brick'));
   k.add(H.lantern(96, 105, Math.PI), H.elder(104.6, 101, 'A lamp, a road. A locked box, a charge. You have the knack of this town.'), H.lever(94.6, 96, 'home'), { t: 'exit', x: 99, z: 97 }, H.steel(105, 105, [10, 10]), H.secret('spicetop', 105, 105, 2.4)); stair('tower', 'silk', 'home', { r0: 7, step: 4.8, shortcut: true });
   // the island: every lantern lit
   stair('brass', 'isle', 'mission:lanterns', { gems: 5 }); stair('isle', 'lampsq', 'mission:lanterns', { gems: 5 }); k.add(H.dragon('e4', 167, 166, 'cage'), H.gem(163, 161, 25), H.secret('isle', 166, 164, 4));

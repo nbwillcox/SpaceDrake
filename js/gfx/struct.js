@@ -48,14 +48,14 @@ export class Geo {
 // ---------------------------------------------------------------- surfaces
 // texture, metres per repeat, tint, roughness, metalness
 const SURF = {
-  stone: ['blocks', 2.6], brick: ['brick', 2.2], wood: ['planks', 2.0], beam: ['planks', 1.6, 0x9a7a60], roof: ['rooftiles', 2.4], metal: ['plates', 2.4, 0xffffff, 0.55, 0.75], metaldark: ['plates', 2.0, 0x7a8294, 0.5, 0.8], dark: ['darkblocks', 2.8], hay: ['straw', 1.8], ingot: ['plates', 2.0, 0xffa040, 0.4, 0.9], slate: ['slates', 2.4], moss: ['mossblocks', 2.6], sand: ['sandstone', 2.8], crystal: ['crystalface', 2.4, 0xa8eaff, 0.18, 0.1], awning: ['cloth', 1.6], books: ['books', 3, 0xffffff, 0.62], rope: ['straw', 0.7, 0xd8c090], cloud: [null, 1], plain: [null, 1],
+  stone: ['blocks', 2.6], brick: ['brick', 2.2], wood: ['planks', 2.0], beam: ['planks', 1.6, 0x9a7a60], roof: ['rooftiles', 2.4], metal: ['plates', 2.4, 0xffffff, 0.55, 0.75], metaldark: ['plates', 2.0, 0x7a8294, 0.5, 0.8], dark: ['darkblocks', 2.8], hay: ['straw', 1.8], ingot: ['plates', 2.0, 0xffa040, 0.4, 0.9], slate: ['slates', 2.4], moss: ['mossblocks', 2.6], sand: ['sandstone', 2.8], crystal: ['crystalface', 5, 0xffffff, 0.24, 0.2], awning: ['cloth', 1.6], books: ['books', 3, 0xffffff, 0.62], rope: ['straw', 0.7, 0xd8c090], cloud: [null, 1], plain: [null, 1], window: [null, 1, 0xffc890, 0.35],
 };
 const mats = new Map();
 export function surf(name, o = {}) {
   const S = SURF[name] || SURF.stone, key = name + JSON.stringify(o); let m = mats.get(key); if (m) return m;
   const c = S[0] && tex('s_' + S[0] + '_c'), n = S[0] && tex('s_' + S[0] + '_n');
   m = new THREE.MeshStandardMaterial({ color: o.color !== undefined ? o.color : S[2] === undefined ? 0xffffff : S[2], roughness: S[3] === undefined ? 0.88 : S[3], metalness: S[4] || 0, vertexColors: true });
-  if (name === 'crystal') { m.emissive.set(0x1a6a90); m.emissiveIntensity = 0.55; } if (name === 'ingot') { m.emissive.set(0xff5a10); m.emissiveIntensity = 0.7; }
+  if (name === 'crystal') { m.emissive.set(0x0a1c50); m.emissiveIntensity = 0.3; } if (name === 'window') { m.emissive.set(0xff9c38); m.emissiveIntensity = 1.15; } if (name === 'ingot') { m.emissive.set(0xff5a10); m.emissiveIntensity = 0.7; }
   m.userData.keep = true; const u = { tC: { value: c || null }, tN: { value: n || null }, uS: { value: 1 / S[1] } };
   m.onBeforeCompile = (sh) => {
     shareUniforms(sh); Object.assign(sh.uniforms, u);
@@ -67,6 +67,7 @@ export function surf(name, o = {}) {
         vec3 on = abs(vON), sp = vOP * uS, gx = dFdx(sp), gy = dFdy(sp); int side = on.x > on.y ? (on.x > on.z ? 0 : 2) : (on.y > on.z ? 1 : 2);
         vec2 sUv = side == 0 ? sp.zy : side == 1 ? sp.xz : sp.xy, sGx = side == 0 ? gx.zy : side == 1 ? gx.xz : gx.xy, sGy = side == 0 ? gy.zy : side == 1 ? gy.xz : gy.xy;
         ${c ? 'diffuseColor.rgb *= textureGrad(tC, sUv, sGx, sGy).rgb;' : ''}
+        ${name === 'crystal' ? '{ float k = diffuseColor.r; diffuseColor.rgb = mix(vec3(0.025, 0.05, 0.2), vec3(0.3, 0.62, 0.95), smoothstep(0.16, 0.62, k)); totalEmissiveRadiance += vec3(0.12, 0.3, 0.5) * smoothstep(0.42, 0.7, k); }' : ''}
         diffuseColor.rgb *= 0.84 + 0.32 * sdNoise((vOP.xz + vOP.y * 0.7) * 0.45);`)
       .replace('#include <normal_fragment_maps>', n ? `
         #if SD_TIER > 0
@@ -76,7 +77,7 @@ export function surf(name, o = {}) {
       .replace('#include <opaque_fragment>', '{ float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.5); outgoingLight += uRim * fr * 0.22 * (0.3 + diffuseColor.rgb); }\n#include <opaque_fragment>');
     if (n) { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNM0, vNM1, vNM2;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vNM0 = normalMatrix[0]; vNM1 = normalMatrix[1]; vNM2 = normalMatrix[2];'); sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vOP;', 'varying vec3 vNM0, vNM1, vNM2; varying vec3 vOP;'); }
   };
-  const ck = 'surf' + (c ? 1 : 0) + (n ? 1 : 0); m.customProgramCacheKey = () => tierKey() + ck; mats.set(key, m); return m;
+  const ck = 'surf' + (c ? 1 : 0) + (n ? 1 : 0) + (name === 'crystal' ? 'c' : ''); m.customProgramCacheKey = () => tierKey() + ck; mats.set(key, m); return m;
 }
 // between levels: the pictures may leave the graphics card, so the surfaces are made afresh
 export function dropSurf() { for (const m of mats.values()) m.dispose(); mats.clear(); }
@@ -113,11 +114,21 @@ export function addStruct(B, x, y, z, w, h, d, skin = 'stone', seed = 1) {
     if (h > 1.3) for (let yy = bot + 0.6; yy < top - 0.6; yy += 1.4) dk.box(x, yy, z, w + 0.08, 0.14, d + 0.08, 0.03, 0.95); return;
   }
   if (skin === 'crystal') { const g = S('crystal'); g.box(x, y, z, w, h, d, Math.min(0.22, h * 0.3), 1); return; }
+  // a town house: brick, with shuttered windows in rows below the eaves, most of them lit
+  if (skin === 'house') {
+    const fr = S('beam'), lit = S('window'), dk = S('metaldark'); addStruct(B, x, y, z, w, h, d, 'brick', seed);
+    for (let row = 0, yy = top - 1.75; row < 3 && yy > bot + 1.6; row++, yy -= 3.4) for (const [L, ax] of [[w, 0], [d, 1]]) { const n = Math.max(1, Math.floor((L - 1.6) / 2.5)); for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
+      const u = (i + 0.5) / n * (L - 1.4) - (L - 1.4) / 2, B2 = (g, du, dy, bw, bh, out, th, tone) => g.box(ax ? x + s * (w / 2 + out) : x + u + du, yy + dy, ax ? z + u + du : z + s * (d / 2 + out), ax ? th : bw, bh, ax ? bw : th, 0, tone), q = row * 31 + i * 7 + ax * 3 + s;
+      B2(r(q) > 0.3 ? lit : dk, 0, 0, 0.92, 1.3, 0.02, 0.08, 1); B2(fr, 0, 0, 0.07, 1.3, 0.05, 0.08, 0.7); B2(fr, 0, 0.12, 0.92, 0.07, 0.05, 0.08, 0.7); B2(fr, 0, 0.72, 1.16, 0.14, 0.06, 0.16, 0.85); B2(fr, 0, -0.72, 1.3, 0.14, 0.1, 0.26, 0.95);
+      for (const e of [-1, 1]) B2(fr, e * 0.76, 0, 0.42, 1.36, 0.05, 0.09, 1.1 + r(q + 5) * 0.2);
+    } }
+    return;
+  }
   // masonry: body, bevelled cap course, plinth and proud quoins on the corners
   const k = SURF[skin] ? skin : 'stone', g = S(k); g.box(x, y, z, w, h, d, 0.05, 0.94); const cap = Math.min(0.3, h * 0.7);
   g.box(x, top - cap / 2 + 0.015, z, w + 0.26, cap, d + 0.26, 0.07, 1.1);
   if (h > 1.4) {
-    g.box(x, bot + 0.2, z, w + 0.24, 0.42, d + 0.24, 0.08, 0.82); const n = Math.min(14, Math.floor((h - 0.8) / 0.62));
+    g.box(x, bot + 0.2, z, w + 0.24, 0.42, d + 0.24, 0.08, 0.82); const n = Math.min(w, d) < 1.5 ? 0 : Math.min(14, Math.floor((h - 0.8) / 0.62));   // a slim pier has no corner stones
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < n; i++) { const lg = i % 2 ? 0.62 : 0.38, sh = i % 2 ? 0.38 : 0.62; g.box(x + sx * (w / 2 - lg / 2 + 0.05), bot + 0.75 + i * ((h - 1.2) / Math.max(1, n)), z + sz * (d / 2 - sh / 2 + 0.05), lg, 0.5, sh, 0.05, 0.9 + r(i * 3 + sx + sz * 2) * 0.24); }
     if (h > 5) for (let yy = bot + 3.4; yy < top - 1.6; yy += 3.4) g.box(x, yy, z, w + 0.18, 0.24, d + 0.18, 0.05, 1.05);
   }
@@ -140,7 +151,7 @@ export function cloudMat() {
 function lightMesh(w, h, d, tint) {
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, uniforms: { uTime: U.uTime, c: { value: new THREE.Color(tint || 0x7fe8ff) }, s: { value: new THREE.Vector3(w, h, d) } }, vertexShader: 'varying vec3 p; varying vec3 n; void main(){ p = position; n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying vec3 p; varying vec3 n; uniform vec3 c, s; uniform float uTime; void main(){ vec2 q = abs(n.y) > 0.5 ? p.xz : abs(n.x) > 0.5 ? p.zy : p.xy; vec3 e = smoothstep(s * 0.5 - 0.16, s * 0.5, abs(p)); float ed = max(e.x * e.y, max(e.y * e.z, e.x * e.z)); vec2 g = abs(fract(q * 0.9 + 0.5) - 0.5); float gr = smoothstep(0.05, 0.0, min(g.x, g.y)); float w = 0.5 + 0.5 * sin((p.x + p.z) * 2.2 - uTime * 3.0); gl_FragColor = vec4(c * 1.7, 0.2 + gr * 0.28 + ed * 0.9 + w * 0.12); }' });
-  const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)); return g;
+  const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.renderOrder = 4; g.add(b); return g;   // after the water, which would paint over it
 }
 function mushMesh(w, h, d, tint) {
   if (!has('mushroompad')) return null; const m = still('mushroompad', tint ? { tint: new THREE.Color(0xffffff).lerp(new THREE.Color(tint), 0.3).getHex() } : {}); m.geometry.computeBoundingBox(); const S = m.geometry.boundingBox.getSize(new THREE.Vector3()), g = new THREE.Group(), kx = Math.min(w, d) * 1.1 / S.x, hh = 4.5; m.scale.set(kx, hh / S.y, kx); m.position.y = h / 2 - hh + 0.06; g.add(m); return g;

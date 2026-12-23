@@ -148,7 +148,7 @@ export const m3_mill = level({
   for (const ph of [0, 0.25, 0.5, 0.75]) k.add(H.plat(WX, WY + 0.25, WZ, 3.6, 5, { h: 0.5, skin: 'wood', wait: 'mission:cogs', move: { circle: WR, plane: 'xy', period: 18, phase: ph } }));
   k.add({ t: 'wheel', x: WX, y: WY, z: WZ, r: WR + 0.3, w: 5.4, period: 18, wait: 'mission:cogs' }, H.giver('toy', 89, 66), H.dragon('m3', 110, 67, 'free', { wait: 'mission:toy' }), H.enemy('spitter', 91, 49.6, 0), H.enemy('stroller', 104, 68, 4), H.crate(112, 66), H.barrel(87.6, 57, [5, 5]));
   // half way up there is a rope: it holds the gate on the cliff road
-  k.camp0('mill', 100, 13, 0).add(H.rope(119.6, 54.6, 'cliffgate', { y: 6.9, dx: 0, dz: -1, len: 3 }), H.gem(117, 57.4, 10, 7.55), { ...H.elder(94, 58, 'The wheel goes all the way round. So can you: there is more than one place to step off.'), y: 12.6 }, H.steel(101, 54, [10, 5], { y: 12.6 }));
+  k.camp0('mill', 100, 13, 0).add(H.rope(117, 54.3, 'cliffgate', { y: 6.9, dx: 0, dz: -1, len: 3 }), H.gem(117.4, 57.4, 10, 7.55), { ...H.elder(94, 58, 'The wheel goes all the way round. So can you: there is more than one place to step off.'), y: 12.6 }, H.steel(101, 54, [10, 5], { y: 12.6 }));
   k.add(H.ironchest(92, 53.4, [10, 25], 0, { y: 12.6 }), H.secret('loft', 92, 53.4, 2.2, { y: 12.6 }));
   k.camp0('cliff', 60, 7.5, 0).add(...H.camp(101, 23, [['shield', 2], ['spiked', 1]], { r: 2.6 }), H.lever(105, 28, 'hoist'));
   k.arch('cliff', 'exitPad', { group: 'cliffgate', f: 0.12, h: 8 });

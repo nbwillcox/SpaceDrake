@@ -25,10 +25,10 @@
 | f1_wall | Outer Wall | catapult | Gloam's gate | 80 | 529 | 21 | 12 | 3 | 23 | 2 | 1 | 3 |
 | f2_stairs | Dungeon Stairs | alarm | the furnace chimney | 64 | 561 | 23 | 19 | 3 | 28 | 2 | 1 | 3 |
 | f3_spire | Throne Spire | ram | the Throne Spire | 69 | 452 | 19 | 13 | 3 | 20 | 2 | 1 | 3 |
-| b_hub | The Great Anvil |  |  | 51 | 247 | 5 | 2 | 0 | 0 | 0 | 1 | 2 |
-| c_hub | Cloud Landing |  |  | 51 | 247 | 5 | 2 | 0 | 0 | 0 | 1 | 2 |
-| d_hub | Crystal Lake |  |  | 51 | 247 | 5 | 2 | 0 | 0 | 0 | 1 | 2 |
-| e_hub | Lantern Square |  |  | 51 | 272 | 8 | 2 | 0 | 0 | 0 | 1 | 2 |
-| f_hub | Black Gate |  |  | 42 | 235 | 5 | 2 | 0 | 0 | 0 | 0 | 2 |
+| b_hub | The Great Anvil |  |  | 57 | 255 | 5 | 2 | 0 | 0 | 0 | 1 | 2 |
+| c_hub | Cloud Landing |  |  | 54 | 251 | 5 | 2 | 0 | 0 | 0 | 1 | 2 |
+| d_hub | Crystal Lake |  |  | 54 | 251 | 5 | 2 | 0 | 0 | 0 | 1 | 2 |
+| e_hub | Lantern Square |  |  | 69 | 296 | 8 | 2 | 0 | 0 | 0 | 1 | 2 |
+| f_hub | Black Gate |  |  | 51 | 247 | 5 | 2 | 0 | 0 | 0 | 0 | 2 |
 
 Puzzles, gates and reachability: run node tools/validate.js

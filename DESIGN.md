@@ -127,188 +127,32 @@ Per world (A = adventure level, F = flight, B = boss):
 
 | World | Hub | Levels | Theme hook |
 |---|---|---|---|
-| 1 Mossgate Meadows | Windmill Green | Brookside, Standing Stones, Clockwork Mill, Old Quarry; F: Skylark Run; B: Moss Golem | Teaches everything gently |
-| 2 Brightforge Vale | The Great Anvil | Slag Row, Gear Works, Ember Terraces, Cooling Pools; F: Smoke Run; B: Cinder Smith | Lava, conveyors, flame doors |
-| 3 Mistral Heights | Cloud Landing | Skybridge, Windward Isles, Sunken Library, Storm Spires; F: Gale Run; B: Storm Roc | Gliding and wind |
-| 4 Glimmerdeep | Crystal Lake | Mushroom Hollow, Prism Caves, Tide Chambers, Echo Tunnels; F: Glow Dive; B: Glowmaw | Light, water, mirrors |
-| 5 Duskmarket | Lantern Square | Rooftop Run, Back Alleys, Clock Tower, Bazaar Maze; F: Moonlit Run; B: Lantern Queen | Night, verticality, stealth thieves |
-| 6 Gloam's Keep | Black Gate | Outer Wall, Dungeon Stairs, Throne Spire; B: Gloam; finale: The Hoard | Every mechanic remixed |
+| 1 Mossgate Meadows | Windmill Green | Brookside | a horseshoe | Up the west side, over the brook, round by the old watchtower, and back over the gorge high above. |
+| Standing Stones | a wheel | Everything turns about the stone circle: two side valleys, the sky above it, and the sanctum last. |
+| Clockwork Mill | a ring round the mill pond, then straight up | Three cogs in three corners; the wheel is the only way to the cliff. |
+| Old Quarry | a corkscrew | The way out is under a stone lid on the quarry floor; the rope that holds the anvil over it is three terraces up. Down first, then all the way round and up, then straight back down the hole. |
+| Slag Row | a question mark | West along the low road, north along a lower one, back east to the chimney. Each furnace sinks the lava. |
+| Gear Works | a cross with a hook | The hall in the middle powers everything; two switches at two far ends open the way out. |
+| Ember Terraces | a staircase that folds back on itself three times | Every fold is a gap, and every gap is a mould waiting for gold. |
+| Cooling Pools | a square spiral that rises on steam | Each valve wakes one jet, each jet lifts you one floor, and the floors are rotten. |
+| Skybridge | a Z | Each stroke is a gap a raft can cross; the last gate wants two stones, one from far below and one from far above. |
+| Windward Isles | a horseshoe | Two gales, two vanes; the last gate waits for two storm beacons, one on the road and one out in the lee. |
+| Sunken Library | a tall room with two wings, and the way out is through the roof | Four lamps, four updrafts, one bookcase after another. |
+| Storm Spires | a corkscrew in the sky | Each storm bell brings a cloud to stand on; each spire is taller than the last. |
+| Mushroom Hollow | a well | light a pod, a mushroom grows, climb a ledge: three times |
+| Prism Caves | a ring on black water | each crystal lights the bridge to the next island |
+| Tide Chambers | a spiral going down | three levers, three chambers drained, the exit at the bottom |
+| Echo Tunnels | a square that ends where it began | lamp, bell, three mirrors: the beam goes round to the door by the start |
+| Rooftop Run | a horseshoe in the canal | awnings held by a rope, a gang and a lever; roofs between |
+| Back Alleys | a cross | catch the thief, feed three stalls behind three kinds of door, the watch opens the north gate |
+| Clock Tower | a diamond round a tower | wind two weights, ride the hand to three, let down the awning at twelve, over the top |
+| Bazaar Maze | a climbing wheel | each lantern lights a stair of lamps to a higher rock; the exit is on the tower in the middle |
+| Outer Wall | an S through the wall | winding house, winch, rope, catapult, door; then hold the bailey |
+| Dungeon Stairs | a square spiral going up | one bell, a bell on a tower, two bells at once, the guardroom, an iron gate |
+| Throne Spire | an arrow | brake, rope and chain; ride the ram; the honour guard; climb the spire and jump |
 
-37 areas in total. Level sizes: hubs about 2x the area of a level; levels are open, with a main path and many optional branches, each 8-15 minutes of casual play. Full playthrough about 8-12 hours for a casual player, which is the target.
+### Hubs
+Each later hub has a ground plan of its own (`PLANS` in `js/levels/hubFactory.js`): a horseshoe round the anvil, a stair of landings up to the wind tower, a lake with stepping stones, a boulevard between canals, one straight road between lava rivers to the Black Gate. Portals stand in the order they are meant to be played.
 
-## 11. Level authoring pipeline (the real workload)
-
-Hand-placing 37 3D levels is the scope risk, so levels are **data + generators**, and every level is auto-validated:
-
-- `js/levels/<id>.js` exports a spec: heightmap recipe (noise layers + authored "stamps": plateaus, ramps, bridges, pits), a *path graph* of waypoints that defines the intended route, entity lists (gems, enemies, props, checkpoints, Elders, Sunstones), world theme, music, sky, fog.
-- `tools/levelgen/*.js` helpers build terrain from stamps so a level is mostly a script of "place plateau here, ramp there, bridge between".
-- **Validator** (`tests/_validate.js`, Node, headless, reuses the real controller code): a bot walks the path graph using the real character controller (jump, glide, charge) and checks every required item and the exit are reachable. Same pattern that caught real bugs in SpaceTroid. Any jump that needs more than the controller allows fails the build.
-- **Level viewer** page (`viewer.html`) with free camera, gem/enemy counts and a top-down map, for quickly eyeballing layout.
-- Debug URL flags: `?level=<id>`, `?god=1`, `?unlock=1`, `?pos=x,y,z`, `?bot=1` (auto-play a level end to end), `?fps=1`.
-
-## 12. Architecture
-
-```
-index.html            importmap, canvas, UI root
-css/style.css         menus, HUD, couch-readable sizes
-lib/three.module.js   vendored Three.js (MIT)
-js/
-  main.js             boot, loop (fixed step + interpolation), scene manager
-  input.js            keyboard/mouse/gamepad -> actions, rebinding, prompts
-  controller.js       character controller (run/jump/glide/charge/flame/pound)
-  collide.js          heightfield + analytic colliders, queries, raycast
-  camera.js           follow cam, collision, first-person
-  world.js            level loader, entity manager, checkpoints
-  entities/*.js       gem, chest, crate, enemy types, pilferling, elder, switches
-  flight.js           spline flight controller
-  boss/*.js           per-boss logic
-  art/dragon.js       procedural Cinder + animations
-  art/props.js        procedural prop/enemy meshes
-  art/sky.js          gradient skies, clouds, stars
-  art/fx.js           particles (flame, gem sparkle, dust, shockwaves)
-  audio.js            WebAudio sfx + music sequencer
-  ui.js               DOM menus, HUD, level summary, hub gate displays
-  save.js             slots, per-level bests
-  levels/*.js         level specs (section 11)
-tools/                level helpers, thumbnail renderer
-tests/                _validate.js, controller unit tests
-```
-
-Rendering budget: per level about 150k triangles, instanced meshes for gems/foliage, frustum + distance culling by chunk, one directional light + hemisphere, baked vertex colours (no textures) to keep memory and draw calls low.
-
-## 13. Milestones
-
-| M | Deliverable | Verified by |
-|---|---|---|
-| M0 | Repo scaffold, Three.js vendored, dev server, empty scene, gamepad + keyboard input test page | Pad detected, buttons shown live |
-| M1 | Character controller on a test heightfield: run, jump, glide, charge, flame; Cinder placeholder mesh; follow camera | Controller unit tests + hands-on feel pass |
-| M2 | Camera polish, collision queries, ledge forgiveness, test scene with slopes/ledges/moving platforms | Camera test scene, no clipping |
-| M3 | Gems, crates, chests, Wick health, checkpoints, HUD, basic enemies, death/respawn | Bot clears a test level |
-| M4 | Procedural Cinder with animations (idle/run/jump/glide/charge/flame/hurt), flame FX | Visual review |
-| M5 | **Mossgate Meadows** complete: hub, 4 levels, flight level, boss. Level pipeline + validator working | Validator green, full bot run |
-| M6 | Save/load, hub gates, level summary, portals, menus, settings, rebinding, audio v1 | Manual pass |
-| M7 | Worlds 2-6, one at a time, each with its new mechanic set, enemies, flight level, boss | Validator + bot per world |
-| M8 | Gloam finale, ending, credits, 100% secret | Full playthrough bot |
-| M9 | Polish: performance pass (adaptive resolution), difficulty modes, accessibility options, README, Pages release | Perf numbers + MJ playtest |
-
-Each milestone is committed and pushed (Pages stays live from M1 on, so MJ can try early builds).
-
-## 14. Difficulty and accessibility
-
-- **Cozy (default for MJ):** unlimited lives, more Wick refills, softer enemy damage, generous checkpoints, lower gate counts, optional aim-assist on flame.
-- **Classic:** limited lives, original gate counts, normal enemy damage.
-- Large readable HUD scale slider, high-contrast gem outline option, reduced screen shake, colour-blind-safe Wick states (shape/brightness as well as colour), pause anywhere, subtitle-style tips text for Elder dialogue.
-
-## 15. Open questions (current defaults in brackets)
-
-1. Dragon colour scheme [teal body, amber belly and crest].
-2. Unlimited lives in the default difficulty [yes, "Cozy"].
-3. Total scope of 6 worlds and about 37 areas [yes, built one world at a time].
-4. Music [original procedural chiptune-adjacent score per world, no samples].
-5. Mobile / touch support [no: desktop only, gamepad and keyboard].
-
-## 16. The "Bigger Adventure" update (2026-12-14)
-
-A full pass over the live game. What was wrong, what was done, and how each part was checked.
-
-### What the audit found (tools/audit.js and the first run of the new validator)
-- Gems: 246 to 404 loose gems per level, laid in carpets and rings.
-- Fire breath sound: a 0.3 s burst re-triggered while held (periodicity 0.86 at exactly 0.3 s, gaps down to 1% of level).
-- Charge: a fixed 0.675 s dash; nothing sustained it.
-- Puzzles: in the Old Quarry one set of braziers opened nothing; about 13 gates and barriers could simply be walked around; the hub Elder stood on the landmark's hidden collision box in four hubs; the Mill's islands were under water; three "climb" levels had a central pit with no way out; several generated levels shared one layout.
-- Music: a random-walk melody over one chord loop.
-
-### What changed
-1. **Gems**: `js/levelfill.js` places breadcrumb trails, corner clusters and singles with a 9 m group spacing; no carpets or rings (the validator fails a level that has one). Loose gems are now 52 to 93 per adventure level (about a 70 to 80% cut by count, more than the 50 to 60% asked for, because the spacing rule caps it), with value moved into 5s, 10s and 25s and into things you break. Saves are versioned (`SAVE_VERSION = 2`): gem progress is reset once, Elders, Sunstones, finished levels, settings and playtime are kept, the old save is backed up, and the player is told once.
-2. **Fire breath**: one persistent voice (ignition, a layered loop with aperiodic crackle, a quarter-second tail) in `js/audio.js`; it stops on pause, death, level exit, menus and focus loss. Burning wood crackles and collapses; struck metal clangs.
-3. **Wood burns, metal gets charged**: `js/rules.js` is the single table. Wrong-verb feedback plus a hint the first three times. Every adventure level has 20 to 33 breakables, of both kinds. Enemies follow the rule.
-4. **Levels**: all 23 adventure levels are written by hand (`js/levels/`), each with a premise, a landmark with a beacon, two loops, real height, one mechanic of its own, two side missions, three or four secrets and a shortcut. The generator (`factory.js`) is gone.
-5. **Secrets**: each has a clue; the summary shows "secrets found x of y"; in Cozy, Wick drifts to one you missed.
-6. **Hold to charge**: hold to keep charging, 60 ms ease-out on release, 0.25 s minimum tap, steering, jump out with momentum, a bump ends it and needs a fresh press (bosses included).
-7. **Monsters**: eleven kinds, six of them new (roller, totem, diver, burrower, masked bandit, iron knight), each world with its own; all wind up before they strike; 15 to 25 per level placed as camps and encounters, never at a checkpoint or the start (validator rule); "monsters cleared" on the summary.
-8. **Lost dragons**: 30 (`js/dragons.js`), a nest in Windmill Green, a pause-menu tracker with hints, rewards at 10, 20 and 30.
-9. **Music**: composed scores in `js/tunes.js` (24 to 32 bars, A and B sections, Cinder's motif in title, hubs, victory and finale), a compiler and sample-free instruments in `js/music.js`, reverb, limiter, cross-fade, ducking, and a look-ahead scheduler that survives a stalled tab.
-
-### Per-level table (node tools/audit.js --md; the full table is docs/levels.md)
-| level | its own mechanic | landmark | loose gems | gem value | wood | metal | secrets | monsters | missions |
-|---|---|---|---|---|---|---|---|---|---|
-| Brookside | drawbridge | the old watchtower | 93 | 746 | 20 | 13 | 4 | 25 | 2 |
-| Standing Stones | beacons | the Needle | 75 | 619 | 14 | 12 | 4 | 24 | 2 |
-| Clockwork Mill | millwheel | the millwheel | 74 | 603 | 20 | 8 | 3 | 23 | 2 |
-| Old Quarry | weight | the quarry crane | 67 | 683 | 17 | 15 | 4 | 25 | 2 |
-| Slag Row | tide | the Great Chimney | 71 | 570 | 14 | 12 | 4 | 18 | 2 |
-| Gear Works | conveyor | the great gear | 58 | 409 | 14 | 10 | 3 | 16 | 2 |
-| Ember Terraces | pour | the top furnace | 55 | 469 | 13 | 17 | 3 | 17 | 2 |
-| Cooling Pools | crumble | the quench tower | 67 | 484 | 13 | 10 | 4 | 16 | 2 |
-| Skybridge | cloudraft | the gatehouse tower | 52 | 389 | 12 | 9 | 3 | 15 | 2 |
-| Windward Isles | vane | the weathercock | 81 | 444 | 11 | 9 | 3 | 15 | 2 |
-| Sunken Library | updrafts | the top shelf | 90 | 663 | 13 | 10 | 3 | 16 | 2 |
-| Storm Spires | race | the summit spire | 69 | 397 | 9 | 13 | 4 | 16 | 2 |
-| Mushroom Hollow | bounce | the giant mushroom | 90 | 606 | 12 | 9 | 3 | 17 | 2 |
-| Prism Caves | dark | the great prism | 62 | 459 | 14 | 11 | 3 | 15 | 2 |
-| Tide Chambers | drain | the sluice wheel | 58 | 388 | 11 | 9 | 3 | 16 | 2 |
-| Echo Tunnels | mirror | the sounding stone | 80 | 579 | 13 | 13 | 3 | 18 | 2 |
-| Rooftop Run | awning | the bell tower | 92 | 677 | 12 | 11 | 3 | 17 | 2 |
-| Back Alleys | stolen | the Golden Goose | 83 | 603 | 16 | 10 | 3 | 16 | 2 |
-| Clock Tower | clockhand | the clock tower | 89 | 676 | 12 | 14 | 3 | 16 | 2 |
-| Bazaar Maze | lanternroute | the spice tower | 84 | 622 | 14 | 11 | 3 | 18 | 2 |
-| Outer Wall | catapult | the gate tower | 87 | 674 | 18 | 12 | 3 | 22 | 2 |
-| Dungeon Stairs | alarm | the furnace chimney | 67 | 543 | 17 | 14 | 3 | 19 | 2 |
-| Throne Spire | ram | the Throne Spire | 62 | 453 | 17 | 12 | 4 | 20 | 2 |
-
-Hubs have 42 to 74 loose gems and no monsters. Start views of every level, looking at its landmark: `docs/starts-worlds-1-3.jpg`, `docs/starts-worlds-4-6.jpg`.
-
-### How it was checked
-- `node tests/controller.test.js`, `node tests/rules.test.js` (75 checks: materials, hints, groups, missions, gem checksum, v1 to v2 save migration, dragon persistence), `node tests/music.test.js`: all pass.
-- `node tools/validate.js`: all 41 levels valid. For every adventure level this proves reachability of every gem, secret, mission target and dragon, that every puzzle can be solved from the start, that no trigger is dead and no barrier pointless, that nowhere is a one-way trap, and it runs the bot over every jump and the main route.
-- Muted browser runs (no audio device opened): all 41 levels load and run with no console errors; the catapult, the clock hand ride, the battering ram, the alarm bells and the dark-cave crystals were each played through with the real game; the pause menu, dragon tracker and colours menu were driven by keyboard and by a mock standard gamepad.
-- Sound was checked only by offline render and measurement (flame periodicity 0.30, no gaps below 54% of mean level; tail under 5% by 250 ms; every tune renders non-silent without clipping).
-- Cost per frame at the busiest checkpoint of each world, on the development PC (two 120 Hz steps plus the render submit; this is CPU time, not a frame rate on the target laptop): Mossgate 6.3 ms / 701 draw calls, Brightforge 6.3 / 863, Mistral 4.7 / 606, Glimmerdeep 4.1 / 607, Duskmarket 4.9 / 710, Keep 4.8 / 680. Small props and monsters beyond 60 to 100 m are taken out of the scene.
-
-### Still needs a person
-- A real gamepad in the hand: rumble, charge feel, trigger and stick comfort.
-- Listening: whether the fire breath, the instruments and the tunes actually sound good. `audition.html` is there for that.
-- Fun and difficulty for MJ: enemy counts, mission lengths, whether this many gems a level feels right, whether the dark realms are too dark.
-- Frame rate on the TV laptop itself.
-- A water or lava gap of under about 20 m can be cleared by a charge-jump, so a few "wait for the bridge" moments can be skipped by a skilled player (never a softlock; walls and gates cannot be skipped).
-
-## 17. The art overhaul (2026-12-22)
-
-Rules, levels and controls did not change. Everything you see, and the music, did.
-
-### What is new
-- **123 models** (`assets/models/*.glb`): Cinder, Wick, the Elders, six hatchlings, every monster and boss, held weapons, props, plants, rocks and landmarks. Characters are skinned and moved by small procedural rigs in `js/art/chars.js`; the game code drives the same handles as before.
-- **Textures and skies** (`assets/tex`): painted ground, cliff and building surfaces with normal maps, six painted panoramas, a painted title and new HUD icons.
-- **Light** (`js/gfx`): one look per realm (`looks.js`), soft sun shadows, image-based light, height fog that glows toward the sun, bloom, ambient occlusion, light shafts, colour grade, real water, cracked glowing lava, moving grass, soft clouds.
-- **Clean picture:** the canvas always has the screen's own pixels and the final pass sharpens gently. High, Medium and Low picked by hand always draw the 3D scene at full size (up to 5.2 million pixels); only Automatic may draw fewer, and it sheds detail (effects, grass, shadows) before it goes below each level's `floor` (`js/gfx/quality.js`, `js/gfx/pace.js`). Plants that hide Cinder fade to clear glass as a whole (`Field.ghosts` in `js/gfx/decor.js`); no dot patterns. Grass blades never get thinner than a pixel.
-- **Score:** 18 orchestral tunes (`assets/music/*.m4a`) (108 to 175 s each); 7 loop at a beat-matched point, the other 11 play to their natural ending and cross-fade back to the start; the synthesized score stays as a setting and as the fallback.
-
-### How a model is made
-1. A concept picture, then a four-view turnaround sheet (front, back, left, right), so the back and sides are designed, not guessed.
-2. Cut out, split, and turned into a mesh from all four views. The script measures holes and tunnels, retries, and seals the mesh in Blender if it still leaks.
-3. `process.py` projects the painted views onto the texture, sets true size and ground contact, makes the glow mask, rig weights, moving parts and a low-detail copy, and writes a small GLB.
-4. Anything that must be exact (gates, cranes, the Great Anvil, signs, wheels, mushrooms that bounce at 1.2 m) is built by script in Blender instead: `tools/art/craft.py`.
-
-### Budgets
-Heaviest level about 24 MB of art before the browser cache; a model stays under 2.6 MB and 45,000 triangles. A busy view is 0.4 to 1.1 million triangles in 110 to 420 draw calls on High.
-
-## 18. The level redesign (2026-12-22)
-
-### What was wrong (tools/flow.mjs, run on the levels as they were)
-- In 19 of 23 adventure levels the exit could be reached without solving anything. The signature mechanics were side shows.
-- A jump out of a charge, turned into a glide, carried 47 m over level ground and 5.7 m up: over every gate, wall and gap in the game.
-- 16 levels started at the left edge and ran straight across (straightness 0.82 to 1.0). Every level opened with the same crate lesson.
-- In ten levels 37 to 48% of the ground was more than 12 m from anything. In eleven, a switch worked something 45 to 154 m away or out of sight.
-
-### Movement numbers every level is built on
-Best possible: 20 m over level ground, 4.5 m more per metre of drop, never 2 m up (`STRONG` in `js/reach.js`, measured by `tests/controller.test.js`). So 22 m of nothing, or a 2.2 m step, stops her. Comfortable for everyone: 9 m over level ground, 1.4 m up.
-
-### Rules (tools/validate.js fails a level that breaks one)
-1. **The way out is earned.** At least three locks stand between the start and the exit, and even a perfect jumper cannot get round any of them.
-2. **The signature is the way through**, not a side show: taught where nothing can go wrong, then tested, then twisted.
-3. **See the lock before the key.** A trigger's effect is within 45 m and in sight.
-4. **No walking back.** A side arm ends in a drop, a lift or a door back to where it began.
-5. **No two levels of a realm share a shape**, and none is a straight line (straightness 0.75 or less).
-6. **No empty ground.** At most 25% of it is more than 12 m from anything; never more than 22 m of the main road with nothing to do.
-7. **Later is higher.** The road climbs, so gliding always leads back to places already opened, never forward.
-8. The crate-and-steel lesson is told once, in the first level. Every other level opens with its own idea.
+### Checking a level
+`node tools/validate.js <id>` (can everything be reached and solved), `node tools/flow.mjs <id>` (locks, shape, dull stretches), `node tests/launch.test.js` (the launches), and in the running game `(await import('/tools/play.js')).play('<id>')`, which works every puzzle with Cinder's own fire and charge.

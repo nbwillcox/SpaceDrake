@@ -46,6 +46,10 @@ class Kit {
     if (Math.min(Math.abs(p.dx), Math.abs(p.dz)) > 0.03) throw new Error(`${this.def.id}: arch ${a}-${b} is not square to the map`);
     const wall = (off, len, y0, y1) => (ax ? H.block(p.x, p.z + off, t, len, y0, y1, skin) : H.block(p.x + off, p.z, len, t, y0, y1, skin)), deep = o.deep === undefined ? 3 : o.deep;
     this.box(wall(-(dw + wing) / 2, wing, py - deep, py + hh), wall((dw + wing) / 2, wing, py - deep, py + hh), wall(0, dw, py + dh, py + hh));
+    // piers beside the doorway (and along a long wall), and battlements along the top
+    const pier = (off) => (ax ? H.block(p.x, p.z + off, t + 1.1, 1.3, py - deep, py + hh - 1.1, skin) : H.block(p.x + off, p.z, 1.3, t + 1.1, py - deep, py + hh - 1.1, skin)), full = dw + wing * 2, nm = Math.floor(full / 2.7);
+    for (const s of [-1, 1]) { this.box(pier(s * (dw / 2 + 0.9))); if (wing > 10) this.box(pier(s * (dw / 2 + wing * 0.5)), pier(s * (dw / 2 + wing - 0.9))); }
+    for (let i = 0; i < nm; i++) { const off = (i + 0.5) / nm * full - full / 2, ml = full / nm * 0.52; this.box(ax ? H.block(p.x, p.z + off, t, ml, py + hh, py + hh + 1.1, skin) : H.block(p.x + off, p.z, ml, t, py + hh, py + hh + 1.1, skin)); }
     const w = ax ? 0.8 : dw, d = ax ? dw : 0.8;
     if (o.group) this.add(H.gate(p.x, p.z, w, d, o.group, { y: py, h: dh, shortcut: o.shortcut }));
     if (o.by) this.add(H.wall(o.by, p.x, p.z, ax ? 1.1 : dw, ax ? dw : 1.1, { y: py, h: dh, id: o.id, skin: o.door || (o.by === 'flame' ? 'thicket' : o.by === 'charge' ? 'door' : 'rubble'), gems: o.gems }));

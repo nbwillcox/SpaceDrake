@@ -122,7 +122,7 @@ export const f3_spire = level({
   k.camp0('south', 270, 10, 0).box(H.tower(71, 166, 4.6, 7, 13, 'stone', { start: 3, ledge: 2.8 })).add(H.lever(71, 166, 'brake', { y: 13, skin: 'winch' }), jewel(57, 168), ...H.camp(60, 160, [['hopper', 2], ['knight', 1]], { r: 3 }), H.crate(74, 156, [5, 5]), H.barrel(54, 154), H.thicket(63, 170, 3.8, 3.4, { h: 2.4 }), H.steel(63, 170, [10, 10]), H.secret('brambles', 63, 170, 2.4));
   // the rail: the ram goes through the gate, and then it is a ferry
   k.box(H.block(119, 90.5, 3, 11, -2, 15, 'stone'), H.block(119, 109.5, 3, 11, -2, 15, 'stone'), H.block(119, 100, 3, 8, 9, 15, 'stone'));
-  k.add(H.gate(119, 100, 1.4, 8, 'brake', { y: 4, h: 5 }), H.plat(97.4, 4, 98.2, 6, 3.6, { wait: 'brake', skin: 'metal', h: 1.2, move: { amp: [16.8, 0, 0], period: 12, hold: 0.5 } }), H.plat(97.4, 4, 102, 41, 3.2, { wait: 'drawbridge', skin: 'wood', shortcut: true, h: 0.8 }));
+  k.add(H.gate(119, 100, 1.4, 8, 'brake', { y: 4, h: 5 }), H.plat(97.4, 4, 98.2, 6, 3.6, { wait: 'brake', skin: 'metal', h: 1.2, move: { amp: [16.8, 0, 0], period: 19, hold: 0.5 } }), H.plat(97.4, 4, 102, 41, 3.2, { wait: 'drawbridge', skin: 'wood', shortcut: true, h: 0.8 }));
   // behind the gate: the honour guard
   k.camp0('gateIsle', 250, 12, Math.PI / 2).add(H.giver('honour', 136, 109), H.lever(122, 109, 'drawbridge'), jewel(136, 88.6), H.steel(131, 87), H.barrel(139, 104, [5, 5]));
   k.camp('gateIsle', [['knight', 2], ['shield', 1]], { m: 'honour', wave: 0, r: 4, ang: 0, rad: 4 }).camp('gateIsle', [['knight', 2], ['brute', 1]], { m: 'honour', wave: 1, r: 5, turn: 1.3, ang: 0, rad: 4 }).arch('gateIsle', 'spire', { group: 'mission:honour', f: 0.5, ...GATE });
