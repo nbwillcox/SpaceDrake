@@ -38,7 +38,7 @@ export function flood(spec, world, starts, opts = {}) {
   for (const [x, z] of starts) push(Math.floor(x / cs), Math.floor(z / cs));
   run();
   // virtual links: iterate until stable
-  const vlinks = (spec.links || []).filter((l) => l.type === 'gap' || l.type === 'bridge' || l.type === 'ferry' || l.type === 'walk');
+  const vlinks = (spec.links || []).filter((l) => l.type === 'gap' || l.type === 'bridge' || l.type === 'ferry' || l.type === 'walk' || l.type === 'cliff');
   let changed = true;
   while (changed) {
     changed = false;
@@ -103,6 +103,7 @@ export function applyFill(spec, rules) {
     if (hw < 2.6 && b.max[1] - b.min[1] > 1.6 && !b.move) covers.push([cx, cz, hw]);
   }
   for (const nd of Object.values(spec.nodes)) if (nd.noFill) taken.push([nd.x, nd.z, nodeRadius(nd)]);
+  for (const c of spec.def.clear || []) if (c[2] < 9) taken.push(c);      // rooms and set pieces a level keeps free
   const low = spec.def.low.h;
   // places an enemy may never be put: the start, checkpoints, and the small landings of jumps
   const calm = [[spec.spawn[0], spec.spawn[2], 18]];
@@ -219,7 +220,7 @@ export function linkTrails(spec, v = 1) {
   const main = mainRoute(spec).links;
   for (const s of spec.segs) {
     if (s.L.gems === false) continue;
-    const air = s.type === 'gap' || s.type === 'bridge' || s.type === 'ferry' || s.type === 'walk';
+    if (s.type === 'cliff') continue; const air = s.type === 'gap' || s.type === 'bridge' || s.type === 'ferry' || s.type === 'walk';
     if (air) {
       if (s.type !== 'gap') continue;
       for (let i = 1; i <= 3; i++) { const u = i / 4, along = s.ra + s.run * u; spec.entities.push({ t: 'gem', x: s.A.x + s.dx * along, z: s.A.z + s.dz * along, y: s.A.h + (s.B.h - s.A.h) * u + 0.9 + Math.sin(u * Math.PI) * Math.min(1.4, s.run * 0.2), v: Math.max(2, v) }); }

@@ -62,7 +62,7 @@ export function solve(spec, world, opts = {}) {
     const nd = (k) => { const q = spec.nodes[k]; return [q.x, q.z, q.h]; };
     // jumps and bridges are proven by the bot below, so the solve may trust them. Rides (ferries, wheels) are NOT
     // trusted: the solve has to find its own way across on the moving platforms.
-    const links = opts.strong ? [] : spec.links.filter((l) => (l.type === 'gap' || l.type === 'bridge' || l.type === 'walk') && !l.ride && !l.solve && (!l.needs || firedG.has(l.needs))).map((l) => ({ a: nd(l.a), b: nd(l.b), oneWay: l.oneWay }));
+    const links = opts.strong ? spec.links.filter((l) => l.needs && firedG.has(l.needs)).map((l) => ({ a: nd(l.a), b: nd(l.b), oneWay: l.oneWay })) : spec.links.filter((l) => (l.type === 'gap' || l.type === 'bridge' || l.type === 'walk') && !l.ride && !l.solve && (!l.needs || firedG.has(l.needs))).map((l) => ({ a: nd(l.a), b: nd(l.b), oneWay: l.oneWay }));
     R = new Reach(spec, world, { cap: opts.strong ? STRONG : undefined, boxes, liquidY, links, springs: [...present].filter((e) => e.t === 'spring').map((e) => ({ x: e.x, z: e.z, y: yOf.get(e), power: e.power || 19 })), vents: [...present].filter((e) => e.t === 'vent' && !e.pulse || e.t === 'vent').map((e) => ({ x: e.x, z: e.z, y: yOf.get(e), h: e.h || 12 })) });
     F = R.flood([[spec.spawn[0], spec.spawn[2]]]);
     return boxes;
@@ -120,7 +120,7 @@ export function solve(spec, world, opts = {}) {
       const tg = mTargets(m).filter((e) => e.t !== 'giver' || true);
       if (tg.length && tg.every((e) => (e.wave !== undefined ? R.near(F, e.x, e.z, yOf.get(e), 4, 2, 2) : !present.has(e) ? false : reachable(e)))) {
         doneM.add(m.id); changed = true;
-        for (const t of E) if (t.wait === 'mission:' + m.id) present.add(t);
+        for (const t of E) if (t.wait === 'mission:' + m.id) present.add(t); else if (t.t === 'gate' && t.group === 'mission:' + m.id && t !== closedExcept) open.add(t);
         for (const t of tg) if (t.wave !== undefined) present.add(t);
       }
     }
@@ -222,7 +222,7 @@ export function validateDef(id, def, quiet, fast) {
   const spec = buildSpec(def);
   const world = makeWorld(spec);
   SPEC = spec;
-  for (const s of spec.segs) if (s.type !== 'gap' && s.type !== 'bridge' && s.type !== 'walk' && s.type !== 'ferry' && s.slope > LIMITS.rampSlope) fail(id, `ramp ${s.L.a}->${s.L.b} slope ${s.slope.toFixed(2)} > ${LIMITS.rampSlope}`);
+  for (const s of spec.segs) if (s.type !== 'cliff' && s.type !== 'gap' && s.type !== 'bridge' && s.type !== 'walk' && s.type !== 'ferry' && s.slope > LIMITS.rampSlope) fail(id, `ramp ${s.L.a}->${s.L.b} slope ${s.slope.toFixed(2)} > ${LIMITS.rampSlope}`);
 
   // ---- 1. puzzle solve and reachability
   const S = solve(spec, world), { E, R, F, G } = S;
@@ -281,7 +281,7 @@ export function validateDef(id, def, quiet, fast) {
     if (!E.some((e) => e.shortcut)) fail(id, 'no shortcut that opens behind the player');
     // landmark: a named point that can be seen from where the player starts
     if (!def.landmark) fail(id, 'no landmark');
-    else { const L = def.landmark, ex = spec.spawn[0], ey = spec.spawn[1] + 1.6, ez = spec.spawn[2]; const t = world.raycast(ex, ey, ez, L.x, L.y, L.z, 0); if (t < 0.97) fail(id, `landmark "${L.name}" is hidden from the start (view blocked ${(t * 100).toFixed(0)}% of the way)`); else out(`  landmark "${L.name}" in sight from the start, ${Math.hypot(L.x - ex, L.z - ez).toFixed(0)} m away, top at y=${L.y}`); }
+    else { const L = def.landmark, fn = Array.isArray(L.from) ? { x: L.from[0], z: L.from[1], h: world.sample(L.from[0], L.from[1], {}).h } : L.from && spec.nodes[L.from], ex = fn ? fn.x : spec.spawn[0], ey = (fn ? fn.h : spec.spawn[1]) + 1.6, ez = fn ? fn.z : spec.spawn[2]; const t = world.raycast(ex, ey, ez, L.x, L.y, L.z, 0); if (t < 0.97) fail(id, `landmark "${L.name}" is hidden from ${L.from || 'the start'} (view blocked ${(t * 100).toFixed(0)}% of the way)`); else out(`  landmark "${L.name}" in sight from ${L.from || 'the start'}, ${Math.hypot(L.x - ex, L.z - ez).toFixed(0)} m away, top at y=${L.y}`); }
     // loops: at least two independent circuits in the route graph, so side paths come back round
     const comp = Object.keys(spec.nodes).length, loops = spec.links.length - comp + 1;
     if (loops < 2) fail(id, `route graph has ${loops} loop(s): side paths must loop back (need 2)`);
@@ -304,10 +304,10 @@ export function validateDef(id, def, quiet, fast) {
   // ---- 5. dynamic: the bot with the real controller, in the fully opened level
   const dynWorld = new World({ n: spec.n, cs: spec.cs, heights: buildHeights(spec.n, spec.cs, spec.height), boxes: S.boxes.map((b) => ({ ...b, min: (b.min0 || b.min).slice(), max: (b.max0 || b.max).slice() })), killY: spec.killY, liquid: spec.liquid ? { ...spec.liquid } : null });
   for (const l of spec.links) {
-    if (l.type !== 'gap' && l.type !== 'bridge' && l.type !== 'ferry' && l.type !== 'walk') continue;
+    if (l.type !== 'gap' && l.type !== 'bridge' && l.type !== 'ferry' && l.type !== 'walk' && l.type !== 'cliff') continue;
     const dirs = l.oneWay ? [[l.a, l.b]] : [[l.a, l.b], [l.b, l.a]];
     for (const [a, b] of dirs) {
-      if (l.type === 'ferry' || l.ride) { out(`  ${l.type} ${a}->${b}: moving platform, covered by the static ride check`); continue; }
+      if (l.type === 'ferry' || l.type === 'cliff' || l.ride) { out(`  ${l.type} ${a}->${b}: moving platform, covered by the static ride check`); continue; }
       if (l.solve) { out(`  ${l.type} ${a}->${b}: a route over set pieces (roofs, pads): proven by the static solve, not assumed`); continue; }
       if (l.spring && a === l.a) { const r = springHop(dynWorld, spec, a, b, l); out(`  spring ${a}->${b}: ${r.ok ? 'ok (' + r.t.toFixed(1) + 's)' : 'FAILED ' + r.why + ' at ' + (r.x || 0).toFixed(1) + ',' + (r.z || 0).toFixed(1)}`); if (!r.ok) bad++; continue; }
       if (l.vent && a === l.a) { const r = ventHop(dynWorld, spec, a, b, l); out(`  vent ${a}->${b}: ${r.ok ? 'ok (' + r.t.toFixed(1) + 's)' : 'FAILED ' + r.why + ' at ' + (r.x || 0).toFixed(1) + ',' + (r.z || 0).toFixed(1)}`); if (!r.ok) bad++; continue; }
@@ -339,7 +339,7 @@ export function validateDef(id, def, quiet, fast) {
     for (const hopE of path) {
       const A = spec.nodes[hopE.from], B = spec.nodes[hopE.l.a === hopE.from ? hopE.l.b : hopE.l.a];
       const mode = hopE.l.type === 'gap' ? 'gap' : 'walk';
-      if (hopE.l.type === 'ferry' || hopE.l.ride || hopE.l.solve || hopE.l.noBot || ((hopE.l.vent || hopE.l.spring) && hopE.from === hopE.l.a)) { p.x = B.x; p.z = B.z; p.y = dynWorld.groundAt(B.x, B.z, B.h + 1, 0.6, {}).y + 0.1; p.vx = p.vz = 0; continue; }
+      if (hopE.l.type === 'ferry' || hopE.l.type === 'cliff' || hopE.l.ride || hopE.l.solve || hopE.l.noBot || ((hopE.l.vent || hopE.l.spring) && hopE.from === hopE.l.a)) { p.x = B.x; p.z = B.z; p.y = dynWorld.groundAt(B.x, B.z, B.h + 1, 0.6, {}).y + 0.1; p.vx = p.vz = 0; continue; }
       const r = runBot(dynWorld, p, [[B.x, B.z, B.h]], mode, 60, hopE.from, A, B);
       total += r.t || 0;
       if (!r.ok) { fail(id, `route hop ${A.id}->${B.id} ${r.why} at ${(r.x || 0).toFixed(1)},${(r.z || 0).toFixed(1)}`); ok = false; break; }

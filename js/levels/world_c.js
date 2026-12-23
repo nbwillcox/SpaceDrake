@@ -1,186 +1,157 @@
-// Mistral Heights: four hand-built levels among the clouds. The realm's own words: long glides, updrafts in chains,
-// drifting cloud rafts, wind you can turn with a brass vane, a race against a swift, and the divebills overhead.
-import { level, FILL } from './kit.js';
+// Mistral Heights: four hand-built levels among the clouds. The realm's own words: rafts of cloud that come when called, wind you
+// can turn, warm air over a lit lamp, and storm bells. Islands in the sky, too far apart to glide; the way on is always called up.
+import { level, FILL, VALLEY } from './kit.js';
 import { THEMES, SCATTER } from './themes.js';
 
 const W = { world: 'mistral', theme: THEMES.sky, scatter: SCATTER.sky, music: 'gale', fill: FILL };
 const VOID = { low: { h: -30, amp: 1.2, scale: 0.03 }, liquid: { kind: 'cloud', y: -26.5 }, rimH: 0 };
+const SKY = { wing: 15, deep: 12 };
 
-// ---------------------------------------------------------------- Skybridge: rafts of cloud
+// ---------------------------------------------------------------- Skybridge: call a raft
+// Shape: a Z. Each stroke is a gap a raft can cross; the last gate wants two stones, one from far below and one from far above.
 export const c1_skybridge = level({
   ...W, ...VOID, id: 'c1_skybridge', name: 'Skybridge', seed: 301,
-  premise: 'The old skybridge fell into the clouds long ago. Rafts of cloud drift where it stood.',
-  signature: { key: 'cloudraft', text: 'Step onto a drifting cloud raft and let it carry you across.' },
-  landmark: { name: 'the gatehouse tower', x: 172, y: 26, z: 96 },
+  premise: 'The old skybridge fell into the clouds long ago. Rafts of cloud still come, if somebody calls them.',
+  signature: { key: 'cloudraft', text: 'Ring the pier bell to call a cloud raft. Step on, and let it carry you across.' },
+  landmark: { name: 'the gatehouse', x: 58, y: 24, z: 112, from: 'start' },
   nodes: {
-    start: { x: 28, z: 100, r: 10, h: 8 }, pierW: { x: 60, z: 100, r: 9, h: 8, bump: 0.05 }, mid: { x: 100, z: 100, r: 9, h: 8, bump: 0.05, noFill: true }, pierE: { x: 140, z: 100, r: 9, h: 8, bump: 0.05 },
-    gate: { x: 172, z: 103, r: 14, h: 10, noFill: true }, crown: { x: 104, z: 62, r: 8, h: 18, noFill: true }, lowS: { x: 100, z: 146, r: 10, h: 2 },
+    start: { x: 36, z: 44, r: 11, h: 8 }, pier1: { x: 86, z: 44, r: 12, h: 8, bump: 0.05 }, pier2: { x: 150, z: 44, r: 12, h: 8, bump: 0.05 }, pier3: { x: 150, z: 108, r: 13, h: 8, bump: 0.05 },
+    square: { x: 88, z: 108, r: 14, h: 9, bump: 0.05, noFill: true }, gate: { x: 36, z: 108, r: 12, h: 12, noFill: true }, crown: { x: 154, z: 154, r: 9, h: 21, noFill: true }, lonely: { x: 94, z: 68, r: 6, h: -1, noFill: true },
   },
   links: [
-    { a: 'start', b: 'pierW', type: 'ramp', w: 6 }, { a: 'pierW', b: 'mid', type: 'walk', ride: true }, { a: 'mid', b: 'pierE', type: 'walk', ride: true }, { a: 'pierE', b: 'gate', type: 'ramp', w: 6 },
-    { a: 'mid', b: 'crown', type: 'gap', oneWay: true, vent: { x: 101.5, z: 94, h: 15 } }, { a: 'crown', b: 'pierE', type: 'gap', oneWay: true, noBot: true },     // loop: up the updraft, down the long glide
-    { a: 'mid', b: 'lowS', type: 'gap', oneWay: true, noBot: true }, { a: 'lowS', b: 'mid', type: 'gap', oneWay: true, vent: { x: 100, z: 139, h: 18 } },        // loop: down to the low isle and back
+    { a: 'start', b: 'pier1', type: 'ramp', w: 6 }, { a: 'pier1', b: 'pier2', type: 'walk', ride: true, needs: 'r1' }, { a: 'pier2', b: 'pier3', type: 'walk', ride: true, needs: 'r2' }, { a: 'pier3', b: 'square', type: 'walk', ride: true },
+    { a: 'square', b: 'gate', type: 'ramp', w: 6 }, { a: 'pier3', b: 'crown', type: 'gap', solve: true, gems: false }, { a: 'crown', b: 'square', type: 'gap', oneWay: true, noBot: true, gems: false },       // loop: up the updraft, down the long glide
+    { a: 'square', b: 'lonely', type: 'gap', oneWay: true, noBot: true, gems: false }, { a: 'lonely', b: 'pier1', type: 'gap', solve: true, gems: false }, { a: 'square', b: 'pier1', type: 'walk', needs: 'home', noBot: true },   // loops: down to the lonely cloud and back
   ],
-  spawn: 'start', spawnYaw: Math.PI / 2, clear: [[28, 100, 13], [172, 98, 15], [60, 93, 7]],
-  missions: [
-    { id: 'stones', kind: 'collect', title: 'Four bridge stones', goal: 'Find the four keystones of the fallen bridge', reward: 'A Sunstone!', thanks: 'One day we will build it again.' },
-    { id: 'glide', kind: 'rings', title: 'Crown glide', goal: 'Leap from the crown and glide through every ring', time: 26, reward: 'Treasure on the east pier!', thanks: 'Like a leaf on the wind!' },
-  ],
+  spawn: 'start', spawnYaw: Math.PI / 2, clear: [[36, 44, 11], [154, 117, 5], [156, 38, 6]],
+  missions: [{ id: 'stones', kind: 'collect', title: 'Two keystones', goal: 'Bring two keystones to the gatehouse: one fell, one was hidden high', reward: 'The gatehouse is open!', thanks: 'One day we will build the whole bridge again.' }],
 }, (k, H) => {
-  k.teach(27, 104);
-  k.add(H.lantern(...k.P('pierW', 180, 6), Math.PI / 2), H.elder(64, 106, 'A cloud raft will hold you. Step on when it comes close, and step off at the far side.'), H.giver('stones', 56, 106), ...H.camp(62, 96, [['hopper', 2]], { r: 3, classic: true }));
-  k.room(60, 92.6, 4.4, 3.6, 's', 'charge')(H.part('stones', 60, 92.4), H.secret('pierstore', 60, 92.6, 2.2));
-  // the two rafts, and the lonely cloud below the second one where Gust is stuck
-  k.add(H.plat(80, 8, 100, 4.6, 4.6, { skin: 'cloud', h: 1.2, move: { amp: [8.4, 0, 0], period: 10 } }), H.plat(120, 8, 100, 4.6, 4.6, { skin: 'cloud', h: 1.2, move: { amp: [8.4, 0, 0], period: 10, phase: 0.5 } }));
-  k.box(H.block(120, 113, 5.4, 5.4, 3.8, 5, 'cloud')).add(H.dragon('c1', 119, 113.6, 'free', { y: 5 }), H.vent(121.6, 111.6, 10, { r: 1.8, y: 5 }), ...H.arc(120, 8, 102, 120, 5, 111, 2, 2, 0.3));
-  k.add(H.enemy('diver', 100, 104, 5), H.steel(96, 104, [5, 5]), H.crate(104, 96));
-  // the crown: up the updraft, then the ring glide down to the east pier
-  k.add(...H.arc(102, 9, 92, 104, 18, 70, 3, 5, 2), H.elder(100, 60, 'From up here you can glide a very long way. Hold jump, and look where you want to land.'), H.giver('glide', 108, 58), H.enemy('spitter', 102, 56, 0), H.part('stones', 99, 66), H.barrel(108, 64, [5, 5]), H.steel(106, 58, [10, 5]));
-  k.add(H.ring('glide', 0, 109, 19.6, 67.4, 0.76), H.ring('glide', 1, 115.6, 16.6, 74.4, 0.76), H.ring('glide', 2, 122.4, 13.8, 81.6, 0.76), H.ring('glide', 3, 129.2, 11.2, 88.8, 0.76), H.chest(140, 94, [25, 25, 10, 10], 0, { wait: 'mission:glide' }));
-  // the low isle: a camp, a keystone in the thorns
-  k.camp('lowS', [['brute', 1], ['stroller', 2], ['spiked', 1]], { r: 4.4, prize: 'ironchest' });
-  k.add(H.thicket(94, 152, 4.4, 4.4, { h: 2.2 }), H.part('stones', 94, 152), H.secret('thorns', 94, 152, 3), H.hay(106, 150), H.crate(104, 142, [5, 5]));
-  // east pier and the gatehouse
-  k.add(H.lantern(...k.P('pierE', 0, 6), 0), H.enemy('diver', 138, 106, 5), ...H.camp(135, 97, [['stroller', 2]], { r: 2.6 }), H.crate(144, 106), H.barrel(134, 104));
-  k.box(H.tower(172, 96, 6, 10, 24, 'stone', { start: 1 }), H.block(172, 96, 3.4, 3.4, 24, 26, 'stone'));
-  k.add(H.elder(166, 110, 'Shields are metal: charge them. A divebill is neither: catch it after it lands.'), ...H.camp(164, 100, [['shield', 2]], { r: 3 }), H.enemy('totem', 180, 108, 0), H.enemy('diver', 176, 110, 5), H.steel(180, 100, [5, 10]), H.part('stones', 179.6, 94));
-  k.cache('towertop', 174.3, 98.3, 'ironchest', [10, 25, 25]).add({ t: 'exit', x: 172, z: 112 }, { t: 'sunstone', id: 0, x: 58, z: 96.5, h: 1.3, wait: 'mission:stones' });
-  // the lever that calls the old bridge stones back into place (shortcut)
-  k.add(H.lever(164, 108, 'span'), H.plat(120, 8, 105.4, 22.4, 3, { wait: 'span', skin: 'stone', shortcut: true, h: 1 }), H.plat(80, 8, 105.4, 22.4, 3, { wait: 'span', skin: 'stone', h: 1 }));
-  k.moths([[60, 100], [100, 100], [140, 100], [104, 64], [100, 144], [170, 108]], [[30, 100], [120, 113], [176, 104]]);
+  k.add(H.sign(42, 37, 'No bridge? Ring the pier bell. The rafts still come when they are called.'), H.crate(30, 50), H.barrel(41, 52));
+  // first pier: the bell is right there
+  k.camp0('pier1', 180, 9, Math.PI / 2).add(H.bell(93, 37, { group: 'r1' }), H.elder(80, 36, 'A cloud raft will hold you. Step on when it comes close, and step off at the far side.'), ...H.camp(86, 51, [['hopper', 2]], { r: 2.8 }), H.steel(78, 50, [5, 5]), H.plat(118, 8, 44, 5, 5, { wait: 'r1', skin: 'cloud', h: 1.2, move: { amp: [16.6, 0, 0], period: 12 } }));
+  // second pier: somebody locked the bell away, and thorns have grown on the pier's edge
+  k.camp0('pier2', 180, 9, 0).room(156, 38, 4.4, 4.4, 'w', 'charge', { h: 5 })(H.bell(156.6, 38, { group: 'r2' })).add(...H.camp(148, 50, [['stroller', 2], ['shield', 1]], { r: 3 }), H.enemy('diver', 147, 36, 5), H.barrel(158, 49), H.plat(150, 8, 76, 5, 5, { wait: 'r2', skin: 'cloud', h: 1.2, move: { amp: [0, 0, 16.4], period: 11 } }));
+  // third pier to the square: two rafts, half way each. Change in the middle
+  k.camp0('pier3', 270, 10, 0).add(...H.camp(145, 113, [['spiked', 2], ['spitter', 1]], { r: 3 }), H.vent(154, 117, 23, { r: 2.4 }), H.hay(159, 100), H.crate(160, 104, [5, 5]), H.steel(141, 101, [5, 5]), H.plat(130.6, 8.4, 108, 5, 5, { skin: 'cloud', h: 1.2, move: { amp: [6, 0, 0], period: 9 } }), H.plat(110.4, 8.8, 108, 5, 5, { skin: 'cloud', h: 1.2, move: { amp: [6.4, 0, 0], period: 9, phase: 0.5 } }));
+  // the square: the gatehouse, and a long way down
+  k.camp0('square', 0, 11, -Math.PI / 2).add(H.giver('stones', 80, 100), H.sign(92, 98, 'Two keystones are missing. One fell under the first pier. One went up with the wind, back on the third.'), ...H.camp(82, 116, [['shield', 2], ['stroller', 1]], { r: 3.2 }), H.enemy('diver', 90, 106, 6), H.crate(98, 101), H.barrel(77, 109));
+  k.arch('square', 'gate', { group: 'mission:stones', f: 0.5, ...SKY, h: 12 }).box(H.block(59.6, 108, 3, 3, 24, 28, 'stone'));
+  k.add(H.part('stones', 154, 157), H.elder(148, 150, 'From up here you can glide a very long way. Jump, press jump again and hold it.'), H.enemy('spitter', 160, 150, 0), H.ironchest(160, 157, [10, 25], -0.8), H.secret('crown', 160, 157, 2.4), ...H.arc(154, 24, 120, 154, 22, 144, 2, 5, 0.6));
+  // the lonely cloud: Gust, the other stone, and a small cloud that goes up and down
+  k.add(H.part('stones', 97, 71), H.dragon('c1', 92, 71, 'free'), H.plat(92, 3.5, 58, 4.6, 4.6, { skin: 'cloud', h: 1.2, move: { amp: [0, 4.6, 0], period: 9, hold: 0.6, phase: 0.75 } }), H.gem(98, 66, 10), H.secret('lonely', 94, 68, 4));
+  k.camp0('gate', 0, 8, 0).add(H.lever(36, 99, 'home'), H.plat(81, 8.6, 75.4, 4, 43, { wait: 'home', skin: 'stone', shortcut: true, h: 1.2 }), H.elder(30, 102, 'Shields are metal: charge them. A divebill is neither: catch it after it lands.'), H.enemy('totem', 29, 114, 0), H.steel(42, 116, [5, 10]), H.thicket(33.4, 118, 4, 2.6, { h: 2.4 }), H.steel(33.4, 118, [10, 10]), H.secret('nook', 33.4, 118, 2.4), { t: 'exit', x: 34, z: 108 }, { t: 'sunstone', id: 0, x: 40, z: 106, h: 1.3 });
+  k.moths([[86, 48], [146, 48], [150, 104], [84, 106], [152, 152], [38, 104]], [[34, 42], [88, 110], [96, 68]]);
 });
 
 // ---------------------------------------------------------------- Windward Isles: turn the wind
+// Shape: a horseshoe. Two gales, two vanes; the last gate waits for two storm beacons, one on the road and one out in the lee.
 export const c2_windward = level({
-  ...W, ...VOID, id: 'c2_windward', name: 'Windward Isles', seed: 302,
-  premise: 'A gale blows across the isles, the wrong way. The brass weathercock decides where it goes.',
-  signature: { key: 'vane', text: 'Ram the brass vane and the wind swings round: glide with it across the wide gaps.' },
-  landmark: { name: 'the weathercock', x: 64, y: 22, z: 79 },
+  ...W, ...VOID, id: 'c2_windward', name: 'Windward Isles', seed: 306,
+  premise: 'A gale blows across the isles, the wrong way. The brass weathercocks decide where it goes.',
+  signature: { key: 'vane', text: 'Ram a brass vane and the wind swings round: glide with it across the wide gaps.' },
+  landmark: { name: 'the storm gate', x: 152, y: 27, z: 134, from: 'high' },
   nodes: {
-    start: { x: 30, z: 150, r: 10, h: 10 }, isle1: { x: 64, z: 128, r: 11, h: 10 }, vaneIsle: { x: 64, z: 84, r: 10, h: 12, noFill: true }, nIsle: { x: 112, z: 74, r: 9, h: 12 },
-    isle2: { x: 114, z: 128, r: 11, h: 10 }, isle3: { x: 150, z: 100, r: 11, h: 12 }, exitIsle: { x: 172, z: 62, r: 10, h: 14, noFill: true },
-    high: { x: 136, z: 150, r: 8, h: 18, noFill: true }, lee: { x: 182, z: 130, r: 6, h: 10, noFill: true },
+    start: { x: 36, z: 164, r: 11, h: 10 }, vane1: { x: 36, z: 112, r: 13, h: 11, bump: 0.05 }, west: { x: 94, z: 112, r: 12, h: 10, bump: 0.05 }, high: { x: 94, z: 60, r: 13, h: 16, bump: 0.05 },
+    north: { x: 152, z: 60, r: 12, h: 14, bump: 0.05 }, storm: { x: 152, z: 112, r: 13, h: 17, bump: 0.05, noFill: true }, exitIsle: { x: 152, z: 162, r: 11, h: 19, noFill: true }, lee: { x: 119, z: 121, r: 8, h: 7, noFill: true },
   },
   links: [
-    { a: 'start', b: 'isle1', type: 'ramp', w: 6 }, { a: 'isle1', b: 'vaneIsle', type: 'ramp', w: 5 }, { a: 'vaneIsle', b: 'nIsle', type: 'walk', ride: true }, { a: 'nIsle', b: 'isle3', type: 'ramp', w: 5 },
-    { a: 'isle1', b: 'isle2', type: 'gap', oneWay: true, needs: 'wind' },                                    // the wide gap: only with the wind behind you
-    { a: 'isle2', b: 'isle3', type: 'ramp', w: 5 }, { a: 'isle3', b: 'exitIsle', type: 'ramp', w: 5 },
-    { a: 'isle2', b: 'high', type: 'gap', oneWay: true, vent: { x: 120, z: 134, h: 14 } }, { a: 'high', b: 'isle3', type: 'gap', oneWay: true, noBot: true },
-    { a: 'isle3', b: 'lee', type: 'gap', oneWay: true, needs: 'wind', noBot: true }, { a: 'lee', b: 'isle3', type: 'gap', oneWay: true, vent: { x: 179.4, z: 127.4, h: 16 } },
+    { a: 'start', b: 'vane1', type: 'ramp', w: 6 }, { a: 'vane1', b: 'west', type: 'gap', oneWay: true, needs: 'w1', gems: false }, { a: 'west', b: 'high', type: 'ramp', w: 5 }, { a: 'high', b: 'north', type: 'gap', oneWay: true, needs: 'w2', gems: false },
+    { a: 'north', b: 'storm', type: 'ramp', w: 5 }, { a: 'storm', b: 'exitIsle', type: 'ramp', w: 6 },
+    { a: 'storm', b: 'lee', type: 'gap', oneWay: true, noBot: true, gems: false }, { a: 'lee', b: 'storm', type: 'gap', solve: true, gems: false }, { a: 'lee', b: 'west', type: 'gap', oneWay: true, noBot: true, gems: false }, { a: 'west', b: 'vane1', type: 'walk', needs: 'anchor' },   // loops: down into the lee and home on the wind
   ],
-  spawn: 'start', spawnYaw: Math.PI / 2 - 0.5, clear: [[30, 150, 13], [64, 82, 10], [112, 67, 7]],
-  missions: [
-    { id: 'storm', kind: 'beacons', title: 'Storm beacons', goal: 'Light the three storm beacons for the ships of the air', reward: 'The harbour chest is yours!', thanks: 'They can see their way home now.' },
-    { id: 'thief', kind: 'chase', title: 'Stop, thief!', goal: 'Catch the Pilferling that snatched the Sunstone', reward: 'A Sunstone!', thanks: 'Quick as the wind!' },
-  ],
+  spawn: 'start', spawnYaw: Math.PI, clear: [[36, 164, 11], [30, 106, 6], [88, 53, 7], [119, 121, 8], [152, 50, 7]],
+  missions: [{ id: 'thief', kind: 'chase', title: 'Stop, thief!', goal: 'Catch the Pilferling that snatched the Sunstone', reward: 'A Sunstone!', thanks: 'Quick as the wind!' }],
 }, (k, H) => {
-  k.teach(28, 154);
-  k.add(H.lantern(...k.P('isle1', 200, 7), 0), H.elder(60, 134, 'Feel that headwind? Nothing glides far against it. Find what turns the wind.'), ...H.camp(68, 122, [['hopper', 2]], { r: 3 }), H.enemy('diver', 70, 132, 5), H.barrel(70, 134), H.steel(58, 122));
-  // the weathercock: a brass vane on a stone needle. Ram it and both gales swing round.
-  k.box(H.block(64, 79, 2.6, 2.6, 11, 22, 'stone'));
-  k.add(H.lever(64, 86, 'wind', { skin: 'vane' }), ...H.camp(64, 90, [['shield', 2]], { r: 3.4 }), H.crate(58, 80, [5, 5]), H.steel(70, 80, [5, 10]));
-  k.add({ t: 'gust', id: 'g1', x: 89, z: 128, y: 2, r: 15, h: 18, dx: -1, dz: 0, force: 24 }, { t: 'turn', group: 'wind', gust: 'g1', x: 89, z: 128, y: 10, dx: 1, dz: 0 });
-  k.add({ t: 'gust', id: 'g2', x: 167, z: 116, y: 2, r: 15, h: 18, dx: -0.75, dz: -0.66, force: 24 }, { t: 'turn', group: 'wind', gust: 'g2', x: 167, z: 116, y: 12, dx: 0.75, dz: 0.66 });
-  k.add(...H.arc(75, 10, 128, 103, 10, 128, 4, 2, 0.6));
-  // the slow way round: a cloud raft to the north isle
-  k.add(H.plat(88, 12, 79, 4.6, 4.6, { skin: 'cloud', h: 1.2, move: { amp: [11.6, 0, 0], period: 14 } }));
-  k.add(H.brazier(...k.P('nIsle', 200, 5), null, { m: 'storm' }), H.enemy('spiked', 116, 78, 4), H.enemy('spiked', 108, 70, 4, { classic: true }), H.enemy('spitter', 116, 70, 0), H.hay(106, 78));
-  k.room(112, 66.6, 4.4, 3.6, 's', 'flame')(H.steel(112, 66.4, [10, 10]), H.secret('boathouse', 112, 66.6, 2.2));
-  // isle 2: the thief, the second beacon, the updraft to the high isle
-  k.add(H.lantern(...k.P('isle2', 300, 7), 0), H.giver('thief', 108, 122), { t: 'thief', x: 116, z: 130, patrol: 12, sunstone: 0, m: 'thief' }, H.brazier(...k.P('isle2', 60, 7), null, { m: 'storm' }), H.enemy('diver', 108, 128, 5), ...H.camp(110, 134, [['stroller', 2]], { r: 3 }), H.crate(121, 130));
-  k.add(...H.arc(121, 11, 136, 132, 18.5, 146, 3, 5, 2)).cache('highisle', 137, 151, 'ironchest', [10, 25, 25]).add(H.gem(133, 148, 10), ...H.arc(138, 18, 144, 146, 12.5, 112, 4, 2, 1));
-  // isle 3: the third beacon, the guard, and the leeward glide to where Vane is perched
-  k.add(H.giver('storm', 144, 104), H.brazier(...k.P('isle3', 120, 7), null, { m: 'storm' }), H.enemy('brute', 152, 96, 4), H.enemy('shield', 146, 94, 4), H.elder(156, 104, 'With the wind at your back the far isle is one easy glide. Against it, do not even try.'), H.barrel(154, 108, [5, 5]));
-  k.add(H.chest(148, 106, [25, 25, 10, 10], 0.4, { wait: 'mission:storm' }), ...H.arc(158, 12, 106, 176, 10.5, 126, 3, 2, 0.6), H.dragon('c2', 183, 131, 'free'), H.gem(180, 132, 25));
-  // the way out
-  k.box(H.block(176.4, 56, 4, 4, 12, 15.4, 'stone')).cache('nook', 176.4, 56, 'steelcrate', [10, 10], { clue: [171, 57] });
-  k.add(H.elder(166, 64, 'Turn the vane, and the whole sky is a road.'), H.enemy('totem', 176, 66, 0), H.enemy('diver', 168, 58, 5), { t: 'exit', x: 172, z: 62 });
-  // a lever on the last isle that anchors a cloud by the wide gap for good (shortcut)
-  k.add(H.lever(166, 58, 'anchor'), H.plat(89, 10, 133.6, 30, 3.4, { wait: 'anchor', skin: 'cloud', shortcut: true, h: 1.2 }));
-  k.moths([[64, 128], [64, 88], [112, 76], [114, 128], [150, 100], [172, 66]], [[30, 150], [136, 150], [182, 130]]);
+  k.add(H.sign(42, 157, 'Feel that? Straight in your face. Nothing glides far against it. Find what turns the wind.'), H.barrel(29, 158), H.steel(42, 170));
+  // the first vane, in the open: ram it, and the whole sky changes direction
+  k.camp0('vane1', 70, 10.6, Math.PI).box(H.block(27.6, 106, 2.4, 2.4, 10, 20, 'stone')).add(H.lever(31, 106, 'w1', { skin: 'vane' }), H.elder(42, 104, 'With the wind behind you the far isle is one easy glide. Against it, do not even try.'), ...H.camp(31, 115, [['stroller', 2], ['shield', 1]], { r: 2.8 }), H.crate(26, 119, [5, 5]));
+  k.add({ t: 'gust', id: 'g1', x: 65, z: 112, y: 2, r: 18, h: 19, dx: -1, dz: 0, force: 24 }, { t: 'turn', group: 'w1', gust: 'g1', x: 65, z: 112, y: 11, dx: 1, dz: 0 });
+  // west isle, and the climb to the second vane: overgrown, on a ledge
+  k.camp0('west', 160, 9, 0).add(H.giver('thief', 100, 118), { t: 'thief', x: 94, z: 114, patrol: 9, sunstone: 0, m: 'thief' }, H.enemy('diver', 90, 106, 5), ...H.camp(99, 107, [['spiked', 2]], { r: 2.6 }), H.hay(87, 119), H.barrel(102, 111, [5, 5]));
+  k.arch('west', 'high', { by: 'flame', f: 0.5, ...SKY, h: 7 });
+  k.camp0('high', 90, 10, 0).room(87, 53, 4.6, 4.6, 'e', 'charge', { h: 5 })(H.lever(86, 53, 'w2', { skin: 'vane' })).box(H.block(87, 53, 1.4, 1.4, 20.6, 25, 'stone')).add(...H.camp(98, 56, [['shield', 2], ['spitter', 1]], { r: 3.2 }), H.steel(92, 68, [5, 10]), H.crate(103, 64), H.brazier(101, 69, 'storm'), H.sign(94, 50, 'The storm gate is over there, across the wind. It opens when both storm beacons burn.'));
+  k.add({ t: 'gust', id: 'g2', x: 125, z: 60, y: 6, r: 18, h: 19, dx: -1, dz: 0, force: 24 }, { t: 'turn', group: 'w2', gust: 'g2', x: 125, z: 60, y: 16, dx: 1, dz: 0 });
+  // north isle and the storm gate
+  k.camp0('north', 180, 9, 0).add(...H.camp(156, 55, [['brute', 1], ['stroller', 2]], { r: 3.2 }), H.enemy('diver', 150, 66, 5), H.barrel(160, 66, [5, 5]), H.crate(144, 53)).room(152, 51, 4.4, 3, 's', 'flame', { h: 4.4 })(H.steel(152, 50.6, [10, 10]), H.secret('boathouse', 152, 51, 2.2));
+  k.camp0('storm', 270, 10, 0).add(H.elder(159, 105, 'One beacon is behind you. The other is down in the lee, where the wind cannot blow it out.'), H.lever(143, 119, 'calm'), H.sign(142, 106, 'Shutters. Ram them open and the lee will breathe again.'), ...H.camp(157, 117, [['shield', 2], ['totem', 1]], { r: 3 }), H.hay(147, 102), H.steel(160, 111, [5, 5]));
+  k.arch('storm', 'exitIsle', { group: 'storm', f: 0.62, ...SKY, h: 11 });
+  // the lee: Vane, the other beacon, a small updraft home, and the big one once the shutters are open
+  k.add(H.brazier(115, 126, 'storm'), H.dragon('c2', 116, 116, 'free'), H.vent(125, 119, 15.4, { r: 1.8, wait: 'calm' }), H.vent(112.6, 121, 8, { r: 1.4 }), H.gem(121, 127, 25), H.secret('lee', 118, 122, 4));
+  k.camp0('exitIsle', 270, 8, 0).add(H.lever(144, 165, 'anchor'), H.plat(65.4, 10.7, 112, 38, 3.6, { wait: 'anchor', skin: 'cloud', shortcut: true, h: 1.2 }), H.elder(159, 156, 'Turn the vane, and the whole sky is a road.'), H.nest(146, 170), { t: 'exit', x: 153, z: 165 }).cache('nook', 160.4, 166, 'ironchest', [10, 10, 25], { yaw: -1.57, clue: [157, 169] });
+  k.moths([[42, 110], [94, 108], [96, 64], [150, 58], [150, 110], [150, 160]], [[36, 162], [119, 122], [156, 158]]);
 });
 
-// ---------------------------------------------------------------- Sunken Library: the chain of updrafts
+// ---------------------------------------------------------------- Sunken Library: light a lamp, and warm air rises
+// Shape: a tall room with two wings, and the way out is through the roof. Four lamps, four updrafts, one bookcase after another.
 export const c3_library = level({
-  ...W, id: 'c3_library', name: 'Sunken Library', seed: 303, music: 'mist',
-  premise: 'The great library sank into a windy hollow. Its bookcases stand like stairs, and warm air rises between them.',
-  signature: { key: 'updrafts', text: 'Ride one updraft to the next: a chain of them climbs the bookcases to the top shelf.' },
-  landmark: { name: 'the top shelf', x: 127, y: 25, z: 112 },
-  low: { h: 0.5, amp: 0.3, scale: 0.05 },
+  ...W, id: 'c3_library', name: 'Sunken Library', seed: 303, music: 'mist', low: { ...VALLEY, h: 9 },
+  premise: 'The great library sank into the hill, all but its skylight. Its reading lamps are cold, and so is the air.',
+  signature: { key: 'updrafts', text: 'Light a reading lamp and warm air rises beside it. Ride it to the next shelf.' },
+  landmark: { name: 'the top shelf', x: 112, y: 27, z: 92, from: 'start' },
   nodes: {
-    start: { x: 30, z: 100, r: 10, h: 1 }, atrium: { x: 70, z: 100, r: 14, h: 1 }, archive: { x: 84, z: 150, r: 11, h: 1 }, reading: { x: 128, z: 138, r: 12, h: 1 },
-    court: { x: 152, z: 62, r: 11, h: 1 }, exitHall: { x: 172, z: 150, r: 9, h: 2.5, noFill: true },
+    start: { x: 100, z: 174, r: 11, h: 1 }, hall: { x: 100, z: 112, r: 28, h: 1, bump: 0.05, noFill: true }, west: { x: 42, z: 112, r: 12, h: 1 }, east: { x: 158, z: 112, r: 12, h: 1 },
+    roof: { x: 112, z: 42, r: 13, h: 25, noFill: true }, exitPad: { x: 58, z: 42, r: 12, h: 26, noFill: true }, nook: { x: 42, z: 174, r: 10, h: 1.4 },
   },
   links: [
-    { a: 'start', b: 'atrium', type: 'ramp', w: 7 }, { a: 'atrium', b: 'archive', type: 'ramp', w: 5 }, { a: 'archive', b: 'reading', type: 'ramp', w: 5 }, { a: 'atrium', b: 'reading', type: 'ramp', w: 6 },   // loop: by the archive
-    { a: 'reading', b: 'exitHall', type: 'ramp', w: 6 }, { a: 'atrium', b: 'court', type: 'ramp', w: 5 }, { a: 'court', b: 'reading', type: 'ramp', w: 5 },                                             // loop: by the court
+    { a: 'start', b: 'hall', type: 'ramp', w: 7 }, { a: 'hall', b: 'west', type: 'ramp', w: 6 }, { a: 'hall', b: 'east', type: 'ramp', w: 6 }, { a: 'west', b: 'nook', type: 'ramp', w: 5 }, { a: 'nook', b: 'start', type: 'ramp', w: 5 },     // loop: the readers' path
+    { a: 'hall', b: 'roof', type: 'cliff', w: 8 }, { a: 'roof', b: 'hall', type: 'gap', oneWay: true, noBot: true, solve: true, gems: false }, { a: 'roof', b: 'exitPad', type: 'ramp', w: 6 },
   ],
-  spawn: 'start', spawnYaw: Math.PI / 2, clear: [[30, 100, 13], [112, 104, 22], [84, 157, 7]],
-  missions: [
-    { id: 'pages', kind: 'collect', title: 'Four lost pages', goal: 'Find the four pages blown out of the great book', reward: 'A Sunstone!', thanks: 'The story has its ending back.' },
-    { id: 'lamps', kind: 'beacons', title: 'Reading lamps', goal: 'Light the four reading lamps', reward: 'The librarian left a gift!', thanks: 'Now we can read again.' },
-  ],
+  spawn: 'start', spawnYaw: Math.PI, clear: [[100, 174, 11], [100, 106, 22], [42, 102, 6]],
+  missions: [{ id: 'pages', kind: 'collect', title: 'Four lost pages', goal: 'Find the four pages blown out of the great book', reward: 'A Sunstone!', thanks: 'The story has its ending back.' }],
 }, (k, H) => {
-  k.teach(27, 104);
-  k.add(H.lantern(...k.P('atrium', 180, 9), Math.PI / 2), H.elder(64, 92, 'Warm air rises between the shelves. Stand in it, hold jump at the top, and drift to the next.'), H.giver('pages', 66, 108), H.giver('lamps', 74, 92), H.brazier(...k.P('atrium', 60, 8), null, { m: 'lamps', skin: 'lantern' }), ...H.camp(78, 106, [['hopper', 2]], { r: 3 }));
-  // the bookcases: four tall cases, each higher than the last, an updraft on every one
-  k.box(H.block(100, 102, 10, 8, -1, 6, 'books'), H.block(112, 102, 10, 8, -1, 12, 'books'), H.block(124, 102, 10, 8, -1, 18, 'books'), H.block(127, 112, 8, 8, -1, 24, 'books'));
-  k.add(H.vent(92, 102, 8, { r: 2.2 }), H.vent(102.6, 102, 10.5, { r: 2, y: 6 }), H.vent(114.6, 102, 10.5, { r: 2, y: 12 }), H.vent(124, 104.4, 10.5, { r: 2, y: 18 }));
-  k.add(H.part('pages', 98, 100, 'goods', { y: 6 }), H.part('pages', 110, 104.6, 'goods', { y: 12 }), H.part('pages', 121, 99.6, 'goods', { y: 18 }), H.gem(96.5, 104.5, 5, 6.65), H.gem(108.6, 99.6, 5, 12.65), H.gem(127.4, 100, 10, 18.65));
-  k.add(H.dragon('c3', 128.6, 113.6, 'cage', { y: 24 }), H.ironchest(125.4, 110.4, [10, 25, 25], 0.8, { y: 24 }), H.secret('topshelf', 127, 112, 3.4, { y: 24 }), ...H.arc(131, 24, 112, 146, 3, 78, 4, 2, 1));
-  k.cache('behind', 100, 95.6, 'steelcrate', [10, 10], { clue: [93.6, 97] });
-  // the archive: thorns have grown over its door
-  k.add(H.brazier(...k.P('archive', 20, 7), null, { m: 'lamps', skin: 'lantern' }), H.enemy('spiked', 80, 146, 4), H.enemy('spiked', 88, 144, 4, { classic: true }), H.nest(92, 154), H.hay(78, 154), H.barrel(90, 146, [5, 5]));
-  k.room(84, 158, 5, 4, 'n', 'flame')(H.part('pages', 84, 158.6, 'goods'), H.steel(85.6, 157.4, [10, 10]), H.secret('archive', 84, 158, 2.4));
-  // the reading room and the court
-  k.add(H.lantern(...k.P('reading', 200, 8), 0), H.brazier(...k.P('reading', 60, 8), null, { m: 'lamps', skin: 'lantern' }), H.elder(134, 132, 'A book on the top shelf is worth the climb. So is whoever is stuck up there.'), H.crate(122, 144), H.steel(134, 144, [5, 10]));
-  k.camp('reading', [['brute', 1], ['shield', 2]], { r: 4.4, ang: 300, rad: 3, prize: 'ironchest' });
-  k.add(H.brazier(...k.P('court', 200, 7), null, { m: 'lamps', skin: 'lantern' }), H.enemy('diver', 152, 62, 5), H.enemy('diver', 146, 68, 5, { classic: true }), H.enemy('totem', 158, 58, 0), H.barrel(148, 56), H.crate(158, 66, [5, 5]));
-  k.add(H.lever(146, 60, 'flue'), H.vent(134, 114, 26, { r: 2.4, wait: 'flue', shortcut: true }), { t: 'sunstone', id: 0, x: 70, z: 104, h: 1.3, wait: 'mission:pages' }, H.chest(76, 96, [25, 25, 10, 10], 0.4, { wait: 'mission:lamps' }));
-  // the way out
-  k.add(H.elder(168, 144, 'Wood burns, metal gets charged, and books... books you leave alone.'), H.enemy('shield', 166, 154, 4), H.enemy('stroller', 176, 146, 4), { t: 'exit', x: 172, z: 150 });
-  k.corners([[26, 30], [174, 26], [26, 172]], [['stroller', 2], ['hopper', 1]]);
-  k.moths([[70, 100], [84, 148], [128, 136], [152, 64], [168, 150], [100, 110]], [[30, 100], [112, 96], [140, 100]]);
+  const page = (x, z, y) => H.part('pages', x, z, 'goods', y === undefined ? {} : { y });
+  k.add(H.sign(94, 167, 'The way out is up there, through the skylight. The lamps used to warm the air. It used to lift the books.'), H.barrel(107, 170), H.crate(93, 180));
+  // the hall: four bookcases like a spiral stair
+  k.box(H.block(84, 122, 11, 8, -1, 7, 'books'), H.block(93, 110, 11, 8, -1, 13, 'books'), H.block(107, 104, 11, 8, -1, 19, 'books'), H.block(113, 90, 9, 9, -1, 25, 'books'), H.block(112.6, 69, 4, 34, 24, 25, 'wood'));
+  k.camp0('hall', 90, 26, Math.PI).add(H.giver('pages', 108, 134), H.elder(92, 134, 'Four lamps. One here, one in each wing, one on a shelf. Each warms its own patch of air.'), H.brazier(77, 129, 'l1', { skin: 'lantern' }), H.vent(76, 121, 9, { wait: 'l1', r: 2.3 }), ...H.camp(104, 118, [['hopper', 3]], { r: 3 }), ...H.camp(118, 120, [['shield', 2]], { r: 3 }), H.crate(100, 126), H.steel(126, 100, [5, 5]), H.barrel(80, 98), H.hay(114, 131));
+  k.add(H.vent(87, 119.6, 10, { wait: 'l2', r: 2, y: 7 }), page(80.6, 124, 7), H.gem(85, 124.6, 5, 7.65), H.brazier(89.6, 108, 'l3', { skin: 'lantern', y: 13 }), H.vent(96.4, 108.6, 10, { wait: 'l3', r: 2, y: 13 }), H.gem(92, 112.4, 5, 13.65), H.vent(110.4, 101.8, 10, { wait: 'l4', r: 2, y: 19 }), page(103.4, 106.4, 19), H.gem(108, 106.6, 10, 19.65));
+  k.add(H.dragon('c3', 115.4, 92, 'cage', { y: 25 }), H.ironchest(110.4, 87.4, [10, 25, 25], 0.8, { y: 25 }), H.secret('topshelf', 113, 90, 3.4, { y: 25 }));
+  // west wing: behind the old plank doors
+  k.arch('hall', 'west', { by: 'flame', f: 0.5, h: 24, wing: 9 }).camp0('west', 0, 9, 0).add(H.brazier(46, 121, 'l2', { skin: 'lantern' }), ...H.camp(37, 112, [['spiked', 2], ['stroller', 1]], { r: 3 }), H.crate(36, 120, [5, 5]), H.hay(32, 108)).room(42, 101.6, 5, 3.6, 's', 'charge', { h: 4.6 })(page(41, 101.2), H.steel(43.6, 101.2, [10, 10]), H.secret('archive', 42, 101.6, 2.2));
+  k.add(...H.camp(44, 170, [['stroller', 2]], { r: 2.6 }), H.barrel(48, 180, [5, 5]), H.thicket(36, 178, 3.6, 3.6, { h: 2.4 }), H.steel(36, 178, [10, 5]), H.secret('nook', 36, 178, 2.4), H.lever(50, 171, 'readers'), H.steel(79, 172, [5, 5]), H.crate(82, 176), H.hay(42, 146)).arch('nook', 'start', { group: 'readers', f: 0.35, h: 7, shortcut: true });
+  // east wing: behind the iron ones
+  k.arch('hall', 'east', { by: 'charge', f: 0.5, h: 24, wing: 9 }).camp0('east', 180, 9, 0).add(H.brazier(154, 103.6, 'l4', { skin: 'lantern' }), page(164, 119), H.enemy('diver', 160, 112, 5), H.enemy('diver', 158, 118, 5, { classic: true }), H.enemy('totem', 165, 106, 0), H.barrel(167, 112), H.crate(151, 120, [5, 5]), H.elder(160, 103, 'A warm lamp, a cold shaft. Every one of these books was put back by the air itself.'));
+  // the roof: daylight, and a rope that lets the last gate up
+  k.camp0('roof', 60, 10, 0).add(H.rope(121, 36, 'sky', { dx: -1, dz: 0, len: 4 }), ...H.camp(114, 35, [['shield', 2], ['spitter', 1]], { r: 3 }), H.steel(104, 34, [5, 10]), H.lever(120, 47, 'chute'), H.vent(108, 134.6, 26, { r: 2.2, wait: 'chute', shortcut: true })).arch('roof', 'exitPad', { group: 'sky', f: 0.3, h: 8 });
+  k.add(H.elder(52, 37, 'Wood burns, metal gets charged, and books... books you leave alone.'), H.enemy('totem', 63, 34, 0), H.nest(52, 50), H.hay(66, 48), { t: 'exit', x: 57, z: 42 }, { t: 'sunstone', id: 0, x: 104, z: 138, h: 1.3, wait: 'mission:pages' });
+  k.moths([[96, 122], [42, 116], [156, 114], [112, 46], [44, 176], [60, 46]], [[100, 170], [88, 116], [112, 72]]);
 });
 
-// ---------------------------------------------------------------- Storm Spires: race the swift
+// ---------------------------------------------------------------- Storm Spires: ring for thunder
+// Shape: a corkscrew in the sky. Each storm bell brings a cloud to stand on; each spire is taller than the last.
 export const c4_spires = level({
   ...W, ...VOID, id: 'c4_spires', name: 'Storm Spires', seed: 304,
-  premise: 'Zip the swift says nobody can beat him along the spires. He has a little dragon who believes him.',
-  signature: { key: 'race', text: 'Touch the start ring and race Zip to the far spire.' },
-  landmark: { name: 'the summit spire', x: 166, y: 38, z: 100 },
+  premise: 'The spires stand apart since the storm left. Ring its bells and it might come back to help.',
+  signature: { key: 'race', text: 'Ring a storm bell and a thundercloud rolls in. Zip the swift will race you over it.' },
+  landmark: { name: 'the summit spire', x: 104, y: 44, z: 108, from: 's1' },
   nodes: {
-    start: { x: 30, z: 104, r: 10, h: 6 }, s1: { x: 62, z: 84, r: 10, h: 9 }, s2: { x: 98, z: 104, r: 10, h: 12 }, s3: { x: 134, z: 84, r: 10, h: 15 },
-    summit: { x: 166, z: 107, r: 14, h: 20, noFill: true }, lowA: { x: 68, z: 126, r: 9, h: 3 }, lowB: { x: 132, z: 134, r: 10, h: 8 },
+    start: { x: 40, z: 172, r: 11, h: 6 }, s1: { x: 98, z: 172, r: 12, h: 7, bump: 0.05 }, s2: { x: 162, z: 172, r: 12, h: 7, bump: 0.05 }, s3: { x: 162, z: 120, r: 12, h: 13, bump: 0.05 }, low: { x: 152, z: 89, r: 9, h: 4, bump: 0.05, noFill: true },
+    s4: { x: 162, z: 54, r: 13, h: 14, bump: 0.05 }, s5: { x: 98, z: 54, r: 13, h: 14, bump: 0.05 }, summit: { x: 98, z: 108, r: 15, h: 23, bump: 0.05, noFill: true }, exitPad: { x: 44, z: 108, r: 11, h: 24, noFill: true },
   },
   links: [
-    { a: 'start', b: 's1', type: 'ramp', w: 6 }, { a: 's1', b: 's2', type: 'ramp', w: 6 }, { a: 's2', b: 's3', type: 'ramp', w: 6 }, { a: 's3', b: 'summit', type: 'ramp', w: 6 },
-    { a: 's1', b: 'lowA', type: 'gap', oneWay: true, noBot: true }, { a: 'lowA', b: 's2', type: 'gap', oneWay: true, vent: { x: 73, z: 121.6, h: 17 } },    // loop: down and up the updraft
-    { a: 's3', b: 'lowB', type: 'gap', oneWay: true, noBot: true }, { a: 'lowB', b: 's2', type: 'ramp', w: 5 },                                            // loop: the low road back
+    { a: 'start', b: 's1', type: 'ramp', w: 6 }, { a: 's1', b: 's2', type: 'walk', needs: 'c1' }, { a: 's2', b: 's3', type: 'ramp', w: 5 }, { a: 's3', b: 'low', type: 'gap', oneWay: true, noBot: true, gems: false }, { a: 'low', b: 's4', type: 'gap', solve: true, gems: false },
+    { a: 's4', b: 's5', type: 'walk', needs: 'c2' }, { a: 's5', b: 'summit', type: 'gap', solve: true, gems: false }, { a: 'summit', b: 'exitPad', type: 'ramp', w: 6 },
+    { a: 's4', b: 's3', type: 'gap', oneWay: true, noBot: true, gems: false }, { a: 'summit', b: 's1', type: 'gap', oneWay: true, noBot: true, gems: false },    // loops: every spire is one glide above an earlier one
   ],
-  spawn: 'start', spawnYaw: Math.PI / 2 - 0.5, clear: [[30, 104, 13], [166, 102, 15]],
-  missions: [
-    { id: 'race', kind: 'race', title: 'Race the swift', goal: 'Reach the far ring before Zip does', needStart: true, reward: 'Zephyr comes down to meet the winner!', thanks: 'Fastest wings in the Heights!' },
-    { id: 'bells', kind: 'bells', title: 'Storm bells', goal: 'Ram the four storm bells to warn the isles', reward: 'A Sunstone!', thanks: 'They heard that in the next realm!' },
-  ],
+  spawn: 'start', spawnYaw: Math.PI / 2, clear: [[40, 172, 11], [104, 108, 10], [152, 89, 9], [98, 47, 6]],
+  missions: [{ id: 'race', kind: 'race', title: 'Race the swift', goal: 'Reach the far ring before Zip does', needStart: true, reward: 'Zephyr comes down to meet the winner!', thanks: 'Fastest wings in the Heights!' }],
 }, (k, H) => {
-  k.teach(28, 108);
-  k.add(H.lantern(...k.P('s1', 200, 6), 0), H.elder(58, 90, 'Hold charge and you outrun almost anything. Jump while charging and you fly.'), H.giver('race', 66, 78), H.giver('bells', 58, 80), ...H.camp(66, 88, [['hopper', 2]], { r: 3, classic: true }));
-  // the race: from the ring on the first spire to the ring on the third
-  k.add(H.ring('race', 0, 68, 10.6, 88, 1.0, { start: true }), H.ring('race', 1, 134, 16.6, 84, 1.0, { goal: true }), { t: 'rival', m: 'race', path: [[68, 88, 3.4], [98, 104, 3.4], [134, 84, 3.4]], speed: 8.4 });
-  k.add(H.dragon('c4', 138, 80, 'free', { wait: 'mission:race' }));
-  k.add(H.bell(...k.P('s2', 250, 6), { m: 'bells' }), ...H.camp(100, 108, [['shield', 2]], { r: 3.2 }), H.enemy('diver', 96, 100, 5), H.steel(104, 100, [5, 5]), H.crate(92, 108));
-  k.add(H.lantern(...k.P('s3', 100, 6), 0), H.enemy('spitter', 128, 78, 0), H.enemy('diver', 140, 90, 5), H.enemy('stroller', 140, 78, 4), H.barrel(128, 88, [5, 5]), H.elder(140, 86, 'Divebills mark the ground before they dive. Step off the ring, then strike while they sit dazed.'));
-  // the low isles
-  k.add(...H.arc(64, 9, 94, 68, 3, 118, 3, 2, 0.6), H.bell(...k.P('lowA', 200, 5), { m: 'bells' }), H.enemy('spiked', 66, 130, 4), H.enemy('spiked', 72, 128, 4, { classic: true }), H.hay(64, 124), ...H.arc(75, 4, 120, 92, 12.5, 108, 3, 5, 2));
-  k.add(H.thicket(63, 131.4, 4, 4, { h: 2.2 }), H.steel(63, 131.4, [10, 10]), H.secret('thorns', 63, 131.4, 3));
-  k.add(...H.arc(134, 15, 94, 132, 8, 124, 3, 2, 0.6), H.bell(...k.P('lowB', 30, 6), { m: 'bells' }));
-  k.camp('lowB', [['brute', 1], ['stroller', 2]], { r: 4.2, prize: 'ironchest' });
-  k.room(132, 142, 4.6, 3.6, 'n', 'charge')(H.ironchest(132, 142.4, [10, 10, 25], Math.PI), H.secret('lowstore', 132, 142, 2.2));
-  // the summit: the spire, the last bell, the way out, and one very long glide to a far cloud
-  k.box(H.tower(166, 100, 6, 20, 36, 'stone', { start: 1 }), H.block(166, 100, 3, 3, 36, 38, 'stone'), H.block(182, 146, 6, 6, 4.8, 6, 'cloud'));
-  k.add(H.bell(...k.P('summit', 120, 9), { m: 'bells' }), H.enemy('totem', 174, 112, 0), H.enemy('shield', 160, 104, 4), H.enemy('diver', 170, 114, 5), H.elder(160, 114, 'From the top of the spire you can see a cloud nobody has ever stood on.'), H.steel(174, 104, [5, 10]), { t: 'exit', x: 166, z: 116 });
-  k.cache('spiretop', 168.3, 102.3, 'ironchest', [10, 25, 25]).add(...H.arc(170, 21, 118, 181, 6, 143, 4, 2, 1), H.gem(182, 146, 25, 6.65), H.secret('farcloud', 182, 146, 3, { y: 6 }), H.vent(183.6, 144.4, 26, { r: 1.8, y: 6 }));
-  k.add({ t: 'sunstone', id: 0, x: 60, z: 86, h: 1.3, wait: 'mission:bells' }, H.lever(172, 100, 'lift'), H.vent(...k.P('start', 30, 6), 16, { wait: 'lift', shortcut: true }));
-  k.moths([[62, 84], [98, 104], [134, 84], [166, 110], [68, 126], [132, 132]], [[30, 104], [182, 146], [100, 100]]);
+  k.add(H.sign(46, 165, 'Storm bells call thunderclouds. Thunderclouds hold small dragons. Nobody knows why.'), H.barrel(34, 166), H.steel(47, 178, [5, 5]));
+  // first bell, and a cloud right there. Zip waits beside it
+  k.camp0('s1', 180, 9, Math.PI / 2).add(H.bell(103, 164, { group: 'c1' }), H.giver('race', 94, 180), ...H.camp(98, 166, [['hopper', 2]], { r: 2.6 }), H.crate(90, 164), H.plat(130, 7.3, 172, 42, 5, { wait: 'c1', skin: 'cloud', h: 1.2 }));
+  k.add(H.ring('race', 0, 106, 8.8, 174, 1.57, { start: true }), H.ring('race', 1, 162, 14.8, 116, 0, { goal: true }), { t: 'rival', m: 'race', path: [[106, 174, 2.6], [160, 172, 2.6], [162, 116, 3]], speed: 8.2 }, H.dragon('c4', 156, 126, 'free', { wait: 'mission:race' }));
+  k.camp0('s2', 20, 9, Math.PI).add(H.elder(169, 178, 'Hold charge and you outrun almost anything. Jump while charging and you leap a long way, low and fast.'), ...H.camp(156, 177, [['shield', 2], ['stroller', 1]], { r: 2.8 }), H.barrel(170, 166), H.crate(153, 167, [5, 5]));
+  // third spire: no bell here. It hangs on the low rock between, and an updraft there needs its lid off
+  k.camp0('s3', 90, 9, 0).add(H.enemy('spitter', 169, 113, 0), H.enemy('diver', 158, 114, 5), H.enemy('stroller', 168, 124, 4), H.steel(153, 118, [5, 10]), H.sign(155, 110, 'The way on is down first. The low rock breathes, if you let it.'), H.hay(170, 119), ...H.arc(158, 13, 109, 154, 6, 98, 1, 2, 0.6));
+  k.add(H.lever(146.4, 86, 'breath'), H.thicket(147, 86.6, 5, 5, { h: 2.6 }), H.vent(156, 83, 16, { r: 2, wait: 'breath' }), H.enemy('spiked', 154, 93, 3), H.gem(149, 95, 10), H.secret('lowrock', 150, 94, 2.6), ...H.arc(157, 15.6, 80, 160, 15, 68, 1, 5, 0.4));
+  // fourth spire: the second bell is locked up
+  k.camp0('s4', 70, 10.6, 0).room(169, 48, 4.4, 4.4, 'w', 'charge', { h: 5 })(H.bell(169.6, 48, { group: 'c2' })).add(...H.camp(158, 49, [['brute', 1], ['shield', 1], ['stroller', 1]], { r: 3.4 }), H.enemy('diver', 156, 57, 5), H.barrel(171, 58, [5, 5]), H.crate(154, 62), H.plat(130, 14.3, 54, 42, 5, { wait: 'c2', skin: 'cloud', h: 1.2 }));
+  // fifth spire: a rope holds the shutters over the last updraft
+  k.camp0('s5', 0, 10, 0).add(H.rope(88, 50, 'storm', { dx: 1, dz: 0.4, len: 5 }), H.vent(100, 65.6, 20, { r: 2.3, wait: 'storm' }), ...H.camp(94, 60, [['shield', 2], ['spiked', 1]], { r: 3 }), H.elder(105, 46, 'Divebills mark the ground before they dive. Step off the ring, then strike while they sit dazed.'), H.steel(90, 58, [5, 5]), H.crate(106, 60), ...H.arc(100, 24.5, 66, 98, 24, 88, 2, 5, 0.6)).room(97, 45, 4.6, 3.4, 's', 'flame', { h: 4.6 })(H.ironchest(97, 44.6, [10, 10, 25], 0), H.secret('cellar', 97, 45, 2.2));
+  // the summit: up the spire for the last lever, and a cloud nobody has ever stood on
+  k.box(H.tower(107, 112, 6, 23, 29, 'stone', { start: 1 }), H.block(108, 113.6, 2.4, 2.4, 29, 42, 'stone'), H.block(60, 150, 6, 6, 8.8, 10, 'cloud'));
+  k.camp0('summit', 270, 11, 0).add(H.lever(105.6, 110.4, 'last', { y: 29 }), H.enemy('totem', 88, 114, 0), ...H.camp(94, 114, [['shield', 2]], { r: 2.8 }), H.enemy('diver', 106, 100, 5), H.barrel(87, 102, [5, 5]), H.gem(60, 150, 25, 10.65), H.secret('farcloud', 60, 150, 3, { y: 10 }), H.vent(58.4, 148.4, 26, { r: 1.8, y: 10 }));
+  k.arch('summit', 'exitPad', { group: 'last', f: 0.5, ...SKY, h: 17 });
+  k.add(H.elder(38, 101, 'From the top of the spire you can see a cloud nobody has ever stood on. Well. Nearly nobody.'), H.enemy('totem', 50, 116, 0), H.lever(38, 115, 'lift'), H.vent(...k.P('start', 45, 7), 18, { wait: 'lift', shortcut: true }), { t: 'exit', x: 42, z: 107 }, { t: 'sunstone', id: 0, x: 48, z: 101, h: 1.3 });
+  k.moths([[98, 176], [162, 168], [164, 116], [160, 56], [98, 58], [94, 106]], [[40, 170], [150, 90], [46, 110]]);
 });

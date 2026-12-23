@@ -58,6 +58,19 @@ export function buildSpec(def) {
 
   function height(x, z) {
     let h = low.h + (vnoise(x * low.scale, z * low.scale, seed) - 0.5) * 2 * low.amp + (vnoise(x * 0.23, z * 0.23, seed + 3) - 0.5) * 0.35;
+    // low.ridge: the ground between rooms climbs away from them too steeply to stand on, up to low.top. A valley, not a field
+    if (low.ridge) {
+      let d = 1e9, sw = 0, sh = 0; const seen = (q, hh) => { d = Math.min(d, q); const w = 1 / Math.pow(Math.max(0, q) + 1, 4); sw += w; sh += w * hh; };
+      for (const k in nodes) if (!nodes[k].hole) seen(nodeDist(nodes[k], x, z) - nodes[k].edge, nodes[k].h);
+      for (const s of segs) { if (s.A.hole || s.B.hole) continue; const px = x - s.A.x, pz = z - s.A.z, al = Math.min(s.len, Math.max(0, px * s.dx + pz * s.dz)); seen(Math.hypot(px - s.dx * al, pz - s.dz * al) - s.w / 2 - s.edge, s.type === 'cliff' ? s.B.h : lerp(s.A.h, s.B.h, Math.min(1, Math.max(0, (al - s.ra) / s.run)))); }
+      h += sh / sw + Math.min(low.top, Math.max(0, d) * low.ridge * (0.9 + 0.35 * vnoise(x * 0.09, z * 0.09, seed + 5)));
+    }
+    // a way across open water, lava or sky: no bank of rock in it
+    if (low.ridge) for (const s of segs) {
+      if (!(s.type === 'walk' || s.type === 'gap' || s.type === 'ferry' || s.type === 'bridge') || s.A.hole || s.B.hole) continue;
+      const px = x - s.A.x, pz = z - s.A.z, al = px * s.dx + pz * s.dz, lat = Math.abs(px * s.dz - pz * s.dx); if (al < s.ra || al > s.len - s.rb || lat > s.w / 2 + 3.6) continue;
+      h = lerp(h, lerp(s.A.h, s.B.h, (al - s.ra) / s.run) - 0.4, sm(s.w / 2 + 3.6, s.w / 2 + 1.2, lat));
+    }
     for (const nd of Object.values(nodes)) {
       const d = nodeDist(nd, x, z);
       if (d > nd.edge) continue;
@@ -71,6 +84,7 @@ export function buildSpec(def) {
       if (along < s.ra - s.edge || along > s.len - s.rb + s.edge || lat > s.w / 2 + s.edge) continue;
       const u = Math.min(1, Math.max(0, (along - s.ra) / s.run));
       let target = lerp(s.A.h, s.B.h, u);
+      if (s.type === 'cliff') target = s.B.h;                       // the upper level runs right up to the lower room: a sheer face for a lift
       if (s.type === 'steps') target = s.A.h + Math.round((s.B.h - s.A.h) * u / 0.4) * 0.4;
       const t = sm(s.w / 2 + s.edge, s.w / 2, lat) * (along < s.ra ? sm(s.ra - s.edge, s.ra, along) : 1) * (along > s.len - s.rb ? sm(s.len - s.rb + s.edge, s.len - s.rb, along) : 1);
       h = lerp(h, target + bumpy(x, z, 0.08), t);

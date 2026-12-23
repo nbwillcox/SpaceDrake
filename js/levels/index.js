@@ -1,9 +1,6 @@
 // Level registry: id -> def. Hubs, levels, flight levels and bosses.
 import m_hub from './m_hub.js';
-import m1_brookside from './m1_brookside.js';
-import m2_stones from './m2_stones.js';
-import m3_mill from './m3_mill.js';
-import m4_quarry from './m4_quarry.js';
+import { m1_brookside, m2_stones, m3_mill, m4_quarry } from './world_a.js';
 import m5_skylark from './m5_skylark.js';
 import m6_golem from './m6_golem.js';
 import m7_roost from './m7_roost.js';

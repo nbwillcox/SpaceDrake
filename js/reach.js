@@ -34,7 +34,7 @@ export class Reach {
       this.T[c] = s.h; this.O[c] = s.h;
       if (i > 0 && j > 0 && i < n - 1 && j < n - 1) add(c, s.h, 0, s.ny >= P.walkN ? 0 : 1);
     }
-    const boxes = (o.boxes || spec.boxes || []).filter((b) => !b.removed);
+    const boxes = (o.boxes || spec.boxes || []).filter((b) => !b.removed).sort((a, b) => a.min[1] - b.min[1]);   // from the ground up, so a wall over a closed gate counts as one wall
     const cellsOf = (x0, z0, x1, z1, fn) => { const i0 = Math.max(1, Math.ceil(x0 / cs - 0.5)), i1 = Math.min(n - 2, Math.floor(x1 / cs - 0.5)), j0 = Math.max(1, Math.ceil(z0 / cs - 0.5)), j1 = Math.min(n - 2, Math.floor(z1 / cs - 0.5)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * n + i); };
     for (const b of boxes) {
       if (b.move) continue;
